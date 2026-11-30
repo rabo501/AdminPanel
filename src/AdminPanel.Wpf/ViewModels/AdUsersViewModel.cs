@@ -50,6 +50,7 @@ public partial class AdUsersViewModel : ObservableObject
     [ObservableProperty] private string newUserTitle = string.Empty;
     [ObservableProperty] private string templateSamAccountName = string.Empty;
     [ObservableProperty] private bool copyTemplateGroups;
+    [ObservableProperty] private string templateGroupsSummary = string.Empty;
     [ObservableProperty] private string groupSearchText = string.Empty;
     [ObservableProperty] private AdGroup? selectedGroup;
 
@@ -154,6 +155,7 @@ public partial class AdUsersViewModel : ObservableObject
     {
         if (SelectedUser is null) return;
         TemplateSamAccountName = SelectedUser.SamAccountName;
+        TemplateGroupsSummary = string.Join(", ", SelectedUser.Groups);
         NewUserDepartment = SelectedUser.Department;
         NewUserTitle = SelectedUser.Title;
         NewUserEmail = string.Empty;
@@ -170,6 +172,11 @@ public partial class AdUsersViewModel : ObservableObject
             StatusText = "Podaj nazwę, login i docelową jednostkę OU.";
             return;
         }
+        if (CopyTemplateGroups && string.IsNullOrWhiteSpace(TemplateSamAccountName))
+        {
+            StatusText = "Aby kopiować grupy, najpierw wybierz konto wzorcowe.";
+            return;
+        }
         if (!System.Text.RegularExpressions.Regex.IsMatch(NewUserSam.Trim(), @"^[a-zA-Z0-9._-]{1,20}$"))
         {
             StatusText = "Login musi mieć 1–20 znaków: litery, cyfry, kropka, podkreślenie lub łącznik.";
@@ -178,7 +185,7 @@ public partial class AdUsersViewModel : ObservableObject
 
         var groupsText = CopyTemplateGroups && !string.IsNullOrWhiteSpace(TemplateSamAccountName)
             ? "\\nSkopiowane zostanie członkostwo w grupach konta wzorcowego: " +
-              string.Join(", ", SelectedUser?.Groups ?? [])
+              TemplateGroupsSummary
             : "\\nCzłonkostwo w grupach nie będzie kopiowane.";
         var answer = MessageBox.Show(
             $"Utworzyć konto {NewUserSam.Trim()} w OU {SelectedOrganizationalUnit.Name}?\\n" +
@@ -197,6 +204,7 @@ public partial class AdUsersViewModel : ObservableObject
             var createdSam = NewUserSam.Trim();
             NewUserName = NewUserSam = NewUserUpn = NewUserEmail = NewUserDepartment = NewUserTitle = string.Empty;
             TemplateSamAccountName = string.Empty;
+            TemplateGroupsSummary = string.Empty;
             CopyTemplateGroups = false;
             await RefreshAfterActionAsync(createdSam);
             StatusText = $"Utworzono konto {createdSam} jako wyłączone. Ustaw hasło i włącz konto po weryfikacji.";
