@@ -65,7 +65,7 @@
                                 <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="4,7">
                                     <StackPanel>
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#1E293B"/>
-                                        <TextBlock Text="{Binding StartLocal, StringFormat=yyyy-MM-dd HH:mm}" Foreground="#1D4ED8" FontSize="11"/>
+                                        <TextBlock Text="{Binding StartLocal, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Foreground="#1D4ED8" FontSize="11"/>
                                         <TextBlock Text="{Binding Scope}" Foreground="#64748B" FontSize="10"/>
                                     </StackPanel>
                                 </Border>
@@ -81,7 +81,7 @@
                           IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
                           RowHeaderWidth="0" MinHeight="150" MaxHeight="260">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Data (UTC)" Binding="{Binding TimestampUtc, StringFormat=yyyy-MM-dd HH:mm:ss}" Width="155"/>
+                        <DataGridTextColumn Header="Data (UTC)" Binding="{Binding TimestampUtc, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Width="155"/>
                         <DataGridTextColumn Header="Użytkownik" Binding="{Binding UserName}" Width="1.2*"/>
                         <DataGridTextColumn Header="Operacja" Binding="{Binding Action}" Width="1.5*"/>
                         <DataGridTextColumn Header="Cel" Binding="{Binding Target}" Width="1.2*"/>
