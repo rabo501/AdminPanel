@@ -37,7 +37,7 @@ try {
             ForEach-Object {
                 [PSCustomObject]@{
                     Name = [string]$_.Name
-                    DisplayName = [string]$_.DisplayName
+                    AdDisplayName = [string]$_.DisplayName
                     SamAccountName = [string]$_.SamAccountName
                     UserPrincipalName = [string]$_.UserPrincipalName
                     DistinguishedName = [string]$_.DistinguishedName
