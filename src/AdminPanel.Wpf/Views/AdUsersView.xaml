@@ -169,8 +169,28 @@
             </ScrollViewer>
         </Grid>
 
-        <Border Grid.Row="3" Background="#EFF6FF" CornerRadius="6" Padding="10" Margin="0,12,0,0">
-            <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap"/>
-        </Border>
+        <Grid Grid.Row="3" Margin="0,12,0,0">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Border Grid.Row="0" Background="#EFF6FF" CornerRadius="6" Padding="10">
+                <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap"/>
+            </Border>
+            <Border Grid.Row="1" Background="#FFF1F2" BorderBrush="#FDA4AF" BorderThickness="1"
+                    CornerRadius="6" Padding="8" Margin="0,6,0,0">
+                <Grid>
+                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                        <TextBlock Text="SZCZEGÓŁY BŁĘDU OPERACJI AD" FontSize="10" FontWeight="Bold"
+                                   Foreground="#9F1239" VerticalAlignment="Center"/>
+                        <Button Content="Kopiuj błąd" Click="CopyError_Click" DockPanel.Dock="Right"
+                                Padding="10,4" Margin="8,0,0,0"/>
+                    </DockPanel>
+                    <TextBox Grid.Row="1" Text="{Binding LastErrorText}" IsReadOnly="True"
+                             AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="130"
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                             FontFamily="Consolas" FontSize="11" Padding="7"
+                             Background="White" BorderBrush="#FDA4AF"/>
+                </Grid>
+            </Border>
+        </Grid>
     </Grid>
 </UserControl>
