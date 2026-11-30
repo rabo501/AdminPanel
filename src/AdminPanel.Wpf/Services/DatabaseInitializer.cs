@@ -73,7 +73,49 @@ public sealed class DatabaseInitializer
 
             CREATE INDEX IF NOT EXISTS IX_MaintenanceWindows_StartLocal
                 ON MaintenanceWindows(StartLocal);
+
+            CREATE TABLE IF NOT EXISTS TaskQueueItems (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                TaskType TEXT NOT NULL,
+                Title TEXT NOT NULL,
+                Target TEXT NOT NULL DEFAULT '',
+                Status TEXT NOT NULL,
+                Progress INTEGER NOT NULL DEFAULT 0,
+                Message TEXT NOT NULL DEFAULT '',
+                CreatedUtc TEXT NOT NULL,
+                StartedUtc TEXT NULL,
+                CompletedUtc TEXT NULL
+            );
+            CREATE INDEX IF NOT EXISTS IX_TaskQueueItems_CreatedUtc
+                ON TaskQueueItems(CreatedUtc DESC);
+
+            CREATE TABLE IF NOT EXISTS ScheduledWindowRuns (
+                WindowId INTEGER NOT NULL,
+                OccurrenceStart TEXT NOT NULL,
+                TaskId INTEGER NULL,
+                CreatedUtc TEXT NOT NULL,
+                PRIMARY KEY (WindowId, OccurrenceStart)
+            );
             """;
         await command.ExecuteNonQueryAsync(cancellationToken);
+
+        // Migracja istniejącej bazy: automatyczne skanowanie jest domyślnie wyłączone
+        // dla wszystkich wcześniej zdefiniowanych okien serwisowych.
+        var hasScheduleScanColumn = false;
+        await using (var columnsCommand = connection.CreateCommand())
+        {
+            columnsCommand.CommandText = "PRAGMA table_info(MaintenanceWindows);";
+            await using var reader = await columnsCommand.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+                if (string.Equals(reader.GetString(1), "EnableScheduledUpdateScan", StringComparison.OrdinalIgnoreCase))
+                    hasScheduleScanColumn = true;
+        }
+
+        if (!hasScheduleScanColumn)
+        {
+            await using var migration = connection.CreateCommand();
+            migration.CommandText = "ALTER TABLE MaintenanceWindows ADD COLUMN EnableScheduledUpdateScan INTEGER NOT NULL DEFAULT 0;";
+            await migration.ExecuteNonQueryAsync(cancellationToken);
+        }
     }
 }
