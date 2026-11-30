@@ -53,6 +53,7 @@ try {
 
     $newParameters = @{
         Name = $name
+        DisplayName = $name
         SamAccountName = $sam
         Path = $ou.DistinguishedName
         Enabled = $false
