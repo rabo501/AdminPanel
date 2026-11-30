@@ -93,9 +93,7 @@ public partial class PowerShellConsoleWindow : Window
 
         if (_interactiveInput.Writer.TryWrite(answer))
         {
-            // Odpowiedź jest widoczna w konsoli, ale nie jest zapisywana w dzienniku audytu.
-            OutputBox.AppendText(Environment.NewLine + "> " + answer + Environment.NewLine);
-            OutputBox.ScrollToEnd();
+            // Nie wyświetlaj odpowiedzi ponownie — użytkownik może przekazywać dane poufne.
             InputBox.Clear();
             InputBox.Focus();
         }
