@@ -30,6 +30,12 @@ try {
             for ($index = 0; $index -lt $searchResult.Updates.Count; $index++) {
                 $update = $searchResult.Updates.Item($index)
 
+                # Domyślnie pokazujemy wyłącznie aktualizacje oprogramowania.
+                # Sterowniki (Type=2) i aktualizacje opcjonalne (BrowseOnly) są pomijane.
+                if ([int]$update.Type -ne 1 -or [bool]$update.BrowseOnly) {
+                    continue
+                }
+
                 $kbArticles = (@($update.KBArticleIDs) | ForEach-Object { [string]$_ }) -join ', '
 
                 $categories = @(
@@ -64,7 +70,7 @@ try {
             [pscustomobject]@{
                 ComputerName = $env:COMPUTERNAME
                 Status = 'Online'
-                UpdateCount = [int]$searchResult.Updates.Count
+                UpdateCount = [int]$updates.Count
                 SearchResultCode = $resultCode
                 ScannedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
                 WarningMessage = $warningMessage
