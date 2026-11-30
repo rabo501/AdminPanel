@@ -15,6 +15,11 @@ public sealed record WindowsUpdateScanProgress(
     int MaxConcurrency,
     WindowsUpdateScanResult? Result = null);
 
+public sealed record WindowsUpdateInstallProgress(
+    string ComputerName,
+    string Phase,
+    string Message);
+
 /// <summary>
 /// Odczyt dostępnych aktualizacji przez Windows Update Agent uruchamiany lokalnie
 /// na komputerze docelowym w sesji PowerShell Remoting.
@@ -157,4 +162,122 @@ public sealed class WindowsUpdateService
 
         return results;
     }
+    /// <summary>
+    /// Pobiera i instaluje wskazane aktualizacje na jednej stacji.
+    /// Restart nie jest wykonywany przez tę metodę.
+    /// </summary>
+    public async Task<WindowsUpdateInstallResult> InstallSelectedAsync(
+        string computerName,
+        IReadOnlyCollection<WindowsUpdateSelection> selectedUpdates,
+        IProgress<WindowsUpdateInstallProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(computerName);
+        ArgumentNullException.ThrowIfNull(selectedUpdates);
+
+        computerName = computerName.Trim();
+        if (!SafeComputerName.IsMatch(computerName))
+            throw new ArgumentException($"Nieprawidłowa nazwa komputera: {computerName}");
+
+        if (selectedUpdates.Count == 0)
+            throw new ArgumentException("Nie wybrano aktualizacji do instalacji.");
+
+        if (selectedUpdates.Any(x => !Guid.TryParse(x.UpdateId, out _) || x.RevisionNumber < 0))
+            throw new ArgumentException("Lista zawiera nieprawidłowy identyfikator aktualizacji.");
+
+        if (selectedUpdates.Select(x => x.UpdateId).Distinct(StringComparer.OrdinalIgnoreCase).Count() != selectedUpdates.Count)
+            throw new ArgumentException("Lista zawiera powtórzone aktualizacje.");
+
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Install-WindowsUpdates.ps1");
+        if (!File.Exists(scriptPath))
+            throw new FileNotFoundException("Nie znaleziono skryptu instalacji Windows Update.", scriptPath);
+
+        var arguments = new List<string> { "-ComputerName", computerName, "-UpdateIds" };
+        arguments.AddRange(selectedUpdates.Select(x => $"{x.UpdateId}|{x.RevisionNumber}"));
+
+        var updateSummary = string.Join("; ", selectedUpdates.Select(x =>
+            string.IsNullOrWhiteSpace(x.KbArticles) ? x.Title : $"{x.Title} ({x.KbArticles})"));
+
+        await _audit.WriteAsync(
+            "Rozpoczęcie instalacji Windows Update",
+            computerName,
+            "Oczekuje",
+            $"Wybrane aktualizacje: {updateSummary}",
+            cancellationToken);
+
+        progress?.Report(new WindowsUpdateInstallProgress(
+            computerName, "Pobieranie i instalacja", "Uruchamianie Windows Update Agent na komputerze docelowym."));
+
+        WindowsUpdateInstallResult result;
+        try
+        {
+            var processResult = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken);
+
+            if (!processResult.Success)
+            {
+                var detail = string.IsNullOrWhiteSpace(processResult.StandardError)
+                    ? $"PowerShell zakończył działanie kodem {processResult.ExitCode}."
+                    : processResult.StandardError.Trim();
+
+                result = new WindowsUpdateInstallResult
+                {
+                    ComputerName = computerName,
+                    Status = "Błąd",
+                    Message = detail
+                };
+            }
+            else
+            {
+                result = JsonSerializer.Deserialize<WindowsUpdateInstallResult>(
+                    processResult.StandardOutput,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                    ?? new WindowsUpdateInstallResult
+                    {
+                        ComputerName = computerName,
+                        Status = "Błąd",
+                        Message = "Nie udało się odczytać odpowiedzi instalatora Windows Update."
+                    };
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            await _audit.WriteAsync(
+                "Przerwanie instalacji Windows Update",
+                computerName,
+                "Anulowano",
+                $"Operacja została anulowana. Wybrane aktualizacje: {updateSummary}",
+                CancellationToken.None);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            result = new WindowsUpdateInstallResult
+            {
+                ComputerName = computerName,
+                Status = "Błąd",
+                Message = ex.Message
+            };
+        }
+
+        var installed = result.Items.Count(x => x.ResultCode is 2 or 3);
+        var failed = result.Items.Count(x => x.ResultCode >= 4);
+        var details = $"Status: {result.Status}; zainstalowane: {installed}; błędy: {failed}; wymagany restart: {(result.RebootRequired ? "tak" : "nie")}; {result.Message}";
+
+        await _audit.WriteAsync(
+            "Zakończenie instalacji Windows Update",
+            computerName,
+            result.Status,
+            details,
+            CancellationToken.None);
+
+        progress?.Report(new WindowsUpdateInstallProgress(
+            computerName,
+            "Zakończono",
+            result.RebootRequired
+                ? "Instalacja zakończona. Wymagany restart komputera; restart nie został wykonany."
+                : $"Instalacja zakończona: {result.Status}."));
+
+        return result;
+    }
+
 }
