@@ -11,6 +11,14 @@ public sealed class AdUser
     public string Department { get; init; } = string.Empty;
     public string Title { get; init; } = string.Empty;
     public string Description { get; init; } = string.Empty;
+    public string Office { get; init; } = string.Empty;
+    public string OfficePhone { get; init; } = string.Empty;
+    public string Company { get; init; } = string.Empty;
+    public string StreetAddress { get; init; } = string.Empty;
+    public string City { get; init; } = string.Empty;
+    public string State { get; init; } = string.Empty;
+    public string PostalCode { get; init; } = string.Empty;
+    public string Country { get; init; } = string.Empty;
     public bool Enabled { get; init; }
     public bool LockedOut { get; init; }
     public bool PasswordExpired { get; init; }
