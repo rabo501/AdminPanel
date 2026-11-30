@@ -9,49 +9,63 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 try {
-    # WUA działa na komputerze docelowym. Nie próbujemy tworzyć zdalnego
-    # obiektu COM – uruchamiamy zatwierdzony blok w sesji PowerShell Remoting.
+    # Windows Update Agent (WUA) must run locally on the target computer.
     $sessionOption = New-PSSessionOption -OpenTimeout 15000 -OperationTimeout 120000 -CancelTimeout 15000
 
     $remoteResult = Invoke-Command -ComputerName $ComputerName -SessionOption $sessionOption -ErrorAction Stop -ScriptBlock {
         $ErrorActionPreference = 'Stop'
+
         try {
             $updateSession = New-Object -ComObject Microsoft.Update.Session
             $searcher = $updateSession.CreateUpdateSearcher()
             $searchResult = $searcher.Search("IsInstalled=0 and IsHidden=0")
+            $resultCode = [int]$searchResult.ResultCode
 
-            if ([int]$searchResult.ResultCode -ge 4) {
-                throw "Windows Update Agent zakończył wyszukiwanie kodem $([int]$searchResult.ResultCode)."
+            if ($resultCode -ge 4) {
+                throw "Windows Update Agent search failed with result code $resultCode."
             }
 
             $updates = @()
+
             for ($index = 0; $index -lt $searchResult.Updates.Count; $index++) {
                 $update = $searchResult.Updates.Item($index)
-                $kbArticles = @($update.KBArticleIDs) -join ', '
+
+                $kbArticles = (@($update.KBArticleIDs) | ForEach-Object { [string]$_ }) -join ', '
+
                 $categories = @(
                     $update.Categories |
                     ForEach-Object { [string]$_.Name } |
                     Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
                 ) -join ', '
 
+                $severity = [string]$update.MsrcSeverity
+                if ([string]::IsNullOrWhiteSpace($severity)) {
+                    $severity = 'Nieokreslona'
+                }
+
                 $updates += [pscustomobject]@{
                     ComputerName = $env:COMPUTERNAME
                     Title = [string]$update.Title
                     KbArticles = [string]$kbArticles
-                    Severity = if ([string]::IsNullOrWhiteSpace([string]$update.MsrcSeverity)) { 'Nieokreślona' } else { [string]$update.MsrcSeverity }
+                    Severity = $severity
                     SizeMb = [math]::Round(([double]$update.MaxDownloadSize / 1MB), 1)
                     IsDownloaded = [bool]$update.IsDownloaded
                     Categories = [string]$categories
                 }
             }
 
+            $warningMessage = ''
+            if ($resultCode -eq 3) {
+                $warningMessage = 'Wyszukiwanie zakonczone z ostrzezeniami.'
+            }
+
             [pscustomobject]@{
                 ComputerName = $env:COMPUTERNAME
                 Status = 'Online'
                 UpdateCount = [int]$searchResult.Updates.Count
-                SearchResultCode = [int]$searchResult.ResultCode
+                SearchResultCode = $resultCode
                 ScannedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
-                WarningMessage = if ([int]$searchResult.ResultCode -eq 3) { 'Wyszukiwanie zakończone z ostrzeżeniami.' } else { '' }
+                WarningMessage = $warningMessage
                 ErrorMessage = ''
                 Updates = @($updates)
             }
@@ -59,7 +73,7 @@ try {
         catch {
             [pscustomobject]@{
                 ComputerName = $env:COMPUTERNAME
-                Status = 'Błąd'
+                Status = 'Blad'
                 UpdateCount = 0
                 SearchResultCode = 4
                 ScannedAt = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
@@ -71,7 +85,7 @@ try {
     }
 
     if ($null -eq $remoteResult) {
-        throw 'Komputer docelowy nie zwrócił wyniku skanowania.'
+        throw 'Komputer docelowy nie zwrocil wyniku skanowania.'
     }
 
     $updateItems = @(
@@ -102,7 +116,7 @@ try {
 catch {
     $result = [pscustomobject]@{
         ComputerName = $ComputerName
-        Status = 'Niedostępny'
+        Status = 'Niedostepny'
         UpdateCount = 0
         SearchResultCode = 0
         ScannedAt = ''
