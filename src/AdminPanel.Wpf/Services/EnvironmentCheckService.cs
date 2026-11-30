@@ -79,7 +79,19 @@ public sealed class EnvironmentCheckService
                 try {
                     $dcName = '__CONFIGURED_DC__'
                     if ([string]::IsNullOrWhiteSpace($dcName)) {
-                        $dcName = (Get-ADDomainController -Discover -Service PrimaryDC -ErrorAction Stop).HostName
+                        $dc = Get-ADDomainController -Discover -Service PrimaryDC -ErrorAction Stop
+                        # HostName może być zwrócone jako ADPropertyValueCollection.
+                        # Pobieramy pierwszy element i jawnie zamieniamy go na tekst.
+                        $hostValue = $dc.HostName
+                        if ($hostValue -is [System.Collections.IEnumerable] -and
+                            $hostValue -isnot [string]) {
+                            $hostValue = @($hostValue)[0]
+                        }
+                        $dcName = [string]$hostValue
+                    }
+                    $dcName = [string]$dcName
+                    if ([string]::IsNullOrWhiteSpace($dcName)) {
+                        throw 'Nie udało się ustalić nazwy kontrolera domeny.'
                     }
                     Test-WSMan -ComputerName $dcName -ErrorAction Stop | Out-Null
                     $remoteWinrm = 'OK: ' + $dcName
