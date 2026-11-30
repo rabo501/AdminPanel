@@ -87,6 +87,9 @@ public sealed class MaintenanceScheduleService
                 target,
                 async (taskId, taskToken) =>
                 {
+                    if (DateTime.Now >= occurrenceStart.AddMinutes(window.DurationMinutes))
+                        throw new InvalidOperationException("Okno serwisowe zakończyło się przed rozpoczęciem zadania. Skanowanie pominięto.");
+
                     await _queue.UpdateProgressAsync(taskId, 5, "Pobieranie listy komputerów z Active Directory.");
                     var directory = await _activeDirectory.GetComputersAsync(taskToken);
                     var candidates = directory.Computers.Where(x => x.Enabled && !string.IsNullOrWhiteSpace(x.DnsHostName)).ToArray();
