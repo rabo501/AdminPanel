@@ -33,6 +33,7 @@ public partial class App : Application
                     services.AddSingleton<DatabaseInitializer>();
                     services.AddSingleton<AuditLogService>();
                     services.AddSingleton<ActiveDirectoryService>();
+                    services.AddSingleton<ActiveDirectoryUserService>();
                     services.AddSingleton<WorkstationInventoryService>();
                     services.AddSingleton<WindowsUpdateService>();
                     services.AddSingleton<TaskQueueService>();
@@ -45,6 +46,7 @@ public partial class App : Application
                     services.AddSingleton<MainViewModel>();
                     services.AddSingleton<DashboardViewModel>();
                     services.AddSingleton<AdComputersViewModel>();
+                    services.AddSingleton<AdUsersViewModel>();
                     services.AddSingleton<WorkstationsViewModel>();
                     services.AddSingleton<WindowsUpdatesViewModel>();
                     services.AddSingleton<AuditLogViewModel>();
