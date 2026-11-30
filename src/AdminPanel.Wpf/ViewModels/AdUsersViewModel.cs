@@ -142,9 +142,9 @@ public partial class AdUsersViewModel : ObservableObject
     public async Task ResetPasswordAsync(SecureString password)
     {
         if (SelectedUser is null || IsBusy) return;
-        if (password.Length < 8)
+        if (password.Length < 1)
         {
-            StatusText = "Hasło musi mieć co najmniej 8 znaków. Obowiązują również zasady haseł domenowych.";
+            StatusText = "Wprowadź nowe hasło. Jego wymagania określa polityka haseł domeny.";
             return;
         }
 
