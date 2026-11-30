@@ -84,7 +84,7 @@ public sealed class PowerShellRunner
         var startInfo = new ProcessStartInfo
         {
             FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
-                @"WindowsPowerShell\\v1.0\\powershell.exe"),
+                @"WindowsPowerShell\v1.0\powershell.exe"),
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardOutput = true,
@@ -191,7 +191,7 @@ public sealed class PowerShellRunner
             var startInfo = new ProcessStartInfo
             {
                 FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
-                    @"WindowsPowerShell\\v1.0\\powershell.exe"),
+                    @"WindowsPowerShell\v1.0\powershell.exe"),
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
