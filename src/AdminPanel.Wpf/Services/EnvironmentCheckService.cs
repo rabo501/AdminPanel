@@ -149,11 +149,15 @@ public sealed class EnvironmentCheckService
             items.Add(new("Wersja PowerShell", version.StartsWith("5.1", StringComparison.Ordinal) ? "OK" : "Niezgodna",
                 $"Wykryto Windows PowerShell {version}. Moduły administracyjne AdminPanel wymagają wersji 5.1.", true));
             items.Add(new("RSAT – moduł ActiveDirectory", ad.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Brak",
-                ad.StartsWith("OK", StringComparison.Ordinal) ? "Moduł ActiveDirectory został zaimportowany." : ad, true));
+                ad.StartsWith("OK", StringComparison.Ordinal)
+                    ? "Moduł ActiveDirectory został zaimportowany."
+                    : ad + " Instalacja RSAT: Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0 (PowerShell uruchomiony jako administrator).", true));
             items.Add(new("CIM / Get-CimInstance", cim == "OK" ? "OK" : "Błąd",
                 cim == "OK" ? "Zapytanie CIM do lokalnego systemu zakończyło się poprawnie." : cim, true));
             items.Add(new("WinRM do kontrolera domeny", remoteWinrm.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Ostrzeżenie",
-                remoteWinrm, true));
+                remoteWinrm.StartsWith("OK", StringComparison.Ordinal)
+                    ? remoteWinrm + " Test wykonano do kontrolera domeny; stacje docelowe również muszą mieć skonfigurowany WinRM."
+                    : remoteWinrm + " Sprawdź usługę WinRM, zaporę i zasady remoting na kontrolerze oraz stacjach docelowych.", true));
             var policyAllowed = executionPolicy is "RemoteSigned" or "Unrestricted" or "Bypass";
             items.Add(new("ExecutionPolicy", policyAllowed ? "OK" : "Ostrzeżenie",
                 $"Efektywna polityka: {executionPolicy}. AdminPanel nie wymusza obejścia polityki; przy AllSigned wymagane jest podpisanie skryptów zaufanym certyfikatem.", true));
