@@ -1,6 +1,7 @@
 using System.Windows;
 using AdminPanel.Services;
 using AdminPanel.ViewModels;
+using AdminPanel.Views;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
