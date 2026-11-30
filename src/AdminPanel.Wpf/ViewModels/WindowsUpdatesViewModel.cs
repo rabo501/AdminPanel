@@ -248,7 +248,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
         var confirmation = MessageBox.Show(
             $"Czy rozpocząć pobieranie i instalację na {requests.Count} komputerach?\n\n" +
             $"{updateDescription}\n\n" +
-            "Instalacje będą wykonywane z ograniczeniem równoległości. Anulowanie zatrzyma zadania oczekujące w kolejce, ale nie przerwie instalacji już rozpoczętych. Komputery NIE zostaną automatycznie uruchomione ponownie.",
+            "Instalacje będą wykonywane z ograniczeniem równoległości. W razie poważnego błędu kolejne oczekujące stacje zostaną pominięte; instalacje już rozpoczęte zostaną dokończone. Komputery NIE zostaną automatycznie uruchomione ponownie.",
             "Potwierdzenie instalacji Windows Update",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning,
