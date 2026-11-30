@@ -10,58 +10,109 @@ namespace AdminPanel.Services;
 /// </summary>
 public sealed class PowerShellRunner
 {
+    private readonly AuditLogService _auditLog;
+
+    public PowerShellRunner(AuditLogService auditLog)
+    {
+        _auditLog = auditLog;
+    }
+
     public async Task<PowerShellResult> RunScriptFileAsync(
         string scriptPath,
         IEnumerable<string>? arguments = null,
         CancellationToken cancellationToken = default)
     {
-        if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("PowerShell 5.1 runner wymaga Windows.");
+        var scriptName = Path.GetFileName(scriptPath);
 
-        if (!File.Exists(scriptPath))
-            throw new FileNotFoundException("Nie znaleziono pliku skryptu.", scriptPath);
-
-        var startInfo = new ProcessStartInfo
+        try
         {
-            FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
-                                    @"WindowsPowerShell\v1.0\powershell.exe"),
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
+            if (!OperatingSystem.IsWindows())
+                throw new PlatformNotSupportedException("PowerShell 5.1 runner wymaga Windows.");
 
-        startInfo.ArgumentList.Add("-NoLogo");
-        startInfo.ArgumentList.Add("-NoProfile");
-        startInfo.ArgumentList.Add("-NonInteractive");
-        startInfo.ArgumentList.Add("-ExecutionPolicy");
-        startInfo.ArgumentList.Add("RemoteSigned");
-        startInfo.ArgumentList.Add("-File");
-        startInfo.ArgumentList.Add(Path.GetFullPath(scriptPath));
+            if (!File.Exists(scriptPath))
+                throw new FileNotFoundException("Nie znaleziono pliku skryptu.", scriptPath);
 
-        if (arguments is not null)
-        {
-            foreach (var argument in arguments)
-                startInfo.ArgumentList.Add(argument);
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
+                                        @"WindowsPowerShell\v1.0\powershell.exe"),
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true
+            };
+
+            startInfo.ArgumentList.Add("-NoLogo");
+            startInfo.ArgumentList.Add("-NoProfile");
+            startInfo.ArgumentList.Add("-NonInteractive");
+            startInfo.ArgumentList.Add("-ExecutionPolicy");
+            startInfo.ArgumentList.Add("RemoteSigned");
+            startInfo.ArgumentList.Add("-File");
+            startInfo.ArgumentList.Add(Path.GetFullPath(scriptPath));
+
+            if (arguments is not null)
+            {
+                foreach (var argument in arguments)
+                    startInfo.ArgumentList.Add(argument);
+            }
+
+            using var process = new Process { StartInfo = startInfo };
+            var stopwatch = Stopwatch.StartNew();
+
+            process.Start();
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+
+            try
+            {
+                await process.WaitForExitAsync(cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                if (!process.HasExited)
+                    process.Kill(entireProcessTree: true);
+
+                await process.WaitForExitAsync(CancellationToken.None);
+                throw;
+            }
+
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
+            stopwatch.Stop();
+
+            var result = new PowerShellResult(
+                process.ExitCode == 0,
+                stdout,
+                stderr,
+                process.ExitCode,
+                stopwatch.Elapsed);
+
+            await _auditLog.WriteAsync(
+                "Uruchomienie skryptu PowerShell",
+                scriptName,
+                result.Success ? "Sukces" : "Błąd",
+                $"Kod zakończenia: {result.ExitCode}; czas: {result.Duration.TotalSeconds:F1} s.",
+                CancellationToken.None);
+
+            return result;
         }
+        catch (Exception ex)
+        {
+            try
+            {
+                await _auditLog.WriteAsync(
+                    "Błąd wykonania skryptu PowerShell",
+                    scriptName,
+                    "Błąd",
+                    $"{ex.GetType().Name}: {ex.Message}",
+                    CancellationToken.None);
+            }
+            catch
+            {
+                // Nie zastępuj pierwotnego wyjątku błędem zapisu dziennika.
+            }
 
-        using var process = new Process { StartInfo = startInfo };
-        var stopwatch = Stopwatch.StartNew();
-
-        process.Start();
-        var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-        var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-
-        await process.WaitForExitAsync(cancellationToken);
-        var stdout = await stdoutTask;
-        var stderr = await stderrTask;
-        stopwatch.Stop();
-
-        return new PowerShellResult(
-            process.ExitCode == 0,
-            stdout,
-            stderr,
-            process.ExitCode,
-            stopwatch.Elapsed);
+            throw;
+        }
     }
 }
