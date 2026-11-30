@@ -49,8 +49,11 @@
                 <DataGridTextColumn Header="Adres IP" Binding="{Binding Inventory.IpAddresses}" IsReadOnly="True" Width="1.1*"/>
                 <DataGridTextColumn Header="Producent / model" Binding="{Binding Inventory.Manufacturer}" IsReadOnly="True" Width="1.2*"/>
                 <DataGridTextColumn Header="Pamięć RAM (GB)" Binding="{Binding Inventory.TotalMemoryGb, StringFormat=N1}" IsReadOnly="True" Width="110"/>
-                <DataGridTextColumn Header="Windows / kompilacja" Binding="{Binding Inventory.OperatingSystem}" IsReadOnly="True" Width="1.4*"/>
+                <DataGridTextColumn Header="Windows" Binding="{Binding Inventory.OperatingSystem}" IsReadOnly="True" Width="1.3*"/>
+                <DataGridTextColumn Header="Kompilacja" Binding="{Binding Inventory.BuildNumber}" IsReadOnly="True" Width="85"/>
+                <DataGridTextColumn Header="Procesor" Binding="{Binding Inventory.Processor}" IsReadOnly="True" Width="1.4*"/>
                 <DataGridTextColumn Header="Dyski" Binding="{Binding Inventory.DiskSummary}" IsReadOnly="True" Width="1.5*"/>
+                <DataGridTextColumn Header="Informacja / błąd" Binding="{Binding Inventory.ErrorMessage}" IsReadOnly="True" Width="2*"/>
             </DataGrid.Columns>
         </DataGrid>
 
