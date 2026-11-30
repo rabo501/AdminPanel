@@ -74,15 +74,29 @@ try {
         throw 'Komputer docelowy nie zwrócił wyniku skanowania.'
     }
 
+    $updateItems = @(
+        foreach ($item in @($remoteResult.Updates)) {
+            [pscustomobject]@{
+                ComputerName = $ComputerName
+                Title = [string]$item.Title
+                KbArticles = [string]$item.KbArticles
+                Severity = [string]$item.Severity
+                SizeMb = [double]$item.SizeMb
+                IsDownloaded = [bool]$item.IsDownloaded
+                Categories = [string]$item.Categories
+            }
+        }
+    )
+
     $result = [pscustomobject]@{
-        ComputerName = [string]$remoteResult.ComputerName
+        ComputerName = $ComputerName
         Status = [string]$remoteResult.Status
         UpdateCount = [int]$remoteResult.UpdateCount
         SearchResultCode = [int]$remoteResult.SearchResultCode
         ScannedAt = [string]$remoteResult.ScannedAt
         WarningMessage = [string]$remoteResult.WarningMessage
         ErrorMessage = [string]$remoteResult.ErrorMessage
-        Updates = @($remoteResult.Updates)
+        Updates = @($updateItems)
     }
 }
 catch {
