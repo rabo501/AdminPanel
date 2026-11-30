@@ -21,9 +21,9 @@ public sealed record WindowsUpdateInstallProgress(
     string Message);
 
 /// <summary>
-/// Odczyt dostępnych aktualizacji przez Windows Update Agent uruchamiany lokalnie
-/// na komputerze docelowym w sesji PowerShell Remoting.
-/// Nie wykonuje instalacji, pobierania ani restartu.
+/// Skanowanie oraz kontrolowana instalacja aktualizacji przez Windows Update Agent
+/// uruchamiany lokalnie na komputerze docelowym w sesji PowerShell Remoting.
+/// Instalacja nie uruchamia automatycznie ponownie komputera.
 /// </summary>
 public sealed class WindowsUpdateService
 {
@@ -261,7 +261,7 @@ public sealed class WindowsUpdateService
 
         var installed = result.Items.Count(x => x.ResultCode is 2 or 3);
         var failed = result.Items.Count(x => x.ResultCode >= 4);
-        var details = $"Status: {result.Status}; zainstalowane: {installed}; błędy: {failed}; wymagany restart: {(result.RebootRequired ? "tak" : "nie")}; {result.Message}";
+        var details = $"Status: {result.Status}; pobieranie: {result.DownloadStatus}; instalacja: {result.InstallStatus}; zainstalowane: {installed}; błędy: {failed}; wymagany restart: {(result.RebootRequired ? "tak" : "nie")}; {result.Message}";
 
         await _audit.WriteAsync(
             "Zakończenie instalacji Windows Update",
@@ -274,8 +274,8 @@ public sealed class WindowsUpdateService
             computerName,
             "Zakończono",
             result.RebootRequired
-                ? "Instalacja zakończona. Wymagany restart komputera; restart nie został wykonany."
-                : $"Instalacja zakończona: {result.Status}."));
+                ? $"Pobieranie: {result.DownloadStatus}; instalacja: {result.InstallStatus}. Wymagany restart komputera; restart nie został wykonany."
+                : $"Pobieranie: {result.DownloadStatus}; instalacja: {result.InstallStatus}. Status: {result.Status}."));
 
         return result;
     }
