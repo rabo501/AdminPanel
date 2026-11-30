@@ -16,7 +16,7 @@
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Wczytaj z AD" Command="{Binding LoadFromAdCommand}" Padding="12,8" Margin="0,0,8,0"/>
-                <Button Content="Skanuj zaznaczone" Command="{Binding ScanSelectedCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}" Padding="14,8" Background="#1D4ED8" Foreground="White"/>
+                <Button Content="Skanuj zaznaczone" Command="{Binding ScanSelectedCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White"/>
             </StackPanel>
         </DockPanel>
 
@@ -65,7 +65,7 @@
         <Border Grid.Row="3" Background="#EFF6FF" CornerRadius="6" Padding="10" Margin="0,10,0,0">
             <StackPanel>
                 <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap"/>
-                <Grid Margin="0,8,0,0" Visibility="{Binding IsScanProgressVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <Grid Margin="0,8,0,0" Visibility="Visible">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
