@@ -4,7 +4,9 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 try {
     Import-Module ActiveDirectory -ErrorAction Stop
-    $user = Get-ADUser -Identity $Identity -ErrorAction Stop
+    $lookupParameters = @{ Identity = $Identity; ErrorAction = 'Stop' }
+    if (-not [string]::IsNullOrWhiteSpace($DomainController)) { $lookupParameters['Server'] = $DomainController }
+    $user = Get-ADUser @lookupParameters
     $inputText = [Console]::In.ReadToEnd()
     if ([string]::IsNullOrWhiteSpace($inputText)) { throw 'Nie otrzymano danych do aktualizacji profilu użytkownika.' }
     $payload = $inputText | ConvertFrom-Json -ErrorAction Stop
