@@ -200,46 +200,64 @@ public partial class WindowsUpdatesViewModel : ObservableObject
     {
         if (IsBusy) return;
 
-        var selectedComputers = Computers
-            .Where(x => x.IsSelected && x.Enabled)
-            .ToArray();
-
-        if (selectedComputers.Length == 0)
+        // Instalacja jest sterowana zaznaczeniem konkretnych aktualizacji w dolnej tabeli.
+        // Zaznaczenie komputera w górnej tabeli służy wyłącznie do skanowania.
+        var selectedUpdates = Updates.Where(x => x.IsSelected).ToArray();
+        if (selectedUpdates.Length == 0)
         {
-            StatusText = "Zaznacz co najmniej jeden aktywny komputer.";
+            StatusText = "Zaznacz co najmniej jedną aktualizację w tabeli „Dostępne aktualizacje”.";
             return;
         }
 
-        var requests = new List<WindowsUpdateInstallRequest>();
-        foreach (var target in selectedComputers)
+        var groupedSelections = new Dictionary<string, (WindowsUpdateTarget Target, List<WindowsUpdateInfo> Updates)>(
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var update in selectedUpdates)
         {
+            var target = Computers.FirstOrDefault(x =>
+                string.Equals(x.DnsHostName, update.ComputerName, StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(x.Name, update.ComputerName, StringComparison.OrdinalIgnoreCase));
+
+            if (target is null)
+            {
+                StatusText = $"Nie można powiązać aktualizacji „{update.Title}” z komputerem {update.ComputerName}. Wczytaj ponownie listę komputerów i wykonaj skanowanie.";
+                return;
+            }
+
             var host = string.IsNullOrWhiteSpace(target.DnsHostName) ? target.Name : target.DnsHostName;
+            if (!target.Enabled)
+            {
+                StatusText = $"Konto komputera {host} jest wyłączone. Aktualizacja nie może zostać zainstalowana.";
+                return;
+            }
+
             if (!string.Equals(target.ScanStatus, "Online", StringComparison.OrdinalIgnoreCase))
             {
-                StatusText = $"Komputer {host} nie ma aktualnego, poprawnego wyniku skanowania. Wykonaj skanowanie przed instalacją.";
+                StatusText = $"Komputer {host} nie ma poprawnego wyniku skanowania. Wykonaj ponowne skanowanie tej stacji.";
                 return;
             }
 
-            var targetUpdates = Updates.Where(x => x.IsSelected &&
-                (string.Equals(x.ComputerName, host, StringComparison.OrdinalIgnoreCase) ||
-                 string.Equals(x.ComputerName, target.Name, StringComparison.OrdinalIgnoreCase))).ToArray();
-
-            if (targetUpdates.Length == 0)
+            if (!groupedSelections.TryGetValue(host, out var selection))
             {
-                StatusText = $"Nie zaznaczono żadnych aktualizacji dla komputera {host}. Zaznacz aktualizacje osobno dla każdej wybranej stacji.";
-                return;
+                selection = (target, []);
+                groupedSelections.Add(host, selection);
             }
 
-            requests.Add(new WindowsUpdateInstallRequest(
-                host,
-                targetUpdates.Select(x => new WindowsUpdateSelection
+            selection.Updates.Add(update);
+        }
+
+        var installTargets = groupedSelections.Values.Select(x => x.Target).ToArray();
+        var requests = groupedSelections.Select(pair =>
+            new WindowsUpdateInstallRequest(
+                pair.Key,
+                pair.Value.Updates.Select(x => new WindowsUpdateSelection
                 {
                     UpdateId = x.UpdateId,
                     RevisionNumber = x.RevisionNumber,
                     Title = x.Title,
                     KbArticles = x.KbArticles
-                }).ToArray()));
-        }
+                }).ToArray()))
+            .ToList();
 
         var updateDescription = string.Join(
             Environment.NewLine + Environment.NewLine,
@@ -305,7 +323,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
 
             foreach (var result in results)
             {
-                var target = selectedComputers.FirstOrDefault(x =>
+                var target = installTargets.FirstOrDefault(x =>
                     string.Equals(x.DnsHostName, result.ComputerName, StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(x.Name, result.ComputerName, StringComparison.OrdinalIgnoreCase));
 
@@ -351,7 +369,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                     });
                 foreach (var scan in refreshed)
                 {
-                    var target = selectedComputers.FirstOrDefault(x =>
+                    var target = installTargets.FirstOrDefault(x =>
                         string.Equals(x.DnsHostName, scan.ComputerName, StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(x.Name, scan.ComputerName, StringComparison.OrdinalIgnoreCase));
                     if (target is not null)
