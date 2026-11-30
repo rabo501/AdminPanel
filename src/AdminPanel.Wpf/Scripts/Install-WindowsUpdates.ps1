@@ -28,6 +28,8 @@ try {
         param([string[]]$RequestedUpdateIds)
 
         $ErrorActionPreference = 'Stop'
+        $downloadStatus = 'Nie rozpoczęto'
+        $installStatus = 'Nie rozpoczęto'
 
         try {
             $updateSession = New-Object -ComObject Microsoft.Update.Session
@@ -39,8 +41,6 @@ try {
             }
 
             $selectedUpdates = New-Object -ComObject Microsoft.Update.UpdateColl
-            $selectedMetadata = @()
-
             foreach ($entry in $RequestedUpdateIds) {
                 $parts = $entry -split '\|', 2
                 $requestedId = $parts[0]
@@ -65,11 +65,6 @@ try {
                 }
 
                 [void]$selectedUpdates.Add($found)
-                $selectedMetadata += [pscustomobject]@{
-                    UpdateId = [string]$found.Identity.UpdateID
-                    Title = [string]$found.Title
-                    KbArticles = (@($found.KBArticleIDs) | ForEach-Object { [string]$_ }) -join ', '
-                }
             }
 
             $downloadCollection = New-Object -ComObject Microsoft.Update.UpdateColl
@@ -81,16 +76,23 @@ try {
             }
 
             if ($downloadCollection.Count -gt 0) {
+                $downloadStatus = 'Pobieranie'
                 $downloader = $updateSession.CreateUpdateDownloader()
                 $downloader.Updates = $downloadCollection
                 $downloadResult = $downloader.Download()
                 $downloadCode = [int]$downloadResult.ResultCode
 
                 if ($downloadCode -notin @(2, 3)) {
+                    $downloadStatus = "Blad pobierania (kod $downloadCode)"
                     throw "Windows Update download failed with result code $downloadCode."
                 }
+                $downloadStatus = 'Pobrano'
+            }
+            else {
+                $downloadStatus = 'Aktualizacje byly juz pobrane'
             }
 
+            $installStatus = 'Instalacja'
             $installer = $updateSession.CreateUpdateInstaller()
             $installer.Updates = $selectedUpdates
             $installationResult = $installer.Install()
@@ -121,6 +123,7 @@ try {
                 }
             }
 
+            $installStatus = if ($installationCode -in @(2, 3)) { 'Zakonczono' } else { "Blad instalacji (kod $installationCode)" }
             $overallStatus = if ($installationCode -in @(2, 3)) { 'Zakonczono' } else { 'Blad' }
             if (@($itemResults | Where-Object { $_.ResultCode -ge 4 }).Count -gt 0) {
                 $overallStatus = 'Czesciowy blad'
@@ -130,6 +133,8 @@ try {
                 ComputerName = $env:COMPUTERNAME
                 Status = $overallStatus
                 RebootRequired = [bool]$installationResult.RebootRequired
+                DownloadStatus = $downloadStatus
+                InstallStatus = $installStatus
                 Message = "Installation result code: $installationCode"
                 Items = @($itemResults)
             }
@@ -139,6 +144,8 @@ try {
                 ComputerName = $env:COMPUTERNAME
                 Status = 'Blad'
                 RebootRequired = $false
+                DownloadStatus = $downloadStatus
+                InstallStatus = $installStatus
                 Message = $_.Exception.Message
                 Items = @()
             }
@@ -153,6 +160,8 @@ try {
         ComputerName = $ComputerName
         Status = [string]$remoteResult.Status
         RebootRequired = [bool]$remoteResult.RebootRequired
+        DownloadStatus = [string]$remoteResult.DownloadStatus
+        InstallStatus = [string]$remoteResult.InstallStatus
         Message = [string]$remoteResult.Message
         Items = @($remoteResult.Items)
     }
@@ -162,6 +171,8 @@ catch {
         ComputerName = $ComputerName
         Status = 'Niedostepny lub blad'
         RebootRequired = $false
+        DownloadStatus = 'Nie rozpoczęto'
+        InstallStatus = 'Nie rozpoczęto'
         Message = $_.Exception.Message
         Items = @()
     }
