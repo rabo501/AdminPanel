@@ -13,6 +13,7 @@ public sealed class AdUser
     public bool Enabled { get; init; }
     public bool LockedOut { get; init; }
     public bool PasswordExpired { get; init; }
+    public bool PasswordNeverExpires { get; init; }
     public string PasswordLastSet { get; init; } = string.Empty;
     public string LastLogonDate { get; init; } = string.Empty;
     public string AccountExpirationDate { get; init; } = string.Empty;
