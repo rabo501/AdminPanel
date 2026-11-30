@@ -184,11 +184,11 @@ public partial class AdUsersViewModel : ObservableObject
         }
 
         var groupsText = CopyTemplateGroups && !string.IsNullOrWhiteSpace(TemplateSamAccountName)
-            ? "\\nSkopiowane zostanie członkostwo w grupach konta wzorcowego: " +
+            ? "\nSkopiowane zostanie członkostwo w grupach konta wzorcowego: " +
               TemplateGroupsSummary
-            : "\\nCzłonkostwo w grupach nie będzie kopiowane.";
+            : "\nCzłonkostwo w grupach nie będzie kopiowane.";
         var answer = MessageBox.Show(
-            $"Utworzyć konto {NewUserSam.Trim()} w OU {SelectedOrganizationalUnit.Name}?\\n" +
+            $"Utworzyć konto {NewUserSam.Trim()} w OU {SelectedOrganizationalUnit.Name}?\n" +
             "Konto zostanie utworzone jako WYŁĄCZONE i bez hasła." + groupsText,
             "Potwierdzenie utworzenia konta", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (answer != MessageBoxResult.Yes) return;
@@ -218,7 +218,7 @@ public partial class AdUsersViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            LastErrorText = $"Akcja: CreateUser\\nKonto: {NewUserSam}\\n\\n{ex}";
+            LastErrorText = $"Akcja: CreateUser\nKonto: {NewUserSam}\n\n{ex}";
             StatusText = "Nie udało się utworzyć konta. Szczegóły znajdują się w panelu błędu.";
         }
         finally { IsBusy = false; }
@@ -245,9 +245,9 @@ public partial class AdUsersViewModel : ObservableObject
         }
 
         var label = action switch { "Enable" => "włączyć", "Disable" => "wyłączyć", _ => "odblokować" };
-        var answer = MessageBox.Show($"Czy {label} {targets.Length} zaznaczonych kont?\\n\\n" +
+        var answer = MessageBox.Show($"Czy {label} {targets.Length} zaznaczonych kont?\n\n" +
             string.Join(", ", targets.Select(x => x.SamAccountName)) +
-            "\\n\\nOperacja zostanie wykonana bezpośrednio w Active Directory.",
+            "\n\nOperacja zostanie wykonana bezpośrednio w Active Directory.",
             "Potwierdzenie operacji zbiorczej", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (answer != MessageBoxResult.Yes) return;
 
@@ -272,7 +272,7 @@ public partial class AdUsersViewModel : ObservableObject
 
             StatusText = $"Operacja zbiorcza zakończona. Sukces: {successes.Count}; błędy: {failures.Count}.";
             if (failures.Count > 0)
-                LastErrorText = $"Akcja zbiorcza: {action}\\nSukces: {string.Join(", ", successes)}\\nBłędy:\\n{string.Join(Environment.NewLine, failures)}";
+                LastErrorText = $"Akcja zbiorcza: {action}\nSukces: {string.Join(", ", successes)}\nBłędy:\n{string.Join(Environment.NewLine, failures)}";
         }
         finally { IsBusy = false; }
     }
@@ -379,6 +379,8 @@ public partial class AdUsersViewModel : ObservableObject
         {
             var groups = await _service.SearchGroupsAsync(GroupSearchText);
             GroupSearchResults.Clear();
+            GroupName = string.Empty;
+            SelectedGroup = null;
             foreach (var group in groups) GroupSearchResults.Add(group);
             SelectedGroup = GroupSearchResults.FirstOrDefault();
             StatusText = $"Znaleziono {GroupSearchResults.Count} grup. Wybierz grupę, aby użyć jej DN w operacji.";
