@@ -41,6 +41,14 @@ public partial class AdUsersViewModel : ObservableObject
     [ObservableProperty] private string editCompany = string.Empty;
     [ObservableProperty] private string groupName = string.Empty;
     [ObservableProperty] private string expirationDateText = string.Empty;
+    [ObservableProperty] private string newUserName = string.Empty;
+    [ObservableProperty] private string newUserSam = string.Empty;
+    [ObservableProperty] private string newUserUpn = string.Empty;
+    [ObservableProperty] private string newUserEmail = string.Empty;
+    [ObservableProperty] private string newUserDepartment = string.Empty;
+    [ObservableProperty] private string newUserTitle = string.Empty;
+    [ObservableProperty] private string templateSamAccountName = string.Empty;
+    [ObservableProperty] private bool copyTemplateGroups;
 
     partial void OnSelectedUserChanged(AdUser? value)
     {
@@ -129,6 +137,120 @@ public partial class AdUsersViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+
+    [RelayCommand]
+    private void UseSelectedAsTemplate()
+    {
+        if (SelectedUser is null) return;
+        TemplateSamAccountName = SelectedUser.SamAccountName;
+        NewUserDepartment = SelectedUser.Department;
+        NewUserTitle = SelectedUser.Title;
+        NewUserEmail = string.Empty;
+        StatusText = $"Wybrano konto wzorcowe {TemplateSamAccountName}. Nowe konto będzie tworzone jako wyłączone.";
+    }
+
+    [RelayCommand]
+    private async Task CreateUserAsync()
+    {
+        if (IsBusy) return;
+        if (string.IsNullOrWhiteSpace(NewUserName) || string.IsNullOrWhiteSpace(NewUserSam) ||
+            SelectedOrganizationalUnit is null)
+        {
+            StatusText = "Podaj nazwę, login i docelową jednostkę OU.";
+            return;
+        }
+        if (!System.Text.RegularExpressions.Regex.IsMatch(NewUserSam.Trim(), @"^[a-zA-Z0-9._-]{1,20}$"))
+        {
+            StatusText = "Login musi mieć 1–20 znaków: litery, cyfry, kropka, podkreślenie lub łącznik.";
+            return;
+        }
+
+        var groupsText = CopyTemplateGroups && !string.IsNullOrWhiteSpace(TemplateSamAccountName)
+            ? "\\nSkopiowane zostanie członkostwo w grupach konta wzorcowego: " +
+              string.Join(", ", SelectedUser?.Groups ?? [])
+            : "\\nCzłonkostwo w grupach nie będzie kopiowane.";
+        var answer = MessageBox.Show(
+            $"Utworzyć konto {NewUserSam.Trim()} w OU {SelectedOrganizationalUnit.Name}?\\n" +
+            "Konto zostanie utworzone jako WYŁĄCZONE i bez hasła." + groupsText,
+            "Potwierdzenie utworzenia konta", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+
+        IsBusy = true;
+        LastErrorText = string.Empty;
+        StatusText = "Tworzenie konta w Active Directory…";
+        try
+        {
+            await _service.CreateUserAsync(NewUserName, NewUserSam, NewUserUpn,
+                SelectedOrganizationalUnit.DistinguishedName, NewUserEmail, NewUserDepartment,
+                NewUserTitle, TemplateSamAccountName, CopyTemplateGroups);
+            var createdSam = NewUserSam.Trim();
+            NewUserName = NewUserSam = NewUserUpn = NewUserEmail = NewUserDepartment = NewUserTitle = string.Empty;
+            TemplateSamAccountName = string.Empty;
+            CopyTemplateGroups = false;
+            await RefreshAfterActionAsync(createdSam);
+            StatusText = $"Utworzono konto {createdSam} jako wyłączone. Ustaw hasło i włącz konto po weryfikacji.";
+        }
+        catch (Exception ex)
+        {
+            LastErrorText = $"Akcja: CreateUser\\nKonto: {NewUserSam}\\n\\n{ex}";
+            StatusText = "Nie udało się utworzyć konta. Szczegóły znajdują się w panelu błędu.";
+        }
+        finally { IsBusy = false; }
+    }
+
+    public async Task RunBulkActionAsync(string action, IEnumerable<AdUser> selectedUsers)
+    {
+        var targets = selectedUsers.DistinctBy(x => x.SamAccountName, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (IsBusy || targets.Length == 0) return;
+        if (action is not ("Enable" or "Disable" or "Unlock"))
+            throw new ArgumentOutOfRangeException(nameof(action));
+
+        targets = action switch
+        {
+            "Enable" => targets.Where(x => !x.Enabled).ToArray(),
+            "Disable" => targets.Where(x => x.Enabled).ToArray(),
+            "Unlock" => targets.Where(x => x.LockedOut).ToArray(),
+            _ => targets
+        };
+        if (targets.Length == 0)
+        {
+            StatusText = "W zaznaczeniu nie ma kont wymagających tej operacji.";
+            return;
+        }
+
+        var label = action switch { "Enable" => "włączyć", "Disable" => "wyłączyć", _ => "odblokować" };
+        var answer = MessageBox.Show($"Czy {label} {targets.Length} zaznaczonych kont?\\n\\n" +
+            string.Join(", ", targets.Select(x => x.SamAccountName)) +
+            "\\n\\nOperacja zostanie wykonana bezpośrednio w Active Directory.",
+            "Potwierdzenie operacji zbiorczej", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+
+        IsBusy = true;
+        LastErrorText = string.Empty;
+        var successes = new List<string>();
+        var failures = new List<string>();
+        try
+        {
+            foreach (var user in targets)
+            {
+                try
+                {
+                    await _service.ExecuteAsync(action, user.SamAccountName);
+                    successes.Add(user.SamAccountName);
+                }
+                catch (Exception ex) { failures.Add($"{user.SamAccountName}: {ex.Message}"); }
+            }
+
+            try { await RefreshAfterActionAsync(SelectedUser?.SamAccountName ?? string.Empty); }
+            catch (Exception ex) { failures.Add("Odświeżenie listy: " + ex.Message); }
+
+            StatusText = $"Operacja zbiorcza zakończona. Sukces: {successes.Count}; błędy: {failures.Count}.";
+            if (failures.Count > 0)
+                LastErrorText = $"Akcja zbiorcza: {action}\\nSukces: {string.Join(", ", successes)}\\nBłędy:\\n{string.Join(Environment.NewLine, failures)}";
+        }
+        finally { IsBusy = false; }
     }
 
     [RelayCommand]
