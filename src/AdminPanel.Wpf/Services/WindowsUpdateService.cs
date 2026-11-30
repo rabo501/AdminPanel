@@ -18,7 +18,15 @@ public sealed record WindowsUpdateScanProgress(
 public sealed record WindowsUpdateInstallProgress(
     string ComputerName,
     string Phase,
-    string Message);
+    string Message,
+    int Completed = 0,
+    int Total = 1,
+    int ActiveCount = 0,
+    int MaxConcurrency = 1);
+
+public sealed record WindowsUpdateInstallRequest(
+    string ComputerName,
+    IReadOnlyCollection<WindowsUpdateSelection> Updates);
 
 /// <summary>
 /// Skanowanie oraz kontrolowana instalacja aktualizacji przez Windows Update Agent
@@ -278,6 +286,94 @@ public sealed class WindowsUpdateService
                 : $"Pobieranie: {result.DownloadStatus}; instalacja: {result.InstallStatus}. Status: {result.Status}."));
 
         return result;
+    }
+
+    /// <summary>
+    /// Instaluje aktualizacje na wielu stacjach z ograniczeniem równoległości.
+    /// Anulowanie zatrzymuje zadania oczekujące w kolejce; już rozpoczęte instalacje
+    /// są doprowadzane do końca. Restart nie jest wykonywany automatycznie.
+    /// </summary>
+    public async Task<IReadOnlyList<WindowsUpdateInstallResult>> InstallSelectedBatchAsync(
+        IEnumerable<WindowsUpdateInstallRequest> requests,
+        IProgress<WindowsUpdateInstallProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(requests);
+        var jobs = requests
+            .Where(x => x is not null)
+            .GroupBy(x => x.ComputerName.Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.Last())
+            .ToArray();
+
+        if (jobs.Length == 0)
+            throw new ArgumentException("Nie przygotowano żadnych zadań instalacji.");
+
+        foreach (var job in jobs)
+        {
+            if (!SafeComputerName.IsMatch(job.ComputerName))
+                throw new ArgumentException($"Nieprawidłowa nazwa komputera: {job.ComputerName}");
+            if (job.Updates is null || job.Updates.Count == 0)
+                throw new ArgumentException($"Nie wybrano aktualizacji dla komputera {job.ComputerName}.");
+        }
+
+        using var semaphore = new SemaphoreSlim(_maxConcurrency, _maxConcurrency);
+        var active = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+        var completed = 0;
+
+        var tasks = jobs.Select(async job =>
+        {
+            var entered = false;
+            WindowsUpdateInstallResult result;
+            try
+            {
+                await semaphore.WaitAsync(cancellationToken);
+                entered = true;
+                active.TryAdd(job.ComputerName, 0);
+                progress?.Report(new WindowsUpdateInstallProgress(
+                    job.ComputerName, "Uruchomiono",
+                    "Rozpoczęto instalację na stacji.", Volatile.Read(ref completed),
+                    jobs.Length, active.Count, _maxConcurrency));
+
+                var nestedProgress = new Progress<WindowsUpdateInstallProgress>(item =>
+                    progress?.Report(item with
+                    {
+                        Completed = Volatile.Read(ref completed),
+                        Total = jobs.Length,
+                        ActiveCount = active.Count,
+                        MaxConcurrency = _maxConcurrency
+                    }));
+
+                // Nie przekazujemy tokenu do aktywnej instalacji: anulowanie kolejki
+                // nie może przerwać procesu WUA w połowie instalowania aktualizacji.
+                result = await InstallSelectedAsync(
+                    job.ComputerName, job.Updates, nestedProgress, CancellationToken.None);
+            }
+            catch (OperationCanceledException) when (!entered)
+            {
+                result = new WindowsUpdateInstallResult
+                {
+                    ComputerName = job.ComputerName,
+                    Status = "Anulowano",
+                    Message = "Zadanie oczekujące w kolejce anulowano; instalacja nie została rozpoczęta."
+                };
+            }
+            finally
+            {
+                if (entered)
+                {
+                    active.TryRemove(job.ComputerName, out _);
+                    semaphore.Release();
+                }
+            }
+
+            var finished = Interlocked.Increment(ref completed);
+            progress?.Report(new WindowsUpdateInstallProgress(
+                job.ComputerName, result.Status == "Anulowano" ? "Anulowano" : "Zakończono",
+                result.Message, finished, jobs.Length, active.Count, _maxConcurrency));
+            return result;
+        }).ToArray();
+
+        return await Task.WhenAll(tasks);
     }
 
 }
