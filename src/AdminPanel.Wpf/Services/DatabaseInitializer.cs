@@ -58,6 +58,21 @@ public sealed class DatabaseInitializer
 
             CREATE INDEX IF NOT EXISTS IX_AuditEntries_UserName
                 ON AuditEntries(UserName);
+
+            CREATE TABLE IF NOT EXISTS MaintenanceWindows (
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                Name TEXT NOT NULL,
+                StartLocal TEXT NOT NULL,
+                DurationMinutes INTEGER NOT NULL,
+                Recurrence TEXT NOT NULL,
+                Scope TEXT NOT NULL DEFAULT '',
+                Notes TEXT NOT NULL DEFAULT '',
+                IsEnabled INTEGER NOT NULL DEFAULT 1,
+                CreatedUtc TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS IX_MaintenanceWindows_StartLocal
+                ON MaintenanceWindows(StartLocal);
             """;
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
