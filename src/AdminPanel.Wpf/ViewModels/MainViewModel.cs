@@ -10,6 +10,7 @@ public partial class MainViewModel : ObservableObject
     private readonly DashboardViewModel _dashboard;
     private readonly AdComputersViewModel _adComputers;
     private readonly WorkstationsViewModel _workstations;
+    private readonly WindowsUpdatesViewModel _windowsUpdates;
     private readonly AuditLogViewModel _auditLog;
 
     [ObservableProperty] private object currentView = null!;
@@ -23,11 +24,13 @@ public partial class MainViewModel : ObservableObject
         DashboardViewModel dashboard,
         AdComputersViewModel adComputers,
         WorkstationsViewModel workstations,
+        WindowsUpdatesViewModel windowsUpdates,
         AuditLogViewModel auditLog)
     {
         _dashboard = dashboard;
         _adComputers = adComputers;
         _workstations = workstations;
+        _windowsUpdates = windowsUpdates;
         _auditLog = auditLog;
         CurrentView = new DashboardView { DataContext = _dashboard };
     }
@@ -59,7 +62,14 @@ public partial class MainViewModel : ObservableObject
         StatusMessage = _workstations.StatusText;
     }
 
-    [RelayCommand] private void NavigateUpdates() => Navigate("Aktualizacje", "Inwentaryzacja i obsługa Windows Update na stacjach roboczych", new PlaceholderView("Aktualizacje Windows", "Najpierw przygotujemy skanowanie i raportowanie. Instalacja zostanie dodana po testach."));
+    [RelayCommand]
+    private async Task NavigateUpdatesAsync()
+    {
+        Navigate("Aktualizacje", "Wykrywanie i raportowanie dostępnych aktualizacji Windows – bez instalacji", new WindowsUpdatesView { DataContext = _windowsUpdates });
+        if (_windowsUpdates.Computers.Count == 0)
+            await _windowsUpdates.LoadFromAdCommand.ExecuteAsync(null);
+        StatusMessage = _windowsUpdates.StatusText;
+    }
     [RelayCommand] private void NavigateTasks() => Navigate("Konsola zadań", "Wykonywanie i monitorowanie zadań administracyjnych", new PlaceholderView("Konsola zadań", "Tutaj pojawi się kolejka zadań, postęp, wynik i możliwość anulowania."));
     [RelayCommand] private void NavigateLogs() => Navigate("Historia i logi", "Rejestr działań administratora i wyników operacji", new AuditLogView { DataContext = _auditLog });
     [RelayCommand] private void NavigateSettings() => Navigate("Konfiguracja", "Ustawienia połączeń, limitów i zachowania aplikacji", new PlaceholderView("Konfiguracja", "Ustawienia domeny i limitów równoległych zadań zostaną dodane w kolejnych etapach."));
