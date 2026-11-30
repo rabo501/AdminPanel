@@ -29,6 +29,76 @@ public sealed class ActiveDirectoryUserService
         _configuration = configuration;
     }
 
+
+    public async Task CreateUserAsync(
+        string name,
+        string samAccountName,
+        string userPrincipalName,
+        string targetOu,
+        string emailAddress,
+        string department,
+        string title,
+        string? templateIdentity,
+        bool copyGroups,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentException.ThrowIfNullOrWhiteSpace(samAccountName);
+        ArgumentException.ThrowIfNullOrWhiteSpace(targetOu);
+        if (!System.Text.RegularExpressions.Regex.IsMatch(samAccountName, @"^[a-zA-Z0-9._-]{1,20}$"))
+            throw new ArgumentException("Login musi mieć 1–20 znaków: litery, cyfry, kropka, podkreślenie lub łącznik.");
+        if (!targetOu.StartsWith("OU=", StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Wybierz prawidłową jednostkę OU.");
+
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "New-ADUser.ps1");
+        var arguments = new List<string>();
+        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        if (!string.IsNullOrWhiteSpace(domainController))
+        {
+            arguments.Add("-DomainController");
+            arguments.Add(domainController);
+        }
+
+        var payload = JsonSerializer.Serialize(new
+        {
+            Name = name.Trim(),
+            SamAccountName = samAccountName.Trim(),
+            UserPrincipalName = userPrincipalName.Trim(),
+            Path = targetOu,
+            EmailAddress = emailAddress.Trim(),
+            Department = department.Trim(),
+            Title = title.Trim(),
+            TemplateIdentity = templateIdentity ?? string.Empty,
+            CopyGroups = copyGroups
+        });
+
+        try
+        {
+            var result = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken, payload);
+            if (!result.Success)
+            {
+                var message = string.IsNullOrWhiteSpace(result.StandardError)
+                    ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
+                    : result.StandardError.Trim();
+                throw new InvalidOperationException(message);
+            }
+
+            var response = JsonSerializer.Deserialize<AdUserActionResponse>(
+                result.StandardOutput, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (response is null || !response.Success)
+                throw new InvalidOperationException(response?.Message ?? "Nie udało się potwierdzić utworzenia konta.");
+
+            await _audit.WriteAsync("Active Directory – utworzenie użytkownika",
+                samAccountName, "Sukces", response.Message, CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await _audit.WriteAsync("Active Directory – utworzenie użytkownika",
+                samAccountName, "Błąd", ex.Message, CancellationToken.None);
+            throw;
+        }
+    }
+
     public async Task<AdUserDirectorySnapshot> GetUsersAsync(CancellationToken cancellationToken = default)
     {
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADUsers.ps1");
