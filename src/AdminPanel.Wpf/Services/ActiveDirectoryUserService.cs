@@ -66,7 +66,7 @@ public sealed class ActiveDirectoryUserService
         return groups;
     }
 
-    public async Task CreateUserAsync(
+    public async Task<string> CreateUserAsync(
         string name,
         string samAccountName,
         string userPrincipalName,
@@ -125,7 +125,8 @@ public sealed class ActiveDirectoryUserService
                 throw new InvalidOperationException(response?.Message ?? "Nie udało się potwierdzić utworzenia konta.");
 
             await _audit.WriteAsync("Active Directory – utworzenie użytkownika",
-                samAccountName, "Sukces", response.Message, CancellationToken.None);
+                samAccountName, response.Warning ? "Ostrzeżenie" : "Sukces", response.Message, CancellationToken.None);
+            return response.Message;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -396,6 +397,7 @@ public sealed class ActiveDirectoryUserService
     private sealed class AdUserActionResponse
     {
         public bool Success { get; init; }
+        public bool Warning { get; init; }
         public string Message { get; init; } = string.Empty;
     }
 }
