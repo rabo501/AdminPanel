@@ -118,9 +118,16 @@ public partial class DashboardViewModel : ObservableObject
             lines.Add(string.Join(";", Csv(entry.TimestampUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")),
                 Csv(entry.Action), Csv(entry.Status), Csv(entry.Target), Csv(entry.Details)));
 
-        await System.IO.File.WriteAllTextAsync(dialog.FileName, "\uFEFF" + string.Join(Environment.NewLine, lines),
-            System.Text.Encoding.UTF8);
-        StatusText = $"Raport zapisano: {dialog.FileName}";
+        try
+        {
+            await System.IO.File.WriteAllTextAsync(dialog.FileName, "\uFEFF" + string.Join(Environment.NewLine, lines),
+                System.Text.Encoding.UTF8);
+            StatusText = $"Raport zapisano: {dialog.FileName}";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Nie udało się zapisać raportu: {ex.Message}";
+        }
     }
 
 }
