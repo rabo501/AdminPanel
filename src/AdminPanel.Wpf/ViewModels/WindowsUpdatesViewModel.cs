@@ -270,7 +270,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                 ? " WYMAGANY RESTART – nie został wykonany."
                 : " Restart nie jest obecnie wymagany.";
 
-            StatusText = $"Instalacja na {targetHost}: {result.Status}. Zainstalowano: {installed}; błędy: {failed}.{rebootText} {result.Message}";
+            StatusText = $"Instalacja na {targetHost}: {result.Status}. Pobieranie: {result.DownloadStatus}; instalacja: {result.InstallStatus}. Zainstalowano: {installed}; błędy: {failed}.{rebootText} {result.Message}";
             ScanProgress = 100;
             ScanProgressText = "Instalacja zakończona";
 
