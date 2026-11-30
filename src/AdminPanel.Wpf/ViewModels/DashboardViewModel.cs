@@ -9,6 +9,7 @@ namespace AdminPanel.ViewModels;
 public partial class DashboardViewModel : ObservableObject
 {
     private readonly DashboardService _dashboardService;
+    private readonly TaskQueueService _taskQueue;
 
     public ObservableCollection<AuditEntry> RecentOperations { get; } = [];
     public ObservableCollection<WorkstationInventory> RebootPendingList { get; } = [];
@@ -30,7 +31,11 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private int scanProgress;
     [ObservableProperty] private string scanProgressText = string.Empty;
 
-    public DashboardViewModel(DashboardService dashboardService) => _dashboardService = dashboardService;
+    public DashboardViewModel(DashboardService dashboardService, TaskQueueService taskQueue)
+    {
+        _dashboardService = dashboardService;
+        _taskQueue = taskQueue;
+    }
 
     [RelayCommand]
     private async Task RefreshAsync()
@@ -42,7 +47,18 @@ public partial class DashboardViewModel : ObservableObject
         StatusText = "Trwa odświeżanie pulpitu. Dla około 50 komputerów może to potrwać kilka minut.";
         try
         {
-            var snapshot = await _dashboardService.RefreshAsync();
+            DashboardSnapshot? snapshot = null;
+            await _taskQueue.EnqueueAndWaitAsync(
+                "Odświeżenie pulpitu",
+                "Inwentaryzacja i skan aktualizacji infrastruktury",
+                "Wszystkie aktywne stacje",
+                async (taskId, cancellationToken) =>
+                {
+                    await _taskQueue.UpdateProgressAsync(taskId, 5, "Pobieranie danych domeny.");
+                    snapshot = await _dashboardService.RefreshAsync(cancellationToken);
+                    await _taskQueue.UpdateProgressAsync(taskId, 100, "Zakończono odświeżanie pulpitu.");
+                });
+            if (snapshot is null) throw new InvalidOperationException("Nie otrzymano danych pulpitu.");
             _lastSnapshot = snapshot;
             DomainText = $"Domena: {snapshot.Domain}";
             TotalComputers = snapshot.TotalComputers;
