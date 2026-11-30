@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -162,6 +163,140 @@ public partial class WindowsUpdatesViewModel : ObservableObject
         catch (Exception ex)
         {
             StatusText = $"Skanowanie Windows Update nie powiodło się: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+
+    [RelayCommand]
+    private async Task InstallSelectedAsync()
+    {
+        if (IsBusy) return;
+
+        var selectedComputers = Computers
+            .Where(x => x.IsSelected && x.Enabled)
+            .ToArray();
+
+        if (selectedComputers.Length != 1)
+        {
+            StatusText = "Instalacja jest obecnie dostępna tylko dla jednej stacji. Zaznacz dokładnie jeden komputer.";
+            return;
+        }
+
+        var target = selectedComputers[0];
+        if (!string.Equals(target.ScanStatus, "Online", StringComparison.OrdinalIgnoreCase))
+        {
+            StatusText = "Najpierw wykonaj poprawne skanowanie Windows Update wybranej stacji.";
+            return;
+        }
+
+        var selectedUpdates = Updates
+            .Where(x => x.IsSelected)
+            .ToArray();
+
+        if (selectedUpdates.Length == 0)
+        {
+            StatusText = "Zaznacz co najmniej jedną aktualizację na liście.";
+            return;
+        }
+
+        var targetHost = string.IsNullOrWhiteSpace(target.DnsHostName) ? target.Name : target.DnsHostName;
+        if (selectedUpdates.Any(x =>
+            !string.Equals(x.ComputerName, targetHost, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(x.ComputerName, target.Name, StringComparison.OrdinalIgnoreCase)))
+        {
+            StatusText = "Zaznaczone aktualizacje nie należą do wybranej stacji. Wykonaj skanowanie tylko tego komputera.";
+            return;
+        }
+
+        var updateDescription = string.Join(Environment.NewLine, selectedUpdates.Select(x =>
+            string.IsNullOrWhiteSpace(x.KbArticles) ? x.Title : $"{x.Title} ({x.KbArticles})"));
+
+        var confirmation = MessageBox.Show(
+            $"Czy rozpocząć pobieranie i instalację {selectedUpdates.Length} aktualizacji na komputerze {targetHost}?\n\n" +
+            $"{updateDescription}\n\n" +
+            "Operacja może potrwać dłuższy czas. Komputer NIE zostanie automatycznie uruchomiony ponownie.",
+            "Potwierdzenie instalacji Windows Update",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No);
+
+        if (confirmation != MessageBoxResult.Yes)
+        {
+            StatusText = "Instalacja została anulowana przez użytkownika.";
+            return;
+        }
+
+        IsBusy = true;
+        ScanProgress = 0;
+        ScanProgressText = "Instalacja w toku";
+        StatusText = $"Przygotowywanie instalacji na {targetHost}…";
+
+        foreach (var update in selectedUpdates)
+            update.IsSelected = false;
+
+        try
+        {
+            var progress = new Progress<WindowsUpdateInstallProgress>(update =>
+            {
+                StatusText = $"{update.ComputerName}: {update.Message}";
+                ScanProgressText = update.Phase;
+                if (update.Phase == "Zakończono")
+                    ScanProgress = 100;
+            });
+
+            var selections = selectedUpdates.Select(x => new WindowsUpdateSelection
+            {
+                UpdateId = x.UpdateId,
+                RevisionNumber = x.RevisionNumber,
+                Title = x.Title,
+                KbArticles = x.KbArticles
+            }).ToArray();
+
+            var result = await _updateService.InstallSelectedAsync(
+                targetHost,
+                selections,
+                progress);
+
+            target.ScanStatus = result.Status;
+            target.ErrorMessage = result.Message;
+
+            var installed = result.Items.Count(x => x.ResultCode is 2 or 3);
+            var failed = result.Items.Count(x => x.ResultCode >= 4);
+            var rebootText = result.RebootRequired
+                ? " WYMAGANY RESTART – nie został wykonany."
+                : " Restart nie jest obecnie wymagany.";
+
+            StatusText = $"Instalacja na {targetHost}: {result.Status}. Zainstalowano: {installed}; błędy: {failed}.{rebootText} {result.Message}";
+            ScanProgress = 100;
+            ScanProgressText = "Instalacja zakończona";
+
+            if (result.Status == "Zakonczono" || result.Status == "Czesciowy blad")
+            {
+                var refreshed = await _updateService.ScanAsync([targetHost]);
+                var scan = refreshed.FirstOrDefault();
+                if (scan is not null)
+                {
+                    target.ScanStatus = scan.Status;
+                    target.UpdateCount = scan.UpdateCount;
+                    target.ErrorMessage = scan.WarningMessage;
+                    Updates.Clear();
+                    foreach (var item in scan.Updates)
+                        Updates.Add(item);
+                    UpdatesFound = scan.UpdateCount;
+                    ComputersWithUpdates = scan.UpdateCount > 0 ? 1 : 0;
+                    StatusText += $" Ponowne sprawdzenie: pozostało {scan.UpdateCount} dostępnych aktualizacji.";
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            target.ScanStatus = "Błąd instalacji";
+            target.ErrorMessage = ex.Message;
+            StatusText = $"Instalacja Windows Update nie powiodła się: {ex.Message}";
         }
         finally
         {
