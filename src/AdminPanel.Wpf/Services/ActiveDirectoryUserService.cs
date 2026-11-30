@@ -140,12 +140,6 @@ public sealed class ActiveDirectoryUserService
                     ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
                     : result.StandardError.Trim();
 
-                await _audit.WriteAsync(
-                    $"Active Directory – {GetActionLabel(action)}",
-                    samAccountName,
-                    "Błąd",
-                    message,
-                    CancellationToken.None);
                 throw new InvalidOperationException(message);
             }
 
