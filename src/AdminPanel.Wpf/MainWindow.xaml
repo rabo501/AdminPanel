@@ -27,6 +27,7 @@
                     <Button Content="  Aktualizacje" Command="{Binding NavigateUpdatesCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Okna serwisowe" Command="{Binding NavigateMaintenanceCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <TextBlock Text="NARZĘDZIA" Foreground="#8291A8" FontSize="10" FontWeight="Bold" Margin="22,24,0,10"/>
+                    <Button Content="  Własne skrypty PowerShell" Command="{Binding OpenPowerShellConsoleCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Konsola zadań" Command="{Binding NavigateTasksCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Historia i logi" Command="{Binding NavigateLogsCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Konfiguracja" Command="{Binding NavigateSettingsCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
