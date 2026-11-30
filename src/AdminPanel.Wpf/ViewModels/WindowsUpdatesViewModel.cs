@@ -180,6 +180,10 @@ public partial class WindowsUpdatesViewModel : ObservableObject
             ScanProgressText = $"{results.Count} / {results.Count} (100%)";
             StatusText = $"Zakończono skanowanie Windows Update: {results.Count(x => x.Status == "Online")} poprawnych, {UnavailableCount} z błędem/niedostępnych; znaleziono {UpdatesFound} aktualizacji na {ComputersWithUpdates} stacjach.";
         }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Skanowanie Windows Update anulowano przed rozpoczęciem.";
+        }
         catch (Exception ex)
         {
             StatusText = $"Skanowanie Windows Update nie powiodło się: {ex.Message}";
@@ -369,6 +373,10 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                 ComputersWithUpdates = refreshed.Count(x => x.UpdateCount > 0);
                 StatusText += $" Ponowne sprawdzenie: pozostało {UpdatesFound} aktualizacji na {ComputersWithUpdates} stacjach.";
             }
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Zadanie instalacji anulowano przed rozpoczęciem.";
         }
         catch (Exception ex)
         {
