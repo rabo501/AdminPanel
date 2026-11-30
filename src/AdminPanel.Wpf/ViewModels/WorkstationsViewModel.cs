@@ -19,9 +19,7 @@ public partial class WorkstationsViewModel : ObservableObject
     [ObservableProperty] private int onlineCount;
     [ObservableProperty] private int unavailableCount;
 
-    public WorkstationsViewModel(
-        ActiveDirectoryService activeDirectory,
-        WorkstationInventoryService inventoryService)
+    public WorkstationsViewModel(ActiveDirectoryService activeDirectory, WorkstationInventoryService inventoryService)
     {
         _activeDirectory = activeDirectory;
         _inventoryService = inventoryService;
@@ -56,10 +54,7 @@ public partial class WorkstationsViewModel : ObservableObject
         {
             StatusText = $"Nie udało się wczytać listy AD: {ex.Message}";
         }
-        finally
-        {
-            IsBusy = false;
-        }
+        finally { IsBusy = false; }
     }
 
     [RelayCommand]
@@ -92,17 +87,11 @@ public partial class WorkstationsViewModel : ObservableObject
             }
 
             OnlineCount = results.Count(x => x.Status == "Online");
-            UnavailableCount = results.Length - OnlineCount;
+            UnavailableCount = results.Count - OnlineCount;
             StatusText = $"Zakończono skanowanie: {OnlineCount} dostępnych, {UnavailableCount} niedostępnych lub z błędem.";
         }
-        catch (Exception ex)
-        {
-            StatusText = $"Inwentaryzacja nie powiodła się: {ex.Message}";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
+        catch (Exception ex) { StatusText = $"Inwentaryzacja nie powiodła się: {ex.Message}"; }
+        finally { IsBusy = false; }
     }
 
     [RelayCommand]
