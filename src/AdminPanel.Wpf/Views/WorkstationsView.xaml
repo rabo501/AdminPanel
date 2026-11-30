@@ -1,0 +1,61 @@
+<UserControl x:Class="AdminPanel.Views.WorkstationsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel>
+                <TextBlock Text="Inwentaryzacja stacji roboczych" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
+                <TextBlock Text="Odczyt danych sprzętowych i systemowych przez CIM/WinRM. Bez modyfikacji stacji." FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Wczytaj z AD" Command="{Binding LoadFromAdCommand}" Padding="12,8" Margin="0,0,8,0"/>
+                <Button Content="Skanuj zaznaczone" Command="{Binding ScanSelectedCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White"/>
+            </StackPanel>
+        </DockPanel>
+
+        <DockPanel Grid.Row="1" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal">
+                <Button Content="Zaznacz aktywne" Command="{Binding SelectAllCommand}" Padding="10,5" Margin="0,0,6,0"/>
+                <Button Content="Wyczyść zaznaczenie" Command="{Binding ClearSelectionCommand}" Padding="10,5"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <TextBlock Text="Komputery: " Foreground="#64748B" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding WorkstationCount}" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <TextBlock Text="Online: " Foreground="#64748B" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding OnlineCount}" FontWeight="Bold" Foreground="#15803D" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <TextBlock Text="Niedostępne: " Foreground="#64748B" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding UnavailableCount}" FontWeight="Bold" Foreground="#B45309" VerticalAlignment="Center"/>
+            </StackPanel>
+        </DockPanel>
+
+        <DataGrid Grid.Row="2" ItemsSource="{Binding Workstations}" AutoGenerateColumns="False"
+                  CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
+                  GridLinesVisibility="Horizontal" Background="White" BorderBrush="#DCE2EA"
+                  RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC"
+                  SelectionMode="Extended" IsReadOnly="False">
+            <DataGrid.Columns>
+                <DataGridCheckBoxColumn Header="Skanuj" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="55"/>
+                <DataGridTextColumn Header="Komputer" Binding="{Binding Name}" IsReadOnly="True" Width="*"/>
+                <DataGridTextColumn Header="DNS" Binding="{Binding DnsHostName}" IsReadOnly="True" Width="1.2*"/>
+                <DataGridTextColumn Header="System z AD" Binding="{Binding OperatingSystem}" IsReadOnly="True" Width="1.1*"/>
+                <DataGridTextColumn Header="Status" Binding="{Binding InventoryStatus}" IsReadOnly="True" Width="100"/>
+                <DataGridTextColumn Header="Adres IP" Binding="{Binding Inventory.IpAddresses}" IsReadOnly="True" Width="1.1*"/>
+                <DataGridTextColumn Header="Producent / model" Binding="{Binding Inventory.Manufacturer}" IsReadOnly="True" Width="1.2*"/>
+                <DataGridTextColumn Header="Pamięć RAM (GB)" Binding="{Binding Inventory.TotalMemoryGb, StringFormat=N1}" IsReadOnly="True" Width="110"/>
+                <DataGridTextColumn Header="Windows / kompilacja" Binding="{Binding Inventory.OperatingSystem}" IsReadOnly="True" Width="1.4*"/>
+                <DataGridTextColumn Header="Dyski" Binding="{Binding Inventory.DiskSummary}" IsReadOnly="True" Width="1.5*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Border Grid.Row="3" Background="#EFF6FF" CornerRadius="6" Padding="10" Margin="0,10,0,0">
+            <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap"/>
+        </Border>
+    </Grid>
+</UserControl>
