@@ -71,6 +71,15 @@ public partial class App : Application
 
             var environmentCheck = _host.Services.GetRequiredService<EnvironmentCheckViewModel>();
             await environmentCheck.RunAsync();
+            if (environmentCheck.ProblemCount > 0)
+            {
+                MessageBox.Show(
+                    $"Wykryto {environmentCheck.ProblemCount} brakujących lub wymagających uwagi składników środowiska.\\n\\n" +
+                    "AdminPanel uruchomi się, ale część funkcji może być niedostępna. Szczegóły znajdziesz w module „Stan środowiska”.",
+                    "Kontrola wymaga uwagi",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
 
             var taskQueue = _host.Services.GetRequiredService<TaskQueueService>();
             await taskQueue.StartAsync();
