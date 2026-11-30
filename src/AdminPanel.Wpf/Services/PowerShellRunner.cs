@@ -17,6 +17,36 @@ public sealed class PowerShellRunner
         _auditLog = auditLog;
     }
 
+    /// <summary>
+    /// Uruchamia skrypt podany przez administratora w osobnym procesie Windows PowerShell 5.1.
+    /// Plik tymczasowy jest przechowywany w katalogu użytkownika i usuwany po zakończeniu.
+    /// </summary>
+    public async Task<PowerShellResult> RunCustomScriptAsync(
+        string scriptText,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(scriptText);
+        if (scriptText.Length > 1_000_000)
+            throw new ArgumentException("Skrypt przekracza dozwolony rozmiar 1 MB.", nameof(scriptText));
+
+        var directory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AdminPanel", "TemporaryScripts");
+        Directory.CreateDirectory(directory);
+
+        var scriptPath = Path.Combine(directory, $"Custom-{Guid.NewGuid():N}.ps1");
+        try
+        {
+            await File.WriteAllTextAsync(scriptPath, scriptText, new System.Text.UTF8Encoding(false), cancellationToken);
+            return await RunScriptFileAsync(scriptPath, cancellationToken: cancellationToken);
+        }
+        finally
+        {
+            try { if (File.Exists(scriptPath)) File.Delete(scriptPath); }
+            catch { /* Pozostały plik tymczasowy nie może przesłonić wyniku wykonania. */ }
+        }
+    }
+
     public async Task<PowerShellResult> RunScriptFileAsync(
         string scriptPath,
         IEnumerable<string>? arguments = null,
