@@ -50,14 +50,14 @@
             </Border>
         </Grid>
 
-        <GroupBox Grid.Row="2" Header="Stacje robocze" Padding="6" Margin="0,0,0,8">
+        <GroupBox Grid.Row="2" Header="Stacje robocze – wybór do skanowania" Padding="6" Margin="0,0,0,8">
             <DataGrid ItemsSource="{Binding Computers}" AutoGenerateColumns="False"
                       CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal" Background="White" BorderBrush="#DCE2EA"
                       RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC"
                       SelectionMode="Extended" IsReadOnly="False">
                 <DataGrid.Columns>
-                    <DataGridCheckBoxColumn Header="Sprawdź" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="65"/>
+                    <DataGridCheckBoxColumn Header="Skanuj" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="65"/>
                     <DataGridTextColumn Header="Komputer" Binding="{Binding Name}" IsReadOnly="True" Width="1*"/>
                     <DataGridTextColumn Header="DNS" Binding="{Binding DnsHostName}" IsReadOnly="True" Width="1.3*"/>
                     <DataGridTextColumn Header="System" Binding="{Binding OperatingSystem}" IsReadOnly="True" Width="1.3*"/>
@@ -68,7 +68,7 @@
             </DataGrid>
         </GroupBox>
 
-        <GroupBox Grid.Row="3" Header="Dostępne aktualizacje – zaznacz pozycje dla wybranych komputerów" Padding="6" Margin="0,0,0,8">
+        <GroupBox Grid.Row="3" Header="Dostępne aktualizacje – zaznacz tylko te, które chcesz zainstalować" Padding="6" Margin="0,0,0,8">
             <DataGrid ItemsSource="{Binding Updates}" AutoGenerateColumns="False" IsReadOnly="False"
                       CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal" Background="White" BorderBrush="#DCE2EA"
