@@ -43,7 +43,7 @@ public partial class AdUsersViewModel : ObservableObject
 
     partial void OnSelectedUserChanged(AdUser? value)
     {
-        EditDisplayName = value?.DisplayName ?? value?.Name ?? string.Empty;
+        EditDisplayName = value?.AdDisplayName ?? value?.Name ?? string.Empty;
         EditEmail = value?.EmailAddress ?? string.Empty;
         EditDepartment = value?.Department ?? string.Empty;
         EditTitle = value?.Title ?? string.Empty;
@@ -188,7 +188,7 @@ public partial class AdUsersViewModel : ObservableObject
         // Przekazujemy wyłącznie pola faktycznie zmienione przez administratora.
         // Pusta wartość jest wysyłana tylko wtedy, gdy użytkownik świadomie wyczyścił pole.
         var changes = new Dictionary<string, string?>();
-        AddIfChanged(changes, "DisplayName", user.DisplayName, EditDisplayName);
+        AddIfChanged(changes, "DisplayName", user.AdDisplayName, EditDisplayName);
         AddIfChanged(changes, "EmailAddress", user.EmailAddress, EditEmail);
         AddIfChanged(changes, "Department", user.Department, EditDepartment);
         AddIfChanged(changes, "Title", user.Title, EditTitle);
