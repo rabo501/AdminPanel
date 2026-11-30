@@ -1,6 +1,7 @@
 using System.Windows;
 using AdminPanel.Services;
 using AdminPanel.ViewModels;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -13,32 +14,71 @@ public partial class App : Application
 
     private async void Application_Startup(object sender, StartupEventArgs e)
     {
-        _host = Host.CreateDefaultBuilder()
-            .ConfigureLogging(logging =>
-            {
-                logging.ClearProviders();
-                logging.AddDebug();
-            })
-            .ConfigureServices((context, services) =>
-            {
-                services.AddSingleton<PowerShellRunner>();
-                services.AddSingleton<MainViewModel>();
-                services.AddSingleton<DashboardViewModel>();
-                services.AddSingleton<MainWindow>();
-            })
-            .Build();
+        try
+        {
+            _host = Host.CreateDefaultBuilder()
+                .ConfigureAppConfiguration((_, configuration) =>
+                {
+                    configuration.SetBasePath(AppContext.BaseDirectory);
+                    configuration.AddJsonFile("appsettings.json", optional: false, reloadOnChange: true);
+                })
+                .ConfigureLogging(logging =>
+                {
+                    logging.ClearProviders();
+                    logging.AddDebug();
+                })
+                .ConfigureServices((context, services) =>
+                {
+                    services.AddSingleton<PowerShellRunner>();
+                    services.AddSingleton<DatabaseInitializer>();
+                    services.AddSingleton<AuditLogService>();
+                    services.AddSingleton<MainViewModel>();
+                    services.AddSingleton<DashboardViewModel>();
+                    services.AddSingleton<AuditLogViewModel>();
+                    services.AddSingleton<MainWindow>();
+                })
+                .Build();
 
-        await _host.StartAsync();
-        var window = _host.Services.GetRequiredService<MainWindow>();
-        window.Show();
+            await _host.StartAsync();
+
+            var database = _host.Services.GetRequiredService<DatabaseInitializer>();
+            await database.InitializeAsync();
+
+            var audit = _host.Services.GetRequiredService<AuditLogService>();
+            await audit.WriteAsync(
+                "Uruchomienie aplikacji",
+                Environment.MachineName,
+                "Sukces",
+                $"Baza danych: {database.DatabasePath}");
+
+            await _host.Services.GetRequiredService<AuditLogViewModel>().LoadAsync();
+
+            var window = _host.Services.GetRequiredService<MainWindow>();
+            window.Show();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(
+                $"Nie udało się uruchomić AdminPanel.\n\n{ex.Message}",
+                "Błąd uruchamiania",
+                MessageBoxButton.OK,
+                MessageBoxImage.Error);
+            Shutdown(-1);
+        }
     }
 
     private async void Application_Exit(object sender, ExitEventArgs e)
     {
         if (_host is not null)
         {
-            await _host.StopAsync();
-            _host.Dispose();
+            try
+            {
+                await _host.StopAsync();
+            }
+            finally
+            {
+                _host.Dispose();
+            }
         }
     }
 }
