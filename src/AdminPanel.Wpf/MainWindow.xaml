@@ -31,6 +31,7 @@
                     <Button Content="  Konsola zadań" Command="{Binding NavigateTasksCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Historia i logi" Command="{Binding NavigateLogsCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Konfiguracja" Command="{Binding NavigateSettingsCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Stan środowiska" Command="{Binding NavigateEnvironmentCheckCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                 </StackPanel>
                 <Border DockPanel.Dock="Bottom" Margin="18" Padding="12" Background="#223149" CornerRadius="8">
                     <StackPanel>
@@ -63,7 +64,7 @@
             <Border Grid.Row="2" Margin="0,18,0,0" Padding="0,10,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
                 <DockPanel>
                     <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
-                    <TextBlock DockPanel.Dock="Right" Text="AdminPanel • Etap 14" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                    <TextBlock DockPanel.Dock="Right" Text="AdminPanel • Etapy 14–15" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                 </DockPanel>
             </Border>
         </Grid>
