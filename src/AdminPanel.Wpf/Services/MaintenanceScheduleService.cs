@@ -59,7 +59,7 @@ public sealed class MaintenanceScheduleService
     private async Task RunAsync(CancellationToken cancellationToken)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(30));
-        while (!cancellationToken.IsCancellationRequested)
+        while (await timer.WaitForNextTickAsync(cancellationToken))
         {
             try { await CheckWindowsAsync(cancellationToken); }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
@@ -68,8 +68,6 @@ public sealed class MaintenanceScheduleService
                 await _audit.WriteAsync("Błąd harmonogramu okien serwisowych", Environment.MachineName,
                     "Błąd", ex.Message, CancellationToken.None);
             }
-
-            if (!await timer.WaitForNextTickAsync(cancellationToken)) break;
         }
     }
 
