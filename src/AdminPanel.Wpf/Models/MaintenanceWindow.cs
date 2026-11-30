@@ -13,6 +13,10 @@ public sealed partial class MaintenanceWindow : ObservableObject
     [ObservableProperty] private string notes = string.Empty;
     [ObservableProperty] private bool isEnabled = true;
 
+    partial void OnStartLocalChanged(DateTime value) => OnPropertyChanged(nameof(NextOccurrence));
+    partial void OnRecurrenceChanged(string value) => OnPropertyChanged(nameof(NextOccurrence));
+    partial void OnIsEnabledChanged(bool value) => OnPropertyChanged(nameof(NextOccurrence));
+
     public DateTime? NextOccurrence
     {
         get
