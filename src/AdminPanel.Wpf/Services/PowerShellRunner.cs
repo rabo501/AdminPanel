@@ -94,9 +94,7 @@ public sealed class PowerShellRunner
         startInfo.ArgumentList.Add("-NoLogo");
         startInfo.ArgumentList.Add("-NoProfile");
         // Celowo bez -NonInteractive: skrypt może używać Read-Host i promptów hosta.
-        startInfo.ArgumentList.Add("-ExecutionPolicy");
-        startInfo.ArgumentList.Add("Bypass");
-        startInfo.ArgumentList.Add("-File");
+                startInfo.ArgumentList.Add("-File");
         startInfo.ArgumentList.Add(Path.GetFullPath(scriptPath));
 
         using var process = new Process { StartInfo = startInfo };
@@ -201,9 +199,7 @@ public sealed class PowerShellRunner
             startInfo.ArgumentList.Add("-NoLogo");
             startInfo.ArgumentList.Add("-NoProfile");
             startInfo.ArgumentList.Add("-NonInteractive");
-            startInfo.ArgumentList.Add("-ExecutionPolicy");
-            startInfo.ArgumentList.Add("Bypass");
-            startInfo.ArgumentList.Add("-File");
+                        startInfo.ArgumentList.Add("-File");
             startInfo.ArgumentList.Add(Path.GetFullPath(scriptPath));
             if (arguments is not null)
                 foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
