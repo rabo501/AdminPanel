@@ -47,10 +47,11 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task NavigateDashboardAsync()
+    private void NavigateDashboard()
     {
+        // Powrót do pulpitu tylko przełącza widok. Dane są odświeżane
+        // automatycznie raz podczas startu aplikacji lub na żądanie użytkownika.
         Navigate("Pulpit główny", "Bieżący stan domeny, stacji roboczych, aktualizacji i operacji administracyjnych", new DashboardView { DataContext = _dashboard });
-        await _dashboard.RefreshCommand.ExecuteAsync(null);
         StatusMessage = _dashboard.StatusText;
     }
 
