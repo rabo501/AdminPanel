@@ -41,7 +41,7 @@ public sealed class ApplicationSettingsService
 
         await using var connection = CreateConnection();
         await connection.OpenAsync(cancellationToken);
-        await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
+        using var transaction = connection.BeginTransaction();
         foreach (var pair in new Dictionary<string, string>
         {
             ["ActiveDirectory:DomainController"] = domainController,
@@ -64,7 +64,7 @@ public sealed class ApplicationSettingsService
             await command.ExecuteNonQueryAsync(cancellationToken);
             _configuration[pair.Key] = pair.Value;
         }
-        await transaction.CommitAsync(cancellationToken);
+        transaction.Commit();
     }
 
     private SqliteConnection CreateConnection() => new(
