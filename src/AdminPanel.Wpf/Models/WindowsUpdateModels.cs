@@ -14,7 +14,7 @@ public sealed class WindowsUpdateScanResult
     public List<WindowsUpdateInfo> Updates { get; init; } = [];
 }
 
-public sealed class WindowsUpdateInfo
+public sealed partial class WindowsUpdateInfo : ObservableObject
 {
     public string ComputerName { get; init; } = string.Empty;
     public string Title { get; init; } = string.Empty;
@@ -23,6 +23,39 @@ public sealed class WindowsUpdateInfo
     public double SizeMb { get; init; }
     public bool IsDownloaded { get; init; }
     public string Categories { get; init; } = string.Empty;
+    public string UpdateId { get; init; } = string.Empty;
+    public int RevisionNumber { get; init; }
+
+    [ObservableProperty] private bool isSelected;
+}
+
+public sealed class WindowsUpdateSelection
+{
+    public string UpdateId { get; init; } = string.Empty;
+    public int RevisionNumber { get; init; }
+    public string Title { get; init; } = string.Empty;
+    public string KbArticles { get; init; } = string.Empty;
+}
+
+public sealed class WindowsUpdateInstallResult
+{
+    public string ComputerName { get; init; } = string.Empty;
+    public string Status { get; init; } = "Nieznany";
+    public bool RebootRequired { get; init; }
+    public string Message { get; init; } = string.Empty;
+    public List<WindowsUpdateInstallItemResult> Items { get; init; } = [];
+}
+
+public sealed class WindowsUpdateInstallItemResult
+{
+    public string UpdateId { get; init; } = string.Empty;
+    public string Title { get; init; } = string.Empty;
+    public string KbArticles { get; init; } = string.Empty;
+    public string Status { get; init; } = string.Empty;
+    public int ResultCode { get; init; }
+    public int HResult { get; init; }
+    public bool RebootRequired { get; init; }
+    public string Message { get; init; } = string.Empty;
 }
 
 public sealed partial class WindowsUpdateTarget : ObservableObject
@@ -37,4 +70,3 @@ public sealed partial class WindowsUpdateTarget : ObservableObject
     [ObservableProperty] private int updateCount;
     [ObservableProperty] private string errorMessage = string.Empty;
 }
-
