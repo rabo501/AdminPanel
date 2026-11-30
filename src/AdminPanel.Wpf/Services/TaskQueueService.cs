@@ -225,7 +225,7 @@ public sealed class TaskQueueService
         }
         if (found is null) return false;
         await SetStatusAsync(id, "Anulowano", "Zadanie anulowano przed rozpoczęciem.", 0, false, true);
-        found.Completion.TrySetResult(true);
+        found.Completion.TrySetCanceled();
         await _audit.WriteAsync("Anulowanie zadania w kolejce", id.ToString(), "Anulowano", "Zadanie nie zostało uruchomione.", CancellationToken.None);
         return true;
     }
@@ -244,7 +244,7 @@ public sealed class TaskQueueService
         foreach (var entry in pending)
         {
             await SetStatusAsync(entry.Id, "Anulowano", "Aplikacja została zamknięta; zadanie nie zostało uruchomione.", 0, false, true);
-            entry.Completion.TrySetResult(true);
+            entry.Completion.TrySetCanceled();
         }
         _signal.Release();
         if (_worker is not null) await _worker;
