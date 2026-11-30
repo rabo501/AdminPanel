@@ -1,0 +1,46 @@
+namespace AdminPanel.Models;
+
+public sealed class AdUser
+{
+    public string Name { get; init; } = string.Empty;
+    public string SamAccountName { get; init; } = string.Empty;
+    public string UserPrincipalName { get; init; } = string.Empty;
+    public string DistinguishedName { get; init; } = string.Empty;
+    public string EmailAddress { get; init; } = string.Empty;
+    public string Department { get; init; } = string.Empty;
+    public string Title { get; init; } = string.Empty;
+    public string Description { get; init; } = string.Empty;
+    public bool Enabled { get; init; }
+    public bool LockedOut { get; init; }
+    public bool PasswordExpired { get; init; }
+    public string PasswordLastSet { get; init; } = string.Empty;
+    public string LastLogonDate { get; init; } = string.Empty;
+    public string AccountExpirationDate { get; init; } = string.Empty;
+    public string WhenCreated { get; init; } = string.Empty;
+    public List<string> Groups { get; init; } = [];
+
+    public string AccountStatus => !Enabled ? "Wyłączone" : LockedOut ? "Zablokowane" : "Aktywne";
+    public string OrganizationalUnit
+    {
+        get
+        {
+            var parts = DistinguishedName.Split(',');
+            return string.Join(",", parts.Where(x => x.StartsWith("OU=", StringComparison.OrdinalIgnoreCase)));
+        }
+    }
+}
+
+public sealed class AdOrganizationalUnit
+{
+    public string Name { get; init; } = string.Empty;
+    public string DistinguishedName { get; init; } = string.Empty;
+    public override string ToString() => Name;
+}
+
+public sealed class AdUserDirectorySnapshot
+{
+    public string Domain { get; init; } = string.Empty;
+    public string DomainController { get; init; } = string.Empty;
+    public List<AdUser> Users { get; init; } = [];
+    public List<AdOrganizationalUnit> OrganizationalUnits { get; init; } = [];
+}
