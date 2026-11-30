@@ -28,6 +28,18 @@ public sealed class EnvironmentCheckService
         items.Add(new("Windows PowerShell 5.1", File.Exists(windowsPowerShell) ? "OK" : "Brak",
             File.Exists(windowsPowerShell) ? windowsPowerShell : "Nie znaleziono Windows PowerShell 5.1.", true));
 
+        var scriptsDirectory = Path.Combine(AppContext.BaseDirectory, "Scripts");
+        var requiredScripts = new[]
+        {
+            "Get-ADComputers.ps1", "Get-ADUsers.ps1", "Get-ADGroups.ps1", "Set-ADUserManagement.ps1",
+            "Set-ADUserProperties.ps1", "New-ADUser.ps1", "Get-WorkstationInventory.ps1",
+            "Get-WindowsUpdates.ps1", "Install-WindowsUpdates.ps1"
+        };
+        var missingScripts = requiredScripts.Where(name => !File.Exists(Path.Combine(scriptsDirectory, name))).ToArray();
+        items.Add(new("Skrypty administracyjne", missingScripts.Length == 0 ? "OK" : "Brak",
+            missingScripts.Length == 0 ? $"Znaleziono wszystkie {requiredScripts.Length} wymagane skrypty." :
+                "Brak plików: " + string.Join(", ", missingScripts), true));
+
         if (!File.Exists(windowsPowerShell))
         {
             items.Add(new("RSAT – moduł ActiveDirectory", "Nie można sprawdzić",
