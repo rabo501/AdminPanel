@@ -105,14 +105,24 @@ public partial class AdUsersView : UserControl
         try
         {
             await File.WriteAllTextAsync(dialog.FileName, builder.ToString(), new UTF8Encoding(true));
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Nie udało się zapisać raportu: " + ex.Message,
+                "Błąd eksportu", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        try
+        {
             await viewModel.LogExportAsync(rows.Length, dialog.FileName);
             MessageBox.Show($"Zapisano raport {rows.Length} użytkowników.\n\n{dialog.FileName}",
                 "Eksport zakończony", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show("Nie udało się zapisać raportu: " + ex.Message,
-                "Błąd eksportu", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Raport został zapisany, ale nie udało się zapisać wpisu audytu: {ex.Message}\n\n{dialog.FileName}",
+                "Raport zapisany – błąd audytu", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
