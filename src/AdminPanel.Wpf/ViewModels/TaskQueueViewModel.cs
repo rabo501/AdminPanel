@@ -23,9 +23,11 @@ public partial class TaskQueueViewModel : ObservableObject
         IsBusy = true;
         try
         {
+            var selectedId = SelectedTask?.Id;
             var items = await _queue.GetRecentAsync();
             Tasks.Clear();
             foreach (var item in items) Tasks.Add(item);
+            SelectedTask = selectedId.HasValue ? Tasks.FirstOrDefault(x => x.Id == selectedId.Value) : null;
             StatusText = $"Wyświetlono {Tasks.Count} ostatnich zadań. Zadania oczekujące: {Tasks.Count(x => x.Status == "Oczekuje")}; w trakcie: {Tasks.Count(x => x.Status == "W trakcie")}.";
         }
         catch (Exception ex) { StatusText = $"Nie udało się odświeżyć kolejki: {ex.Message}"; }
