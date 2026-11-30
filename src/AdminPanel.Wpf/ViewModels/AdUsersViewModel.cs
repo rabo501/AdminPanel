@@ -43,7 +43,7 @@ public partial class AdUsersViewModel : ObservableObject
 
     partial void OnSelectedUserChanged(AdUser? value)
     {
-        EditDisplayName = value?.AdDisplayName ?? value?.Name ?? string.Empty;
+        EditDisplayName = value?.AdDisplayName ?? string.Empty;
         EditEmail = value?.EmailAddress ?? string.Empty;
         EditDepartment = value?.Department ?? string.Empty;
         EditTitle = value?.Title ?? string.Empty;
