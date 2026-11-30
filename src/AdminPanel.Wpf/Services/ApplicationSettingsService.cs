@@ -62,9 +62,16 @@ public sealed class ApplicationSettingsService
             command.Parameters.AddWithValue("$value", pair.Value);
             command.Parameters.AddWithValue("$updated", DateTime.UtcNow.ToString("O"));
             await command.ExecuteNonQueryAsync(cancellationToken);
-            _configuration[pair.Key] = pair.Value;
         }
         transaction.Commit();
+        foreach (var pair in new Dictionary<string, string>
+        {
+            ["ActiveDirectory:DomainController"] = domainController,
+            ["ActiveDirectory:SearchBase"] = searchBase,
+            ["Application:DefaultMaxConcurrentRemoteTasks"] = maxConcurrentTasks.ToString(
+                System.Globalization.CultureInfo.InvariantCulture)
+        })
+            _configuration[pair.Key] = pair.Value;
     }
 
     private SqliteConnection CreateConnection() => new(
