@@ -13,12 +13,14 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,12">
             <StackPanel>
                 <TextBlock Text="Windows Update – przegląd aktualizacji" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="Skanowanie oraz kontrolowana instalacja na jednej stacji. Instalacja wymaga potwierdzenia; restart nie jest wykonywany automatycznie." FontSize="11" Foreground="#64748B" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <TextBlock Text="Skanowanie i kontrolowana instalacja na wielu stacjach. Zaznacz komputery oraz aktualizacje przypisane do każdej stacji; restart nie jest wykonywany automatycznie." FontSize="11" Foreground="#64748B" Margin="0,4,0,0" TextWrapping="Wrap"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Wczytaj z AD" Command="{Binding LoadFromAdCommand}" Padding="12,8" Margin="0,0,8,0"/>
                 <Button Content="Sprawdź aktualizacje" Command="{Binding ScanSelectedCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White" Margin="0,0,8,0"/>
-                <Button Content="Instaluj zaznaczone" Command="{Binding InstallSelectedCommand}" Padding="14,8" Background="#B45309" Foreground="White"/>
+                <Button Content="Instaluj zaznaczone" Command="{Binding InstallSelectedCommand}" Padding="14,8" Background="#B45309" Foreground="White" Margin="0,0,8,0"/>
+                <Button Content="Anuluj oczekujące" Command="{Binding CancelPendingInstallQueueCommand}"
+                        IsEnabled="{Binding IsInstallQueueRunning}" Padding="12,8"/>
             </StackPanel>
         </DockPanel>
 
@@ -66,7 +68,7 @@
             </DataGrid>
         </GroupBox>
 
-        <GroupBox Grid.Row="3" Header="Dostępne aktualizacje – zaznacz pozycje do instalacji" Padding="6" Margin="0,0,0,8">
+        <GroupBox Grid.Row="3" Header="Dostępne aktualizacje – zaznacz pozycje dla wybranych komputerów" Padding="6" Margin="0,0,0,8">
             <DataGrid ItemsSource="{Binding Updates}" AutoGenerateColumns="False" IsReadOnly="False"
                       CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal" Background="White" BorderBrush="#DCE2EA"
