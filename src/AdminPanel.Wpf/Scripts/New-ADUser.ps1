@@ -30,7 +30,7 @@ try {
     $attributes = @{}
     $template = $null
     if (-not [string]::IsNullOrWhiteSpace([string]$payload.TemplateIdentity)) {
-        $template = Get-ADUser -Identity ([string]$payload.TemplateIdentity) -Properties Department,Title,Description,physicalDeliveryOfficeName,telephoneNumber,Company @common -ErrorAction Stop
+        $template = Get-ADUser -Identity ([string]$payload.TemplateIdentity) -Properties Department,Title,Description,physicalDeliveryOfficeName,telephoneNumber,Company,MemberOf @common -ErrorAction Stop
         $attributes.Department = $template.Department
         $attributes.Title = $template.Title
         $attributes.Description = $template.Description
@@ -54,10 +54,15 @@ try {
     }
     if (-not [string]::IsNullOrWhiteSpace([string]$payload.UserPrincipalName)) { $newParameters.UserPrincipalName = [string]$payload.UserPrincipalName }
     if ($attributes.EmailAddress) { $newParameters.EmailAddress = $attributes.EmailAddress }
-    foreach ($mapping in @{
-        Department='department'; Title='title'; Description='description'; Office='physicalDeliveryOfficeName';
-        OfficePhone='telephoneNumber'; Company='company'
-    }.GetEnumerator()) {
+    $attributeMap = @{
+        Department='department'
+        Title='title'
+        Description='description'
+        Office='physicalDeliveryOfficeName'
+        OfficePhone='telephoneNumber'
+        Company='company'
+    }
+    foreach ($mapping in $attributeMap.GetEnumerator()) {
         if ($attributes.ContainsKey($mapping.Key) -and -not [string]::IsNullOrWhiteSpace([string]$attributes[$mapping.Key])) {
             $newParameters.OtherAttributes[$mapping.Value] = [string]$attributes[$mapping.Key]
         }
@@ -67,8 +72,8 @@ try {
     New-ADUser @newParameters
     $copiedGroups = 0
     if ($template -and [bool]$payload.CopyGroups) {
-        $groups = @(Get-ADPrincipalGroupMembership -Identity $template @common | Where-Object { $_.GroupScope -ne 'DomainLocal' -or $_.Name -ne 'Domain Users' })
-        foreach ($group in $groups) {
+        foreach ($groupDn in @($template.MemberOf)) {
+            $group = Get-ADGroup -Identity $groupDn @common -ErrorAction Stop
             Add-ADGroupMember -Identity $group -Members $sam -Confirm:$false @common -ErrorAction Stop
             $copiedGroups++
         }
