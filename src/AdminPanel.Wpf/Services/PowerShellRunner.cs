@@ -95,7 +95,7 @@ public sealed class PowerShellRunner
         startInfo.ArgumentList.Add("-NoProfile");
         // Celowo bez -NonInteractive: skrypt może używać Read-Host i promptów hosta.
         startInfo.ArgumentList.Add("-ExecutionPolicy");
-        startInfo.ArgumentList.Add("RemoteSigned");
+        startInfo.ArgumentList.Add("Bypass");
         startInfo.ArgumentList.Add("-File");
         startInfo.ArgumentList.Add(Path.GetFullPath(scriptPath));
 
@@ -202,7 +202,7 @@ public sealed class PowerShellRunner
             startInfo.ArgumentList.Add("-NoProfile");
             startInfo.ArgumentList.Add("-NonInteractive");
             startInfo.ArgumentList.Add("-ExecutionPolicy");
-            startInfo.ArgumentList.Add("RemoteSigned");
+            startInfo.ArgumentList.Add("Bypass");
             startInfo.ArgumentList.Add("-File");
             startInfo.ArgumentList.Add(Path.GetFullPath(scriptPath));
             if (arguments is not null)
