@@ -19,13 +19,13 @@ public partial class TaskQueueView : UserControl
     {
         if (DataContext is not TaskQueueViewModel viewModel) return;
         await viewModel.RefreshCommand.ExecuteAsync(null);
-        _refreshTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        _refreshTimer.Tick += async (_, _) => await viewModel.RefreshCommand.ExecuteAsync(null);
+        if (_refreshTimer is null)
+        {
+            _refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+            _refreshTimer.Tick += async (_, _) => await viewModel.RefreshCommand.ExecuteAsync(null);
+        }
         _refreshTimer.Start();
     }
 
-    private void OnUnloaded(object sender, System.Windows.RoutedEventArgs e)
-    {
-        _refreshTimer?.Stop();
-    }
+    private void OnUnloaded(object sender, System.Windows.RoutedEventArgs e) => _refreshTimer?.Stop();
 }
