@@ -65,8 +65,15 @@ public sealed class EnvironmentCheckService
                 $winrm = 'BRAK'
                 try { $svc = Get-Service -Name WinRM -ErrorAction Stop; $winrm = 'OK: ' + $svc.Status } catch { $winrm = 'BRAK: ' + $_.Exception.Message }
                 $domain = 'NIE'
-                try { $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop; if ($cs.PartOfDomain) { $domain = 'TAK: ' + $cs.Domain } } catch { $domain = 'BŁĄD: ' + $_.Exception.Message }
-                $cim = if (Get-Command Get-CimInstance -ErrorAction SilentlyContinue) { 'OK' } else { 'BRAK' }
+                $cim = 'BRAK'
+                try {
+                    $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
+                    $cim = 'OK'
+                    if ($cs.PartOfDomain) { $domain = 'TAK: ' + $cs.Domain }
+                } catch {
+                    $domain = 'BŁĄD: ' + $_.Exception.Message
+                    $cim = 'BŁĄD: ' + $_.Exception.Message
+                }
                 $remoteWinrm = 'NIE SPRAWDZONO'
                 try {
                     $dcName = '__CONFIGURED_DC__'
@@ -143,8 +150,8 @@ public sealed class EnvironmentCheckService
                 $"Wykryto Windows PowerShell {version}. Moduły administracyjne AdminPanel wymagają wersji 5.1.", true));
             items.Add(new("RSAT – moduł ActiveDirectory", ad.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Brak",
                 ad.StartsWith("OK", StringComparison.Ordinal) ? "Moduł ActiveDirectory został zaimportowany." : ad, true));
-            items.Add(new("CIM / Get-CimInstance", cim == "OK" ? "OK" : "Brak",
-                cim == "OK" ? "Polecenie CIM jest dostępne lokalnie." : "Brak modułu CimCmdlets wymaganego przez inwentaryzację stacji.", true));
+            items.Add(new("CIM / Get-CimInstance", cim == "OK" ? "OK" : "Błąd",
+                cim == "OK" ? "Zapytanie CIM do lokalnego systemu zakończyło się poprawnie." : cim, true));
             items.Add(new("WinRM do kontrolera domeny", remoteWinrm.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Ostrzeżenie",
                 remoteWinrm, true));
             var policyAllowed = executionPolicy is "RemoteSigned" or "Unrestricted" or "Bypass";
