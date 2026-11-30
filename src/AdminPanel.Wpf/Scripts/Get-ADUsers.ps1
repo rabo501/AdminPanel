@@ -22,7 +22,7 @@ try {
         Properties = @(
             'UserPrincipalName', 'mail', 'Department', 'Title', 'Description',
             'LockedOut', 'PasswordExpired', 'PasswordNeverExpires', 'PasswordLastSet', 'LastLogonDate',
-            'AccountExpirationDate', 'WhenCreated', 'MemberOf'
+            'AccountExpirationDate', 'WhenCreated', 'MemberOf', 'physicalDeliveryOfficeName', 'telephoneNumber', 'company', 'StreetAddress', 'City', 'State', 'PostalCode', 'Country'
         )
         ResultPageSize = 500
         ResultSetSize = $null
