@@ -14,7 +14,7 @@ public sealed class TaskQueueService
     {
         public required long Id { get; init; }
         public required Func<long, CancellationToken, Task> Action { get; init; }
-        public TaskCompletionSource Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource<bool> Completion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool Cancelled { get; set; }
     }
 
@@ -138,7 +138,7 @@ public sealed class TaskQueueService
             {
                 await entry.Action(entry.Id, CancellationToken.None);
                 await SetStatusAsync(entry.Id, "Zakończono", "Zadanie zakończone.", 100, false, true);
-                entry.Completion.TrySetResult();
+                entry.Completion.TrySetResult(true);
             }
             catch (OperationCanceledException)
             {
@@ -223,7 +223,7 @@ public sealed class TaskQueueService
         }
         if (found is null) return false;
         await SetStatusAsync(id, "Anulowano", "Zadanie anulowano przed rozpoczęciem.", 0, false, true);
-        found.Completion.TrySetResult();
+        found.Completion.TrySetResult(true);
         await _audit.WriteAsync("Anulowanie zadania w kolejce", id.ToString(), "Anulowano", "Zadanie nie zostało uruchomione.", CancellationToken.None);
         return true;
     }
