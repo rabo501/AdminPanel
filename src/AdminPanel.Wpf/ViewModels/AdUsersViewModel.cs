@@ -30,6 +30,32 @@ public partial class AdUsersViewModel : ObservableObject
     [ObservableProperty] private int enabledCount;
     [ObservableProperty] private int disabledCount;
     [ObservableProperty] private int lockedCount;
+    [ObservableProperty] private string editDisplayName = string.Empty;
+    [ObservableProperty] private string editEmail = string.Empty;
+    [ObservableProperty] private string editDepartment = string.Empty;
+    [ObservableProperty] private string editTitle = string.Empty;
+    [ObservableProperty] private string editDescription = string.Empty;
+    [ObservableProperty] private string editOffice = string.Empty;
+    [ObservableProperty] private string editPhone = string.Empty;
+    [ObservableProperty] private string editCompany = string.Empty;
+    [ObservableProperty] private string groupName = string.Empty;
+    [ObservableProperty] private string expirationDateText = string.Empty;
+
+    partial void OnSelectedUserChanged(AdUser? value)
+    {
+        EditDisplayName = value?.Name ?? string.Empty;
+        EditEmail = value?.EmailAddress ?? string.Empty;
+        EditDepartment = value?.Department ?? string.Empty;
+        EditTitle = value?.Title ?? string.Empty;
+        EditDescription = value?.Description ?? string.Empty;
+        EditOffice = value?.Office ?? string.Empty;
+        EditPhone = value?.OfficePhone ?? string.Empty;
+        EditCompany = value?.Company ?? string.Empty;
+        ExpirationDateText = DateTime.TryParse(value?.AccountExpirationDate,
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeLocal, out var date)
+            ? date.ToString("yyyy-MM-dd") : string.Empty;
+    }
 
     public AdUsersViewModel(ActiveDirectoryUserService service)
     {
@@ -150,6 +176,53 @@ public partial class AdUsersViewModel : ObservableObject
 
         await RunActionAsync("ResetPassword", null,
             $"Czy zresetować hasło konta {SelectedUser.SamAccountName}", password);
+    }
+
+    [RelayCommand]
+    private Task SavePropertiesAsync() => RunAdvancedActionAsync("SetProperties",
+        new Dictionary<string, string?>
+        {
+            ["DisplayName"] = EditDisplayName, ["EmailAddress"] = EditEmail,
+            ["Department"] = EditDepartment, ["Title"] = EditTitle,
+            ["Description"] = EditDescription, ["Office"] = EditOffice,
+            ["OfficePhone"] = EditPhone, ["Company"] = EditCompany
+        }, "Zapisać zmiany danych użytkownika?");
+
+    [RelayCommand]
+    private Task AddToGroupAsync() => RunGroupActionAsync("AddToGroup", "Dodać użytkownika do wskazanej grupy?");
+    [RelayCommand]
+    private Task RemoveFromGroupAsync() => RunGroupActionAsync("RemoveFromGroup", "Usunąć użytkownika ze wskazanej grupy?");
+
+    private Task RunGroupActionAsync(string action, string confirmation)
+    {
+        if (string.IsNullOrWhiteSpace(GroupName)) { StatusText = "Wprowadź nazwę (lub DN) grupy AD."; return Task.CompletedTask; }
+        return RunAdvancedActionAsync(action, new Dictionary<string, string?> { ["Group"] = GroupName.Trim() }, confirmation);
+    }
+
+    [RelayCommand]
+    private Task SetExpirationAsync()
+    {
+        if (!DateOnly.TryParseExact(ExpirationDateText, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var date))
+        { StatusText = "Podaj datę wygaśnięcia w formacie RRRR-MM-DD."; return Task.CompletedTask; }
+        return RunAdvancedActionAsync("SetExpiration", new Dictionary<string, string?> { ["Date"] = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) }, "Ustawić datę wygaśnięcia konta?");
+    }
+
+    [RelayCommand] private Task ClearExpirationAsync() => RunAdvancedActionAsync("ClearExpiration", new Dictionary<string, string?>(), "Usunąć datę wygaśnięcia konta?");
+    [RelayCommand] private Task SetPasswordNeverExpiresAsync() => RunAdvancedActionAsync("PasswordNeverExpires", new Dictionary<string, string?>(), "Ustawić hasło bezterminowe?");
+    [RelayCommand] private Task SetPasswordExpiresAsync() => RunAdvancedActionAsync("PasswordExpires", new Dictionary<string, string?>(), "Przywrócić wygasanie hasła zgodnie z polityką domeny?");
+    [RelayCommand] private Task RequirePasswordChangeAsync() => RunAdvancedActionAsync("RequirePasswordChange", new Dictionary<string, string?>(), "Wymusić zmianę hasła przy następnym logowaniu?");
+
+    private async Task RunAdvancedActionAsync(string action, IReadOnlyDictionary<string, string?> payload, string confirmation)
+    {
+        var user = SelectedUser;
+        if (user is null || IsBusy) return;
+        var answer = MessageBox.Show(confirmation + "\n\nKonto: " + user.SamAccountName + "\nOperacja zostanie wykonana bezpośrednio w Active Directory.",
+            "Potwierdzenie operacji", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes) return;
+        IsBusy = true; StatusText = "Wykonywanie operacji w Active Directory…";
+        try { await _service.ExecuteAdvancedAsync(action, user.SamAccountName, payload); await RefreshAfterActionAsync(user.SamAccountName); }
+        catch (Exception ex) { StatusText = "Operacja nie powiodła się: " + ex.Message; }
+        finally { IsBusy = false; }
     }
 
     private async Task RunActionAsync(
