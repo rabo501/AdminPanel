@@ -51,6 +51,8 @@ try {
                     SizeMb = [math]::Round(([double]$update.MaxDownloadSize / 1MB), 1)
                     IsDownloaded = [bool]$update.IsDownloaded
                     Categories = [string]$categories
+                    UpdateId = [string]$update.Identity.UpdateID
+                    RevisionNumber = [int]$update.Identity.RevisionNumber
                 }
             }
 
@@ -98,6 +100,8 @@ try {
                 SizeMb = [double]$item.SizeMb
                 IsDownloaded = [bool]$item.IsDownloaded
                 Categories = [string]$item.Categories
+                UpdateId = [string]$item.UpdateId
+                RevisionNumber = [int]$item.RevisionNumber
             }
         }
     )
