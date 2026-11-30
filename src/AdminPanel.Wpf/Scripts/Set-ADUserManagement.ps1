@@ -16,7 +16,7 @@ try {
     $common = @{}
     if (-not [string]::IsNullOrWhiteSpace($DomainController)) { $common.Server = $DomainController }
 
-    $inputText = [Console]::In.ReadToEnd()
+    $inputText = if ([Console]::IsInputRedirected) { [Console]::In.ReadToEnd() } else { '' }
     $payload = @{}
     if (-not [string]::IsNullOrWhiteSpace($inputText)) {
         $parsed = $inputText | ConvertFrom-Json -ErrorAction Stop
