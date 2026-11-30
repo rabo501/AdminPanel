@@ -91,6 +91,7 @@ public sealed class PowerShellRunner
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             RedirectStandardInput = true,
+            StandardInputEncoding = new UTF8Encoding(false),
             StandardOutputEncoding = new UTF8Encoding(false),
             StandardErrorEncoding = new UTF8Encoding(false)
         };
@@ -198,14 +199,15 @@ public sealed class PowerShellRunner
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 RedirectStandardInput = standardInput is not null,
-                StandardInputEncoding = new UTF8Encoding(false),
                 StandardOutputEncoding = new UTF8Encoding(false),
                 StandardErrorEncoding = new UTF8Encoding(false)
             };
             startInfo.ArgumentList.Add("-NoLogo");
             startInfo.ArgumentList.Add("-NoProfile");
             startInfo.ArgumentList.Add("-NonInteractive");
-                        startInfo.ArgumentList.Add("-File");
+            if (standardInput is not null)
+                startInfo.StandardInputEncoding = new UTF8Encoding(false);
+            startInfo.ArgumentList.Add("-File");
             startInfo.ArgumentList.Add(Path.GetFullPath(scriptPath));
             if (arguments is not null)
                 foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
