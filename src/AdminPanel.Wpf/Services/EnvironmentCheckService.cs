@@ -65,10 +65,20 @@ public sealed class EnvironmentCheckService
                     $remoteWinrm = 'OK: ' + $dcName
                 } catch { $remoteWinrm = 'BRAK: ' + $_.Exception.Message }
                 $executionPolicy = (Get-ExecutionPolicy).ToString()
-                [pscustomobject]@{ PowerShellVersion=$PSVersionTable.PSVersion.ToString(); ADModule=$ad; WinRM=$winrm; Domain=$domain; Cim=$cim; RemoteWinRM=$remoteWinrm; ExecutionPolicy=$executionPolicy } | ConvertTo-Json -Compress
+                $scriptDir = '__SCRIPT_DIR__'
+                $motwFiles = @()
+                try {
+                    $motwFiles = @(Get-ChildItem -LiteralPath $scriptDir -Filter '*.ps1' -File -ErrorAction Stop |
+                        Where-Object { Get-Item -LiteralPath $_.FullName -Stream Zone.Identifier -ErrorAction SilentlyContinue } |
+                        Select-Object -ExpandProperty Name)
+                } catch { }
+                $motwText = if ($motwFiles.Count -gt 0) { $motwFiles -join '; ' } else { 'BRAK' }
+                [pscustomobject]@{ PowerShellVersion=$PSVersionTable.PSVersion.ToString(); ADModule=$ad; WinRM=$winrm; Domain=$domain; Cim=$cim; RemoteWinRM=$remoteWinrm; ExecutionPolicy=$executionPolicy; MarkOfTheWeb=$motwText } | ConvertTo-Json -Compress
                 """;
             var configuredDc = (_configuration["ActiveDirectory:DomainController"] ?? string.Empty).Replace("'", "''", StringComparison.Ordinal);
             script = script.Replace("__CONFIGURED_DC__", configuredDc, StringComparison.Ordinal);
+            var scriptDirectory = Path.Combine(AppContext.BaseDirectory, "Scripts").Replace("'", "''", StringComparison.Ordinal);
+            script = script.Replace("__SCRIPT_DIR__", scriptDirectory, StringComparison.Ordinal);
             var start = new ProcessStartInfo
             {
                 FileName = windowsPowerShell,
@@ -115,6 +125,7 @@ public sealed class EnvironmentCheckService
             var cim = Read("Cim");
             var remoteWinrm = Read("RemoteWinRM");
             var executionPolicy = Read("ExecutionPolicy");
+            var markOfTheWeb = Read("MarkOfTheWeb");
 
             items.Add(new("Wersja PowerShell", version.StartsWith("5.1", StringComparison.Ordinal) ? "OK" : "Niezgodna",
                 $"Wykryto Windows PowerShell {version}. Moduły administracyjne AdminPanel wymagają wersji 5.1.", true));
@@ -127,6 +138,9 @@ public sealed class EnvironmentCheckService
             var policyAllowed = executionPolicy is "RemoteSigned" or "Unrestricted" or "Bypass";
             items.Add(new("ExecutionPolicy", policyAllowed ? "OK" : "Ostrzeżenie",
                 $"Efektywna polityka: {executionPolicy}. AdminPanel nie wymusza obejścia polityki; przy AllSigned wymagane jest podpisanie skryptów zaufanym certyfikatem.", true));
+            items.Add(new("Znacznik pobrania skryptów (MOTW)", markOfTheWeb == "BRAK" ? "OK" : "Ostrzeżenie",
+                markOfTheWeb == "BRAK" ? "Nie wykryto znaczników Zone.Identifier w skryptach aplikacji." :
+                    $"Wykryto znaczniki Zone.Identifier: {markOfTheWeb}. Przy RemoteSigned mogą blokować uruchomienie skryptów; należy usunąć znacznik wyłącznie po zweryfikowaniu pochodzenia plików i zgodnie z polityką organizacji.", true));
             items.Add(new("WinRM", winrm.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Ostrzeżenie",
                 winrm.StartsWith("OK", StringComparison.Ordinal)
                     ? $"Usługa WinRM jest zainstalowana (stan: {winrm[4..]}). Do zdalnych operacji wymagany jest również poprawnie skonfigurowany WinRM na stacjach docelowych."
