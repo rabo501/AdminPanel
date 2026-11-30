@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 using System.Threading.Channels;
 using AdminPanel.Models;
 
@@ -28,7 +29,7 @@ public sealed class PowerShellRunner
         var scriptPath = Path.Combine(directory, $"Custom-{Guid.NewGuid():N}.ps1");
         try
         {
-            await File.WriteAllTextAsync(scriptPath, scriptText, new System.Text.UTF8Encoding(false), cancellationToken);
+            await File.WriteAllTextAsync(scriptPath, scriptText, new UTF8Encoding(true), cancellationToken);
             return await RunScriptFileAsync(scriptPath, cancellationToken: cancellationToken);
         }
         finally
@@ -89,7 +90,9 @@ public sealed class PowerShellRunner
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            RedirectStandardInput = true
+            RedirectStandardInput = true,
+            StandardOutputEncoding = new UTF8Encoding(false),
+            StandardErrorEncoding = new UTF8Encoding(false)
         };
         startInfo.ArgumentList.Add("-NoLogo");
         startInfo.ArgumentList.Add("-NoProfile");
@@ -194,7 +197,9 @@ public sealed class PowerShellRunner
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
-                RedirectStandardInput = standardInput is not null
+                RedirectStandardInput = standardInput is not null,
+                StandardOutputEncoding = new UTF8Encoding(false),
+                StandardErrorEncoding = new UTF8Encoding(false)
             };
             startInfo.ArgumentList.Add("-NoLogo");
             startInfo.ArgumentList.Add("-NoProfile");
