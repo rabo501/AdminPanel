@@ -1,5 +1,6 @@
 using AdminPanel.Models;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
 
 namespace AdminPanel.Services;
 
@@ -15,8 +16,16 @@ public sealed class AuditLogService
         _configuration = configuration;
     }
 
-    private SqliteConnection CreateConnection() =>
-        new($"Data Source={_database.DatabasePath};Mode=ReadWriteCreate;Cache=Shared");
+    private SqliteConnection CreateConnection()
+    {
+        var builder = new SqliteConnectionStringBuilder
+        {
+            DataSource = _database.DatabasePath,
+            Mode = SqliteOpenMode.ReadWriteCreate,
+            Cache = SqliteCacheMode.Shared
+        };
+        return new SqliteConnection(builder.ToString());
+    }
 
     public async Task WriteAsync(
         string action,
