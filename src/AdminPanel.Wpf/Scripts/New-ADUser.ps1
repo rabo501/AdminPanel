@@ -82,18 +82,28 @@ try {
 
     New-ADUser @newParameters
     $copiedGroups = 0
+    $groupFailures = [System.Collections.Generic.List[string]]::new()
     if ($template -and [bool]$payload.CopyGroups) {
-        foreach ($groupDn in @($template.MemberOf)) {
-            $group = Get-ADGroup -Identity $groupDn @common -ErrorAction Stop
-            Add-ADGroupMember -Identity $group -Members $sam -Confirm:$false @common -ErrorAction Stop
-            $copiedGroups++
+        $directGroups = @($template.MemberOf | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+        foreach ($groupDn in $directGroups) {
+            try {
+                $group = Get-ADGroup -Identity $groupDn @common -ErrorAction Stop
+                Add-ADGroupMember -Identity $group -Members $sam -Confirm:$false @common -ErrorAction Stop
+                $copiedGroups++
+            }
+            catch { $groupFailures.Add("$groupDn : $($_.Exception.Message)") }
         }
     }
 
+    $message = "Utworzono wyłączone konto $sam w OU $($ou.Name). Nie ustawiono hasła. Skopiowane grupy: $copiedGroups."
+    if ($groupFailures.Count -gt 0) {
+        $message += " Nie udało się dodać do $($groupFailures.Count) grup: " + ($groupFailures -join ' | ')
+    }
     [PSCustomObject]@{
         Success = $true
+        Warning = ($groupFailures.Count -gt 0)
         Identity = $sam
-        Message = "Utworzono wyłączone konto $sam w OU $($ou.Name). Nie ustawiono hasła. Skopiowane grupy: $copiedGroups."
+        Message = $message
     } | ConvertTo-Json -Compress
 }
 catch {
