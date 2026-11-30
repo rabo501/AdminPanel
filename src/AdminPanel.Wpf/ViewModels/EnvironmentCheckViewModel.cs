@@ -8,13 +8,18 @@ namespace AdminPanel.ViewModels;
 public partial class EnvironmentCheckViewModel : ObservableObject
 {
     private readonly EnvironmentCheckService _service;
+    private readonly AuditLogService _audit;
     public ObservableCollection<EnvironmentCheckItem> Checks { get; } = [];
 
     [ObservableProperty] private string statusText = "Kontrola lokalnego środowiska nie została jeszcze wykonana.";
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private int problemCount;
 
-    public EnvironmentCheckViewModel(EnvironmentCheckService service) => _service = service;
+    public EnvironmentCheckViewModel(EnvironmentCheckService service, AuditLogService audit)
+    {
+        _service = service;
+        _audit = audit;
+    }
 
     [RelayCommand]
     public async Task RunAsync()
@@ -31,6 +36,10 @@ public partial class EnvironmentCheckViewModel : ObservableObject
             StatusText = ProblemCount == 0
                 ? "Kontrola zakończona. Wymagane składniki lokalne są dostępne."
                 : $"Kontrola zakończona. Wykryto {ProblemCount} brakujących lub wymagających uwagi składników.";
+            await _audit.WriteAsync("Kontrola środowiska lokalnego", Environment.MachineName,
+                ProblemCount == 0 ? "Sukces" : "Ostrzeżenie",
+                string.Join("; ", Checks.Select(x => $"{x.Component}: {x.Status} – {x.Details}")),
+                CancellationToken.None);
         }
         catch (Exception ex) { StatusText = "Nie udało się wykonać kontroli: " + ex.Message; }
         finally { IsBusy = false; }
