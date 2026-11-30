@@ -24,7 +24,7 @@
                     <TextBlock Text="Pierwsze kroki" FontSize="16" FontWeight="SemiBold" Foreground="#182230"/>
                     <TextBlock Text="1. Sprawdź wymagania RSAT na komputerze administratora." Margin="0,14,0,0" Foreground="#334155"/>
                     <TextBlock Text="2. Potwierdź, że konto uruchamiające aplikację ma wymagane uprawnienia do odczytu AD." Margin="0,7,0,0" Foreground="#334155"/>
-                    <TextBlock Text="3. W kolejnym etapie skonfigurujemy domenę i pobierzemy listę komputerów." Margin="0,7,0,0" Foreground="#334155"/>
+                    <TextBlock Text="3. Otwórz moduł Active Directory, aby pobrać i przeszukać listę komputerów domenowych." Margin="0,7,0,0" Foreground="#334155"/>
                     <Border Background="#EFF6FF" CornerRadius="7" Padding="12" Margin="0,18,0,0">
                         <TextBlock Text="Tryb bezpieczny: obecna wersja nie wykonuje zmian w domenie ani na komputerach zdalnych." Foreground="#1D4ED8" TextWrapping="Wrap"/>
                     </Border>
