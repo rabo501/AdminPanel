@@ -12,17 +12,20 @@ public sealed class DashboardService
     private readonly WorkstationInventoryService _inventory;
     private readonly WindowsUpdateService _updates;
     private readonly AuditLogService _audit;
+    private readonly MaintenanceWindowService _maintenance;
 
     public DashboardService(
         ActiveDirectoryService activeDirectory,
         WorkstationInventoryService inventory,
         WindowsUpdateService updates,
-        AuditLogService audit)
+        AuditLogService audit,
+        MaintenanceWindowService maintenance)
     {
         _activeDirectory = activeDirectory;
         _inventory = inventory;
         _updates = updates;
         _audit = audit;
+        _maintenance = maintenance;
     }
 
     public async Task<DashboardSnapshot> RefreshAsync(CancellationToken cancellationToken = default)
@@ -41,6 +44,13 @@ public sealed class DashboardService
         var inventory = await inventoryTask;
         var updates = await updatesTask;
         var recent = await _audit.GetRecentAsync(10, cancellationToken);
+        var windows = await _maintenance.GetAllAsync(cancellationToken);
+        var upcoming = windows.Select(x => new { Window = x, Next = x.NextOccurrence })
+            .Where(x => x.Next.HasValue)
+            .OrderBy(x => x.Next)
+            .Take(5)
+            .Select(x => new UpcomingMaintenanceWindow(x.Window.Name, x.Next!.Value, x.Window.DurationMinutes, x.Window.Scope))
+            .ToArray();
 
         return new DashboardSnapshot(
             directory.Domain,
@@ -54,6 +64,7 @@ public sealed class DashboardService
             inventory,
             updates,
             recent,
+            upcoming,
             DateTime.Now);
     }
 }
@@ -70,4 +81,7 @@ public sealed record DashboardSnapshot(
     IReadOnlyList<WorkstationInventory> Inventory,
     IReadOnlyList<WindowsUpdateScanResult> Updates,
     IReadOnlyList<AuditEntry> RecentOperations,
+    IReadOnlyList<UpcomingMaintenanceWindow> UpcomingWindows,
     DateTime RefreshedAt);
+
+public sealed record UpcomingMaintenanceWindow(string Name, DateTime StartLocal, int DurationMinutes, string Scope);
