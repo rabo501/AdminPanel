@@ -96,6 +96,10 @@ public partial class AdUsersViewModel : ObservableObject
             || user.UserPrincipalName.Contains(term, StringComparison.OrdinalIgnoreCase)
             || user.EmailAddress.Contains(term, StringComparison.OrdinalIgnoreCase)
             || user.Department.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || user.Title.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || user.Company.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || user.Office.Contains(term, StringComparison.OrdinalIgnoreCase)
+            || user.OfficePhone.Contains(term, StringComparison.OrdinalIgnoreCase)
             || user.DistinguishedName.Contains(term, StringComparison.OrdinalIgnoreCase);
     }
 
