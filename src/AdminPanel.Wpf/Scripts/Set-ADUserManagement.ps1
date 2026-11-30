@@ -85,9 +85,9 @@ try {
                 throw 'Nie przekazano żadnych obsługiwanych atrybutów.'
             }
             $setParameters = @{ Identity = $user; ErrorAction = 'Stop' }
-            if ($replace.Count -gt 0) { $setParameters.Replace = $replace }
-            if ($clear.Count -gt 0) { $setParameters.Clear = $clear.ToArray() }
-            if ($common.ContainsKey('Server')) { $setParameters.Server = $common.Server }
+            if ($replace.Count -gt 0) { $setParameters['Replace'] = $replace }
+            if ($clear.Count -gt 0) { $setParameters['Clear'] = $clear.ToArray() }
+            if ($common.ContainsKey('Server')) { $setParameters['Server'] = $common.Server }
             Set-ADUser @setParameters
             $message = 'Zaktualizowano wyłącznie przekazane atrybuty użytkownika.'
         }
