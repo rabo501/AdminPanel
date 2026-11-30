@@ -1,7 +1,8 @@
 ﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$SearchText,
-    [string]$DomainController
+    [string]$DomainController,
+    [string]$SearchBase
 )
 
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -15,8 +16,11 @@ try {
 
     $escaped = $SearchText.Replace("'", "''")
     $filter = "Name -like '*$escaped*' -or SamAccountName -like '*$escaped*'"
+    $parameters = @{ Filter = $filter; Properties = @('Description','GroupCategory','GroupScope','Members'); ResultSetSize = 200; ErrorAction = 'Stop' }
+    if ($common.ContainsKey('Server')) { $parameters.Server = $common.Server }
+    if (-not [string]::IsNullOrWhiteSpace($SearchBase)) { $parameters.SearchBase = $SearchBase }
     $groups = @(
-        Get-ADGroup -Filter $filter -Properties Description,GroupCategory,GroupScope,Members @common -ResultSetSize 200 -ErrorAction Stop |
+        Get-ADGroup @parameters |
         Sort-Object Name |
         ForEach-Object {
             [PSCustomObject]@{
