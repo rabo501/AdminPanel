@@ -42,8 +42,10 @@
         <Border Grid.Row="5" Background="#FFF7ED" BorderBrush="#FDBA74" BorderThickness="1"
                 CornerRadius="6" Padding="10" Margin="0,12,0,0">
             <DockPanel>
-                <Button x:Name="RunButton" DockPanel.Dock="Right" Content="Uruchom skrypt"
-                        Click="Run_Click" Padding="18,9" Margin="12,0,0,0" Background="#B45309" Foreground="White"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="CancelButton" Content="Anuluj" Click="Cancel_Click" IsEnabled="False" Padding="14,9" Margin="6,0,0,0"/>
+                    <Button x:Name="RunButton" Content="Uruchom skrypt" Click="Run_Click" Padding="18,9" Margin="12,0,0,0" Background="#B45309" Foreground="White"/>
+                </StackPanel>
                 <TextBlock Text="Uwaga: skrypt wykonuje dowolne polecenia z uprawnieniami bieżącego konta Windows. Przed uruchomieniem sprawdź jego treść. Operacje w AD i na stacjach mogą mieć skutki nieodwracalne."
                            TextWrapping="Wrap" Foreground="#9A3412" VerticalAlignment="Center"/>
             </DockPanel>
