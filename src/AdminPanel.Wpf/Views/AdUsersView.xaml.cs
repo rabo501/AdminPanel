@@ -19,7 +19,7 @@ public partial class AdUsersView : UserControl
             string.IsNullOrWhiteSpace(viewModel.LastErrorText))
         {
             MessageBox.Show(this, "Nie ma szczegółów błędu do skopiowania.",
-                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Information, MessageBoxResult.OK);
             return;
         }
         try
@@ -31,7 +31,7 @@ public partial class AdUsersView : UserControl
         catch (Exception ex)
         {
             MessageBox.Show(this, "Nie udało się skopiować błędu: " + ex.Message,
-                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Warning, MessageBoxResult.OK);
         }
     }
 
