@@ -64,6 +64,11 @@ public partial class App : Application
 
             var window = _host.Services.GetRequiredService<MainWindow>();
             window.Show();
+
+            // Pulpit rozpoczyna odczyt danych dopiero po pokazaniu okna,
+            // aby dłuższe skanowanie nie blokowało prezentacji interfejsu.
+            var mainViewModel = _host.Services.GetRequiredService<MainViewModel>();
+            await mainViewModel.NavigateDashboardCommand.ExecuteAsync(null);
         }
         catch (Exception ex)
         {
