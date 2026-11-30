@@ -23,6 +23,7 @@ public sealed class PowerShellRunner
         CancellationToken cancellationToken = default)
     {
         var scriptName = Path.GetFileName(scriptPath);
+        PowerShellResult result;
 
         try
         {
@@ -69,8 +70,15 @@ public sealed class PowerShellRunner
             }
             catch (OperationCanceledException)
             {
-                if (!process.HasExited)
-                    process.Kill(entireProcessTree: true);
+                try
+                {
+                    if (!process.HasExited)
+                        process.Kill(entireProcessTree: true);
+                }
+                catch (InvalidOperationException)
+                {
+                    // Proces zakończył się pomiędzy sprawdzeniem stanu a próbą zakończenia.
+                }
 
                 await process.WaitForExitAsync(CancellationToken.None);
                 throw;
@@ -80,21 +88,12 @@ public sealed class PowerShellRunner
             var stderr = await stderrTask;
             stopwatch.Stop();
 
-            var result = new PowerShellResult(
+            result = new PowerShellResult(
                 process.ExitCode == 0,
                 stdout,
                 stderr,
                 process.ExitCode,
                 stopwatch.Elapsed);
-
-            await _auditLog.WriteAsync(
-                "Uruchomienie skryptu PowerShell",
-                scriptName,
-                result.Success ? "Sukces" : "Błąd",
-                $"Kod zakończenia: {result.ExitCode}; czas: {result.Duration.TotalSeconds:F1} s.",
-                CancellationToken.None);
-
-            return result;
         }
         catch (Exception ex)
         {
@@ -114,5 +113,14 @@ public sealed class PowerShellRunner
 
             throw;
         }
+
+        await _auditLog.WriteAsync(
+            "Uruchomienie skryptu PowerShell",
+            scriptName,
+            result.Success ? "Sukces" : "Błąd",
+            $"Kod zakończenia: {result.ExitCode}; czas: {result.Duration.TotalSeconds:F1} s.",
+            CancellationToken.None);
+
+        return result;
     }
 }
