@@ -35,6 +35,7 @@ public partial class App : Application
                     services.AddSingleton<ActiveDirectoryService>();
                     services.AddSingleton<WorkstationInventoryService>();
                     services.AddSingleton<WindowsUpdateService>();
+                    services.AddSingleton<DashboardService>();
                     services.AddSingleton<MainViewModel>();
                     services.AddSingleton<DashboardViewModel>();
                     services.AddSingleton<AdComputersViewModel>();
