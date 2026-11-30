@@ -25,6 +25,7 @@ public partial class AdUsersViewModel : ObservableObject
     [ObservableProperty] private string domainController = string.Empty;
     [ObservableProperty] private string searchText = string.Empty;
     [ObservableProperty] private string statusText = "Wybierz „Odśwież”, aby pobrać konta użytkowników z Active Directory.";
+    [ObservableProperty] private string lastErrorText = string.Empty;
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private int userCount;
     [ObservableProperty] private int enabledCount;
@@ -249,8 +250,17 @@ public partial class AdUsersViewModel : ObservableObject
             "Potwierdzenie operacji", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (answer != MessageBoxResult.Yes) return;
         IsBusy = true; StatusText = "Wykonywanie operacji w Active Directory…";
-        try { await _service.ExecuteAdvancedAsync(action, user.SamAccountName, payload); await RefreshAfterActionAsync(user.SamAccountName); }
-        catch (Exception ex) { StatusText = "Operacja nie powiodła się: " + ex.Message; }
+        LastErrorText = string.Empty;
+        try
+        {
+            await _service.ExecuteAdvancedAsync(action, user.SamAccountName, payload);
+            await RefreshAfterActionAsync(user.SamAccountName);
+        }
+        catch (Exception ex)
+        {
+            LastErrorText = $"Akcja: {action}{Environment.NewLine}Konto: {user.SamAccountName}{Environment.NewLine}{Environment.NewLine}{ex}";
+            StatusText = "Operacja nie powiodła się. Szczegóły znajdują się w panelu błędu poniżej.";
+        }
         finally { IsBusy = false; }
     }
 
@@ -273,6 +283,7 @@ public partial class AdUsersViewModel : ObservableObject
         if (answer != MessageBoxResult.Yes) return;
 
         IsBusy = true;
+        LastErrorText = string.Empty;
         StatusText = "Wykonywanie operacji w Active Directory…";
 
         try
@@ -281,7 +292,8 @@ public partial class AdUsersViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusText = $"Operacja nie powiodła się: {ex.Message}";
+            LastErrorText = $"Akcja: {action}{Environment.NewLine}Konto: {user.SamAccountName}{Environment.NewLine}{Environment.NewLine}{ex}";
+            StatusText = "Operacja nie powiodła się. Szczegóły znajdują się w panelu błędu poniżej.";
             IsBusy = false;
             return;
         }
