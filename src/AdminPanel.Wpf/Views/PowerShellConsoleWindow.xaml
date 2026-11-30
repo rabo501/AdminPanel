@@ -34,6 +34,7 @@
                  SpellCheck.IsEnabled="False"/>
         <DockPanel Grid.Row="2" Margin="0,12,0,8">
             <TextBlock Text="KONSOLA / WYNIK WYKONANIA" FontSize="11" FontWeight="Bold" Foreground="#475569" VerticalAlignment="Center"/>
+            <Button Content="Kopiuj cały wynik" Click="CopyOutput_Click" DockPanel.Dock="Right" Padding="10,4" Margin="8,0,0,0"/>
             <TextBlock x:Name="ExecutionStatus" DockPanel.Dock="Right" Text="Gotowy" Foreground="#64748B" VerticalAlignment="Center"/>
         </DockPanel>
         <TextBox x:Name="OutputBox" Grid.Row="4" IsReadOnly="True" AcceptsReturn="True"
