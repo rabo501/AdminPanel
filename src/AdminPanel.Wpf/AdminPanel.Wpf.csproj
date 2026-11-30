@@ -19,6 +19,6 @@
   </ItemGroup>
   <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="Scripts\**\*.ps1" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Scripts\**\*.ps1" CopyToOutputDirectory="Always" CopyToPublishDirectory="Always" />
   </ItemGroup>
 </Project>
