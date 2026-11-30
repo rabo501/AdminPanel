@@ -14,8 +14,10 @@
                 <TextBlock Text="{Binding DomainName}" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
                 <TextBlock Text="{Binding DomainController, StringFormat='Kontroler domeny: {0}'}" FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
             </StackPanel>
-            <Button DockPanel.Dock="Right" Content="Odśwież dane" Command="{Binding RefreshCommand}"
-                    Padding="18,9"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Eksportuj CSV / raport" Click="ExportCsv_Click" Padding="14,9" Margin="0,0,8,0"/>
+                <Button Content="Odśwież dane" Command="{Binding RefreshCommand}" Padding="18,9"/>
+            </StackPanel>
         </DockPanel>
 
         <Grid Grid.Row="1" Margin="0,0,0,12">
