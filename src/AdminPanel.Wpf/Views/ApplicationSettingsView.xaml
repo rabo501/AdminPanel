@@ -1,0 +1,36 @@
+<UserControl x:Class="AdminPanel.Views.ApplicationSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <TextBlock Text="Konfiguracja AdminPanel" FontSize="20" FontWeight="SemiBold" Foreground="#182230"/>
+            <TextBlock Text="Ustawienia są zapisywane lokalnie w bazie SQLite użytkownika Windows." Foreground="#64748B" Margin="0,5,0,18"/>
+            <Border Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="18" MaxWidth="850" HorizontalAlignment="Left">
+                <StackPanel>
+                    <TextBlock Text="ACTIVE DIRECTORY" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,12"/>
+                    <TextBlock Text="Kontroler domeny (opcjonalnie)" Foreground="#334155"/>
+                    <TextBox Text="{Binding DomainController, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,12"
+                             ToolTip="Np. dc01.bolkow.local. Puste pole oznacza automatyczny wybór kontrolera."/>
+                    <TextBlock Text="SearchBase – DN jednostki lub domeny (opcjonalnie)" Foreground="#334155"/>
+                    <TextBox Text="{Binding SearchBase, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,18"
+                             ToolTip="Np. DC=bolkow,DC=local albo OU=Uzytkownicy,DC=bolkow,DC=local"/>
+                    <Separator Margin="0,0,0,14"/>
+                    <TextBlock Text="ZDALNE OPERACJE" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,12"/>
+                    <TextBlock Text="Maksymalna liczba równoległych zadań (1–20)" Foreground="#334155"/>
+                    <TextBox Text="{Binding MaxConcurrentTasks, UpdateSourceTrigger=PropertyChanged}" Padding="8" Width="100"
+                             HorizontalAlignment="Left" Margin="0,4,0,8"/>
+                    <TextBlock Text="Zmiana limitu jest stosowana po ponownym uruchomieniu aplikacji. Zalecana wartość początkowa: 5."
+                               TextWrapping="Wrap" Foreground="#64748B" FontSize="11" Margin="0,0,0,18"/>
+                    <WrapPanel>
+                        <Button Content="Zapisz ustawienia" Command="{Binding SaveCommand}" Padding="14,9" Margin="0,0,8,0"/>
+                        <Button Content="Przywróć domyślne" Command="{Binding ResetToDefaultsCommand}" Padding="14,9"
+                                Background="#64748B"/>
+                    </WrapPanel>
+                    <Border Background="#EFF6FF" CornerRadius="6" Padding="10" Margin="0,14,0,0">
+                        <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
