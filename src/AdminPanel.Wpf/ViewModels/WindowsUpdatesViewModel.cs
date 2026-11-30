@@ -24,6 +24,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
     [ObservableProperty] private int updatesFound;
     [ObservableProperty] private int scanProgress;
     [ObservableProperty] private string scanProgressText = "Oczekiwanie na skanowanie";
+    [ObservableProperty] private string installResultText = string.Empty;
 
     public WindowsUpdatesViewModel(
         ActiveDirectoryService activeDirectory,
@@ -231,6 +232,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
         }
 
         IsBusy = true;
+        InstallResultText = string.Empty;
         ScanProgress = 0;
         ScanProgressText = "Instalacja w toku";
         StatusText = $"Przygotowywanie instalacji na {targetHost}…";
@@ -271,6 +273,9 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                 : " Restart nie jest obecnie wymagany.";
 
             StatusText = $"Instalacja na {targetHost}: {result.Status}. Pobieranie: {result.DownloadStatus}; instalacja: {result.InstallStatus}. Zainstalowano: {installed}; błędy: {failed}.{rebootText} {result.Message}";
+            InstallResultText = result.Items.Count > 0
+                ? string.Join(Environment.NewLine, result.Items.Select(x => $"{x.Title}: {x.Status} (kod {x.ResultCode}, HRESULT {x.HResult})"))
+                : result.Message;
             ScanProgress = 100;
             ScanProgressText = "Instalacja zakończona";
 
