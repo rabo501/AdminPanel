@@ -12,7 +12,7 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,14">
             <StackPanel>
                 <TextBlock Text="{Binding DomainName}" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="{Binding DomainController, StringFormat=Kontroler domeny: {0}}" FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
+                <TextBlock Text="{Binding DomainController, StringFormat='Kontroler domeny: {0}'}" FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
             </StackPanel>
             <Button DockPanel.Dock="Right" Content="Odśwież dane" Command="{Binding RefreshCommand}"
                     Padding="18,9"/>
@@ -81,7 +81,7 @@
                         <TextBlock Text="{Binding SelectedUser.UserPrincipalName, TargetNullValue=—}" TextWrapping="Wrap" Margin="0,3,0,10"/>
                         <TextBlock Text="Stan hasła" FontWeight="SemiBold" Foreground="#334155"/>
                         <TextBlock Text="{Binding SelectedUser.PasswordLastSet, TargetNullValue=Nieustawione}" Margin="0,3,0,2"/>
-                        <TextBlock Text="{Binding SelectedUser.PasswordExpired, StringFormat=Hasło wygasło: {0}}" Margin="0,0,0,10"/>
+                        <TextBlock Text="{Binding SelectedUser.PasswordExpired, StringFormat='Hasło wygasło: {0}'}" Margin="0,0,0,10"/>
                         <TextBlock Text="Ostatnie logowanie" FontWeight="SemiBold" Foreground="#334155"/>
                         <TextBlock Text="{Binding SelectedUser.LastLogonDate, TargetNullValue=Brak danych}" Margin="0,3,0,10"/>
                         <TextBlock Text="Wygaśnięcie konta" FontWeight="SemiBold" Foreground="#334155"/>
