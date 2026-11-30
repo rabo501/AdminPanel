@@ -51,6 +51,7 @@ public partial class App : Application
                     services.AddSingleton<WindowsUpdatesViewModel>();
                     services.AddSingleton<AuditLogViewModel>();
                     services.AddSingleton<MainWindow>();
+                    services.AddTransient<PowerShellConsoleWindow>();
                 })
                 .Build();
 
