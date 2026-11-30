@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Configuration;
 
 namespace AdminPanel.Services;
 
@@ -42,13 +43,13 @@ public sealed class DatabaseInitializer
             PRAGMA foreign_keys = ON;
 
             CREATE TABLE IF NOT EXISTS AuditEntries (
-                Id          INTEGER PRIMARY KEY AUTOINCREMENT,
+                Id           INTEGER PRIMARY KEY AUTOINCREMENT,
                 TimestampUtc TEXT NOT NULL,
-                UserName    TEXT NOT NULL,
-                Action      TEXT NOT NULL,
-                Target      TEXT NOT NULL DEFAULT '',
-                Status      TEXT NOT NULL,
-                Details     TEXT NOT NULL DEFAULT ''
+                UserName     TEXT NOT NULL,
+                Action       TEXT NOT NULL,
+                Target       TEXT NOT NULL DEFAULT '',
+                Status       TEXT NOT NULL,
+                Details      TEXT NOT NULL DEFAULT ''
             );
 
             CREATE INDEX IF NOT EXISTS IX_AuditEntries_TimestampUtc
