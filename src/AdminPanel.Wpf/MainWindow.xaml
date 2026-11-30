@@ -60,7 +60,7 @@
             <Border Grid.Row="2" Margin="0,18,0,0" Padding="0,10,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
                 <DockPanel>
                     <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
-                    <TextBlock DockPanel.Dock="Right" Text="AdminPanel • Etap 1" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                    <TextBlock DockPanel.Dock="Right" Text="AdminPanel • Etap 2" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                 </DockPanel>
             </Border>
         </Grid>
