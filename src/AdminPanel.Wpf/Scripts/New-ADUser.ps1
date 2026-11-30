@@ -30,16 +30,22 @@ try {
     $attributes = @{}
     $template = $null
     if (-not [string]::IsNullOrWhiteSpace([string]$payload.TemplateIdentity)) {
-        $template = Get-ADUser -Identity ([string]$payload.TemplateIdentity) -Properties Department,Title,Description,physicalDeliveryOfficeName,telephoneNumber,Company,MemberOf @common -ErrorAction Stop
+        $template = Get-ADUser -Identity ([string]$payload.TemplateIdentity) -Properties Department,Title,Description,physicalDeliveryOfficeName,telephoneNumber,Company,mail,StreetAddress,City,State,PostalCode,Country,MemberOf @common -ErrorAction Stop
         $attributes.Department = $template.Department
         $attributes.Title = $template.Title
         $attributes.Description = $template.Description
         $attributes.Office = $template.physicalDeliveryOfficeName
         $attributes.OfficePhone = $template.telephoneNumber
         $attributes.Company = $template.Company
+        $attributes.EmailAddress = $template.mail
+        $attributes.StreetAddress = $template.StreetAddress
+        $attributes.City = $template.City
+        $attributes.State = $template.State
+        $attributes.PostalCode = $template.PostalCode
+        $attributes.Country = $template.Country
     }
 
-    foreach ($key in @('Department','Title','Description','Office','OfficePhone','Company','EmailAddress')) {
+    foreach ($key in @('Department','Title','Description','Office','OfficePhone','Company','EmailAddress','StreetAddress','City','State','PostalCode','Country')) {
         $property = $payload.PSObject.Properties[$key]
         if ($property -and -not [string]::IsNullOrWhiteSpace([string]$property.Value)) { $attributes[$key] = [string]$property.Value }
     }
@@ -61,6 +67,11 @@ try {
         Office='physicalDeliveryOfficeName'
         OfficePhone='telephoneNumber'
         Company='company'
+        StreetAddress='streetAddress'
+        City='l'
+        State='st'
+        PostalCode='postalCode'
+        Country='c'
     }
     foreach ($mapping in $attributeMap.GetEnumerator()) {
         if ($attributes.ContainsKey($mapping.Key) -and -not [string]::IsNullOrWhiteSpace([string]$attributes[$mapping.Key])) {
