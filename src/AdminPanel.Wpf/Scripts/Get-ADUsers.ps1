@@ -43,7 +43,7 @@ try {
                     EmailAddress = [string]$_.mail
                     Department = [string]$_.Department
                     Title = [string]$_.Title
-                    Description = [string]$_.Description
+                    Description = [string]$_.Description,
                     Enabled = [bool]$_.Enabled
                     LockedOut = [bool]$_.LockedOut
                     PasswordExpired = [bool]$_.PasswordExpired
