@@ -257,8 +257,11 @@ public partial class AdUsersViewModel : ObservableObject
         var failures = new List<string>();
         try
         {
+            var current = 0;
             foreach (var user in targets)
             {
+                current++;
+                StatusText = $"Operacja zbiorcza {action}: {current}/{targets.Length} – {user.SamAccountName}";
                 try
                 {
                     await _service.ExecuteAsync(action, user.SamAccountName);
