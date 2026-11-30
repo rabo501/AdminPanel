@@ -12,6 +12,7 @@ public sealed partial class MaintenanceWindow : ObservableObject
     [ObservableProperty] private string scope = "Wszystkie aktywne stacje";
     [ObservableProperty] private string notes = string.Empty;
     [ObservableProperty] private bool isEnabled = true;
+    [ObservableProperty] private bool enableScheduledUpdateScan;
 
     partial void OnStartLocalChanged(DateTime value) => OnPropertyChanged(nameof(NextOccurrence));
     partial void OnRecurrenceChanged(string value) => OnPropertyChanged(nameof(NextOccurrence));
