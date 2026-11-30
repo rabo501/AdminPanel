@@ -73,7 +73,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task NavigateUpdatesAsync()
     {
-        Navigate("Aktualizacje", "Wykrywanie i raportowanie dostępnych aktualizacji Windows – bez instalacji", new WindowsUpdatesView { DataContext = _windowsUpdates });
+        Navigate("Aktualizacje", "Skanowanie oraz kontrolowana instalacja aktualizacji Windows na stacjach roboczych", new WindowsUpdatesView { DataContext = _windowsUpdates });
         if (_windowsUpdates.Computers.Count == 0)
             await _windowsUpdates.LoadFromAdCommand.ExecuteAsync(null);
         StatusMessage = _windowsUpdates.StatusText;
