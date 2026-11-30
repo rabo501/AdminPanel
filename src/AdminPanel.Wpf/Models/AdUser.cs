@@ -6,6 +6,7 @@ public sealed class AdUser
     public string SamAccountName { get; init; } = string.Empty;
     public string UserPrincipalName { get; init; } = string.Empty;
     public string DistinguishedName { get; init; } = string.Empty;
+    public string DisplayName => $"{Name} — {DistinguishedName}";
     public string EmailAddress { get; init; } = string.Empty;
     public string Department { get; init; } = string.Empty;
     public string Title { get; init; } = string.Empty;
@@ -35,7 +36,8 @@ public sealed class AdOrganizationalUnit
 {
     public string Name { get; init; } = string.Empty;
     public string DistinguishedName { get; init; } = string.Empty;
-    public override string ToString() => Name;
+    public string DisplayName => $"{Name} — {DistinguishedName}";
+    public override string ToString() => DisplayName;
 }
 
 public sealed class AdUserDirectorySnapshot
