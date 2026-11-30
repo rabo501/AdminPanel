@@ -13,11 +13,12 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,12">
             <StackPanel>
                 <TextBlock Text="Windows Update – przegląd aktualizacji" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="Skanowanie lokalnym Windows Update Agent na stacjach docelowych. Tryb tylko do odczytu – bez pobierania i instalacji." FontSize="11" Foreground="#64748B" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <TextBlock Text="Skanowanie oraz kontrolowana instalacja na jednej stacji. Instalacja wymaga potwierdzenia; restart nie jest wykonywany automatycznie." FontSize="11" Foreground="#64748B" Margin="0,4,0,0" TextWrapping="Wrap"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Wczytaj z AD" Command="{Binding LoadFromAdCommand}" Padding="12,8" Margin="0,0,8,0"/>
-                <Button Content="Sprawdź aktualizacje" Command="{Binding ScanSelectedCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White"/>
+                <Button Content="Sprawdź aktualizacje" Command="{Binding ScanSelectedCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White" Margin="0,0,8,0"/>
+                <Button Content="Instaluj zaznaczone" Command="{Binding InstallSelectedCommand}" Padding="14,8" Background="#B45309" Foreground="White"/>
             </StackPanel>
         </DockPanel>
 
@@ -65,19 +66,20 @@
             </DataGrid>
         </GroupBox>
 
-        <GroupBox Grid.Row="3" Header="Dostępne aktualizacje" Padding="6" Margin="0,0,0,8">
-            <DataGrid ItemsSource="{Binding Updates}" AutoGenerateColumns="False" IsReadOnly="True"
+        <GroupBox Grid.Row="3" Header="Dostępne aktualizacje – zaznacz pozycje do instalacji" Padding="6" Margin="0,0,0,8">
+            <DataGrid ItemsSource="{Binding Updates}" AutoGenerateColumns="False" IsReadOnly="False"
                       CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
                       GridLinesVisibility="Horizontal" Background="White" BorderBrush="#DCE2EA"
                       RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC">
                 <DataGrid.Columns>
-                    <DataGridTextColumn Header="Komputer" Binding="{Binding ComputerName}" Width="1*"/>
-                    <DataGridTextColumn Header="Aktualizacja" Binding="{Binding Title}" Width="3*"/>
-                    <DataGridTextColumn Header="KB" Binding="{Binding KbArticles}" Width="1*"/>
-                    <DataGridTextColumn Header="Ważność" Binding="{Binding Severity}" Width="0.9*"/>
-                    <DataGridTextColumn Header="Rozmiar (MB)" Binding="{Binding SizeMb, StringFormat=N1}" Width="100"/>
-                    <DataGridCheckBoxColumn Header="Pobrana" Binding="{Binding IsDownloaded}" Width="75"/>
-                    <DataGridTextColumn Header="Kategoria" Binding="{Binding Categories}" Width="1.4*"/>
+                    <DataGridCheckBoxColumn Header="Instaluj" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="65"/>
+                    <DataGridTextColumn Header="Komputer" Binding="{Binding ComputerName}" IsReadOnly="True" Width="1*"/>
+                    <DataGridTextColumn Header="Aktualizacja" Binding="{Binding Title}" IsReadOnly="True" Width="3*"/>
+                    <DataGridTextColumn Header="KB" Binding="{Binding KbArticles}" IsReadOnly="True" Width="1*"/>
+                    <DataGridTextColumn Header="Ważność" Binding="{Binding Severity}" IsReadOnly="True" Width="0.9*"/>
+                    <DataGridTextColumn Header="Rozmiar (MB)" Binding="{Binding SizeMb, StringFormat=N1}" IsReadOnly="True" Width="100"/>
+                    <DataGridCheckBoxColumn Header="Pobrana" Binding="{Binding IsDownloaded}" IsReadOnly="True" Width="75"/>
+                    <DataGridTextColumn Header="Kategoria" Binding="{Binding Categories}" IsReadOnly="True" Width="1.4*"/>
                 </DataGrid.Columns>
             </DataGrid>
         </GroupBox>
