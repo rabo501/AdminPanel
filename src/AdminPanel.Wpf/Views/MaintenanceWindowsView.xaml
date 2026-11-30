@@ -19,6 +19,7 @@
                         <DataGridTextColumn Header="Powtarzanie" Binding="{Binding Recurrence}" Width="*"/>
                         <DataGridTextColumn Header="Następne" Binding="{Binding NextOccurrence, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Width="*"/>
                         <DataGridCheckBoxColumn Header="Aktywne" Binding="{Binding IsEnabled}" Width="65"/>
+                        <DataGridCheckBoxColumn Header="Auto-skan" Binding="{Binding EnableScheduledUpdateScan}" Width="75"/>
                     </DataGrid.Columns>
                 </DataGrid>
             </DockPanel>
