@@ -93,13 +93,15 @@ public sealed class TaskQueueService
                 INSERT INTO TaskQueueItems
                     (TaskType, Title, Target, Status, Progress, Message, CreatedUtc)
                 VALUES ($type,$title,$target,'Oczekuje',0,'Oczekuje na wykonanie', $created);
-                SELECT last_insert_rowid();
                 """;
             command.Parameters.AddWithValue("$type", taskType);
             command.Parameters.AddWithValue("$title", title);
             command.Parameters.AddWithValue("$target", target ?? string.Empty);
             command.Parameters.AddWithValue("$created", DateTime.UtcNow.ToString("O"));
-            id = (long)(await command.ExecuteScalarAsync(cancellationToken) ?? 0L);
+            await command.ExecuteNonQueryAsync(cancellationToken);
+            await using var idCommand = connection.CreateCommand();
+            idCommand.CommandText = "SELECT last_insert_rowid();";
+            id = (long)(await idCommand.ExecuteScalarAsync(cancellationToken) ?? 0L);
         }
 
         var entry = new QueueEntry { Id = id, Action = action };
@@ -143,7 +145,7 @@ public sealed class TaskQueueService
             catch (OperationCanceledException)
             {
                 await SetStatusAsync(entry.Id, "Anulowano", "Zadanie zostało anulowane.", 0, false, true);
-                entry.Completion.TrySetResult();
+                entry.Completion.TrySetResult(true);
             }
             catch (Exception ex)
             {
@@ -242,7 +244,7 @@ public sealed class TaskQueueService
         foreach (var entry in pending)
         {
             await SetStatusAsync(entry.Id, "Anulowano", "Aplikacja została zamknięta; zadanie nie zostało uruchomione.", 0, false, true);
-            entry.Completion.TrySetResult();
+            entry.Completion.TrySetResult(true);
         }
         _signal.Release();
         if (_worker is not null) await _worker;
