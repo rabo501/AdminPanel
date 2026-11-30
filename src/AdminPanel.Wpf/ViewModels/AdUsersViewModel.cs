@@ -206,8 +206,15 @@ public partial class AdUsersViewModel : ObservableObject
             TemplateSamAccountName = string.Empty;
             TemplateGroupsSummary = string.Empty;
             CopyTemplateGroups = false;
-            await RefreshAfterActionAsync(createdSam);
-            StatusText = creationMessage + " Ustaw hasło i włącz konto po weryfikacji.";
+            try
+            {
+                await RefreshAfterActionAsync(createdSam);
+                StatusText = creationMessage + " Ustaw hasło i włącz konto po weryfikacji.";
+            }
+            catch (Exception refreshError)
+            {
+                StatusText = creationMessage + " Konto utworzono, ale odświeżenie listy nie powiodło się: " + refreshError.Message;
+            }
         }
         catch (Exception ex)
         {
