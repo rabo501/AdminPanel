@@ -70,7 +70,7 @@
                 <Border Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="16">
                     <StackPanel>
                         <TextBlock Text="SZCZEGÓŁY KONTA" FontSize="11" FontWeight="Bold" Foreground="#64748B"/>
-                        <TextBlock Text="{Binding SelectedUser.Name, TargetNullValue=Nie wybrano użytkownika}"
+                        <TextBlock Text="{Binding SelectedUser.Name, TargetNullValue='Nie wybrano użytkownika'}"
                                    FontSize="19" FontWeight="SemiBold" Foreground="#182230" Margin="0,8,0,2"/>
                         <TextBlock Text="{Binding SelectedUser.SamAccountName}" Foreground="#64748B" FontSize="12"/>
                         <Separator Margin="0,14,0,12"/>
