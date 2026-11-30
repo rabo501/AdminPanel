@@ -18,20 +18,20 @@ public partial class AdUsersView : UserControl
         if (DataContext is not AdUsersViewModel viewModel ||
             string.IsNullOrWhiteSpace(viewModel.LastErrorText))
         {
-            MessageBox.Show(this, "Nie ma szczegółów błędu do skopiowania.",
-                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Information, MessageBoxResult.OK);
+            MessageBox.Show("Nie ma szczegółów błędu do skopiowania.",
+                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
         try
         {
             Clipboard.SetText(viewModel.LastErrorText);
-            MessageBox.Show(this, "Szczegóły błędu skopiowano do schowka.",
-                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Information, MessageBoxResult.OK);
+            MessageBox.Show("Szczegóły błędu skopiowano do schowka.",
+                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Nie udało się skopiować błędu: " + ex.Message,
-                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Warning, MessageBoxResult.OK);
+            MessageBox.Show("Nie udało się skopiować błędu: " + ex.Message,
+                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
