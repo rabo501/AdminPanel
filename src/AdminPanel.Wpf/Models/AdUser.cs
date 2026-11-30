@@ -3,6 +3,7 @@ namespace AdminPanel.Models;
 public sealed class AdUser
 {
     public string Name { get; init; } = string.Empty;
+    public string DisplayName { get; init; } = string.Empty;
     public string SamAccountName { get; init; } = string.Empty;
     public string UserPrincipalName { get; init; } = string.Empty;
     public string DistinguishedName { get; init; } = string.Empty;
