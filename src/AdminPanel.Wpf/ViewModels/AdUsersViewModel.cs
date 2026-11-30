@@ -202,7 +202,7 @@ public partial class AdUsersViewModel : ObservableObject
         StatusText = "Tworzenie konta w Active Directory…";
         try
         {
-            var creationMessage = await _service.CreateUserAsync(NewUserName, NewUserSam, NewUserUpn,
+            await _service.CreateUserAsync(NewUserName, NewUserSam, NewUserUpn,
                 SelectedOrganizationalUnit.DistinguishedName, NewUserEmail, NewUserDepartment,
                 NewUserTitle, TemplateSamAccountName, CopyTemplateGroups);
             var createdSam = NewUserSam.Trim();
@@ -213,11 +213,11 @@ public partial class AdUsersViewModel : ObservableObject
             try
             {
                 await RefreshAfterActionAsync(createdSam);
-                StatusText = creationMessage + " Ustaw hasło i włącz konto po weryfikacji.";
+                StatusText = $"Utworzono konto {createdSam} jako wyłączone. Ustaw hasło i włącz konto po weryfikacji.";
             }
             catch (Exception refreshError)
             {
-                StatusText = creationMessage + " Konto utworzono, ale odświeżenie listy nie powiodło się: " + refreshError.Message;
+                StatusText = $"Konto {createdSam} utworzono, ale odświeżenie listy nie powiodło się: {refreshError.Message}";
             }
         }
         catch (Exception ex)
