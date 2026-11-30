@@ -39,7 +39,8 @@ public sealed class MaintenanceScheduleService
     {
         if (_loop is not null) return;
         _stop = new CancellationTokenSource();
-        _loop = Task.Run(() => RunAsync(_stop.Token));
+        var token = _stop.Token;
+        _loop = Task.Run(() => RunAsync(token));
     }
 
     public async Task StopAsync()
