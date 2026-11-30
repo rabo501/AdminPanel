@@ -3,33 +3,82 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <TextBlock Text="{Binding WelcomeText}" FontSize="20" FontWeight="SemiBold" Foreground="#182230"/>
-            <TextBlock Text="{Binding InformationText}" TextWrapping="Wrap" Foreground="#64748B" Margin="0,8,0,22" MaxWidth="850"/>
-            <UniformGrid Columns="4" Margin="0,0,0,20">
-                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,12,0">
-                    <StackPanel><TextBlock Text="KOMPUTERY W AD" FontSize="10" Foreground="#64748B" FontWeight="Bold"/><TextBlock Text="—" FontSize="30" FontWeight="Bold" Margin="0,8,0,0"/><TextBlock Text="Oczekuje na połączenie" FontSize="10" Foreground="#94A3B8"/></StackPanel>
-                </Border>
-                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,12,0">
-                    <StackPanel><TextBlock Text="DOSTĘPNE" FontSize="10" Foreground="#64748B" FontWeight="Bold"/><TextBlock Text="—" FontSize="30" FontWeight="Bold" Margin="0,8,0,0"/><TextBlock Text="Status WinRM / dostępność" FontSize="10" Foreground="#94A3B8"/></StackPanel>
-                </Border>
-                <Border Background="White" CornerRadius="10" Padding="18" Margin="0,0,12,0">
-                    <StackPanel><TextBlock Text="AKTUALIZACJE" FontSize="10" Foreground="#64748B" FontWeight="Bold"/><TextBlock Text="—" FontSize="30" FontWeight="Bold" Margin="0,8,0,0"/><TextBlock Text="Do sprawdzenia" FontSize="10" Foreground="#94A3B8"/></StackPanel>
-                </Border>
-                <Border Background="White" CornerRadius="10" Padding="18">
-                    <StackPanel><TextBlock Text="WYMAGANY RESTART" FontSize="10" Foreground="#64748B" FontWeight="Bold"/><TextBlock Text="—" FontSize="30" FontWeight="Bold" Margin="0,8,0,0"/><TextBlock Text="Stan nieustalony" FontSize="10" Foreground="#94A3B8"/></StackPanel>
-                </Border>
-            </UniformGrid>
-            <Border Background="White" CornerRadius="10" Padding="20">
+            <DockPanel Margin="0,0,0,12">
                 <StackPanel>
-                    <TextBlock Text="Pierwsze kroki" FontSize="16" FontWeight="SemiBold" Foreground="#182230"/>
-                    <TextBlock Text="1. Sprawdź wymagania RSAT na komputerze administratora." Margin="0,14,0,0" Foreground="#334155"/>
-                    <TextBlock Text="2. Potwierdź, że konto uruchamiające aplikację ma wymagane uprawnienia do odczytu AD." Margin="0,7,0,0" Foreground="#334155"/>
-                    <TextBlock Text="3. Otwórz moduł Active Directory, aby pobrać i przeszukać listę komputerów domenowych." Margin="0,7,0,0" Foreground="#334155"/>
-                    <Border Background="#EFF6FF" CornerRadius="7" Padding="12" Margin="0,18,0,0">
-                        <TextBlock Text="Tryb bezpieczny: obecna wersja nie wykonuje zmian w domenie ani na komputerach zdalnych." Foreground="#1D4ED8" TextWrapping="Wrap"/>
-                    </Border>
+                    <TextBlock Text="{Binding WelcomeText}" FontSize="20" FontWeight="SemiBold" Foreground="#182230"/>
+                    <TextBlock Text="{Binding DomainText}" Foreground="#64748B" Margin="0,5,0,0"/>
+                    <TextBlock Text="{Binding RefreshedAtText}" Foreground="#94A3B8" FontSize="10" Margin="0,3,0,0"/>
+                </StackPanel>
+                <Button DockPanel.Dock="Right" Content="Odśwież stan infrastruktury"
+                        Command="{Binding RefreshCommand}" IsEnabled="{Binding IsBusy}"
+                        Padding="14,9" Background="#1D4ED8" Foreground="White"
+                        VerticalAlignment="Center"/>
+            </DockPanel>
+
+            <Border Background="#EFF6FF" CornerRadius="7" Padding="12" Margin="0,0,0,14">
+                <StackPanel>
+                    <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap"/>
+                    <Grid Margin="0,7,0,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <ProgressBar Height="9" Minimum="0" Maximum="100" Value="{Binding ScanProgress}"
+                                     Background="#DBEAFE" Foreground="#2563EB"/>
+                        <TextBlock Grid.Column="1" Text="{Binding ScanProgressText}" Margin="10,0,0,0"
+                                   Foreground="#1E40AF" FontSize="10" VerticalAlignment="Center"/>
+                    </Grid>
                 </StackPanel>
             </Border>
+
+            <UniformGrid Columns="4" Margin="0,0,0,12">
+                <Border Background="White" CornerRadius="9" Padding="14" Margin="0,0,8,0">
+                    <StackPanel><TextBlock Text="KOMPUTERY W AD" FontSize="9" Foreground="#64748B" FontWeight="Bold"/><TextBlock Text="{Binding TotalComputers}" FontSize="29" FontWeight="Bold" Margin="0,5,0,0"/><TextBlock Text="{Binding EnabledComputers, StringFormat=Aktywne konta: {0}}" FontSize="10" Foreground="#64748B"/></StackPanel>
+                </Border>
+                <Border Background="White" CornerRadius="9" Padding="14" Margin="0,0,8,0">
+                    <StackPanel><TextBlock Text="DOSTĘPNE STACJE" FontSize="9" Foreground="#64748B" FontWeight="Bold"/><TextBlock Text="{Binding OnlineComputers}" FontSize="29" FontWeight="Bold" Foreground="#15803D" Margin="0,5,0,0"/><TextBlock Text="{Binding OfflineComputers, StringFormat=Niedostępne: {0}}" FontSize="10" Foreground="#64748B"/></StackPanel>
+                </Border>
+                <Border Background="White" CornerRadius="9" Padding="14" Margin="0,0,8,0">
+                    <StackPanel><TextBlock Text="STACJE Z AKTUALIZACJAMI" FontSize="9" Foreground="#64748B" FontWeight="Bold"/><TextBlock Text="{Binding ComputersWithUpdates}" FontSize="29" FontWeight="Bold" Foreground="#B45309" Margin="0,5,0,0"/><TextBlock Text="{Binding AvailableUpdates, StringFormat=Dostępne pakiety: {0}}" FontSize="10" Foreground="#64748B"/></StackPanel>
+                </Border>
+                <Border Background="White" CornerRadius="9" Padding="14">
+                    <StackPanel><TextBlock Text="OCZEKUJE NA RESTART" FontSize="9" Foreground="#64748B" FontWeight="Bold"/><TextBlock Text="{Binding RebootPendingComputers}" FontSize="29" FontWeight="Bold" Foreground="#B91C1C" Margin="0,5,0,0"/><TextBlock Text="Restart nie jest wykonywany automatycznie" FontSize="10" Foreground="#64748B" TextWrapping="Wrap"/></StackPanel>
+                </Border>
+            </UniformGrid>
+
+            <Grid Margin="0,0,0,12">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="0.9*"/></Grid.ColumnDefinitions>
+                <GroupBox Grid.Column="0" Header="Stacje oczekujące na restart" Padding="6" Margin="0,0,8,0">
+                    <DataGrid ItemsSource="{Binding RebootPendingList}" AutoGenerateColumns="False"
+                              IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
+                              RowHeaderWidth="0" MinHeight="130" MaxHeight="220">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Komputer" Binding="{Binding ComputerName}" Width="*"/>
+                            <DataGridTextColumn Header="System" Binding="{Binding OperatingSystem}" Width="*"/>
+                            <DataGridTextColumn Header="Ostatni rozruch" Binding="{Binding LastBootUpTime}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </GroupBox>
+                <GroupBox Grid.Column="1" Header="Informacje o stanie" Padding="12" Margin="8,0,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Dane są pobierane na żądanie. Odświeżenie wykonuje inwentaryzację CIM/WinRM oraz skan Windows Update na aktywnych kontach komputerów." TextWrapping="Wrap" Foreground="#334155"/>
+                        <TextBlock Text="Wymagany restart jest wykrywany na podstawie znaczników Windows Update, Component Based Servicing i oczekujących zmian nazw plików." TextWrapping="Wrap" Foreground="#64748B" Margin="0,10,0,0"/>
+                        <TextBlock Text="Instalacja aktualizacji i restart wymagają odrębnych działań administratora." TextWrapping="Wrap" Foreground="#1D4ED8" Margin="0,10,0,0" FontWeight="SemiBold"/>
+                    </StackPanel>
+                </GroupBox>
+            </Grid>
+
+            <GroupBox Header="Ostatnie operacje administracyjne" Padding="6">
+                <DataGrid ItemsSource="{Binding RecentOperations}" AutoGenerateColumns="False"
+                          IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
+                          RowHeaderWidth="0" MinHeight="150" MaxHeight="260">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Data (UTC)" Binding="{Binding TimestampUtc, StringFormat=yyyy-MM-dd HH:mm:ss}" Width="155"/>
+                        <DataGridTextColumn Header="Użytkownik" Binding="{Binding UserName}" Width="1.2*"/>
+                        <DataGridTextColumn Header="Operacja" Binding="{Binding Action}" Width="1.5*"/>
+                        <DataGridTextColumn Header="Cel" Binding="{Binding Target}" Width="1.2*"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100"/>
+                        <DataGridTextColumn Header="Szczegóły" Binding="{Binding Details}" Width="2*"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </GroupBox>
         </StackPanel>
     </ScrollViewer>
 </UserControl>
