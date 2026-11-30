@@ -53,13 +53,6 @@ public sealed class ActiveDirectoryService
                     ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
                     : result.StandardError.Trim();
 
-                await _audit.WriteAsync(
-                    "Odczyt komputerów Active Directory",
-                    domainController,
-                    "Błąd",
-                    message,
-                    CancellationToken.None);
-
                 throw new InvalidOperationException(message);
             }
 
