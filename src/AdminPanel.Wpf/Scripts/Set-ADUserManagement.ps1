@@ -1,6 +1,8 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)][ValidateSet('ResetPassword','Unlock','Enable','Disable','Move')][string]$Action,
+    [Parameter(Mandatory)]
+    [ValidateSet('ResetPassword','Unlock','Enable','Disable','Move','SetProperties','AddToGroup','RemoveFromGroup','SetExpiration','ClearExpiration','PasswordNeverExpires','PasswordExpires','RequirePasswordChange')]
+    [string]$Action,
     [Parameter(Mandatory)][string]$Identity,
     [string]$TargetOu,
     [string]$DomainController
@@ -11,62 +13,89 @@ $ProgressPreference = 'SilentlyContinue'
 
 try {
     Import-Module ActiveDirectory -ErrorAction Stop
-
     $common = @{}
-    if (-not [string]::IsNullOrWhiteSpace($DomainController)) {
-        $common.Server = $DomainController
+    if (-not [string]::IsNullOrWhiteSpace($DomainController)) { $common.Server = $DomainController }
+
+    $inputText = [Console]::In.ReadToEnd()
+    $payload = @{}
+    if (-not [string]::IsNullOrWhiteSpace($inputText)) {
+        $parsed = $inputText | ConvertFrom-Json -ErrorAction Stop
+        foreach ($property in $parsed.PSObject.Properties) { $payload[$property.Name] = $property.Value }
     }
 
     $user = Get-ADUser -Identity $Identity -Properties PasswordNeverExpires @common -ErrorAction Stop
     switch ($Action) {
         'ResetPassword' {
-            $inputText = [Console]::In.ReadToEnd()
-            if ([string]::IsNullOrWhiteSpace($inputText)) {
-                throw 'Nie przekazano nowego hasła.'
-            }
-            $payload = $inputText | ConvertFrom-Json -ErrorAction Stop
-            $plainPassword = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$payload.PasswordBase64))
-            if ([string]::IsNullOrWhiteSpace($plainPassword)) {
-                throw 'Nowe hasło nie może być puste.'
-            }
+            if (-not $payload.PasswordBase64) { throw 'Nie przekazano nowego hasła.' }
+            $passwordBytes = [Convert]::FromBase64String([string]$payload.PasswordBase64)
+            try { $plainPassword = [Text.Encoding]::UTF8.GetString($passwordBytes) }
+            finally { [Array]::Clear($passwordBytes, 0, $passwordBytes.Length) }
+            if ([string]::IsNullOrWhiteSpace($plainPassword)) { throw 'Nowe hasło nie może być puste.' }
             $securePassword = ConvertTo-SecureString -String $plainPassword -AsPlainText -Force
             Set-ADAccountPassword -Identity $user -Reset -NewPassword $securePassword @common -ErrorAction Stop
             if (-not $user.PasswordNeverExpires) {
                 Set-ADUser -Identity $user -ChangePasswordAtLogon $true @common -ErrorAction Stop
-                $message = 'Hasło zostało zresetowane. Użytkownik będzie musiał zmienić je przy następnym logowaniu.'
-            }
-            else {
-                $message = 'Hasło zostało zresetowane. Konto ma ustawioną politykę hasła bezterminowego, dlatego nie wymuszono zmiany przy następnym logowaniu.'
-            }
-            $plainPassword = $null
-            $payload = $null
+                $message = 'Hasło zresetowano; zmiana przy następnym logowaniu została wymuszona.'
+            } else { $message = 'Hasło zresetowano; konto ma ustawione hasło bezterminowe.' }
+            $plainPassword = $null; $securePassword.Dispose()
         }
-        'Unlock' {
-            Unlock-ADAccount -Identity $user @common -ErrorAction Stop
-            $message = 'Konto użytkownika zostało odblokowane.'
-        }
-        'Enable' {
-            Enable-ADAccount -Identity $user @common -ErrorAction Stop
-            $message = 'Konto użytkownika zostało włączone.'
-        }
-        'Disable' {
-            Disable-ADAccount -Identity $user @common -ErrorAction Stop
-            $message = 'Konto użytkownika zostało wyłączone.'
-        }
+        'Unlock' { Unlock-ADAccount -Identity $user @common -ErrorAction Stop; $message = 'Konto odblokowano.' }
+        'Enable' { Enable-ADAccount -Identity $user @common -ErrorAction Stop; $message = 'Konto włączono.' }
+        'Disable' { Disable-ADAccount -Identity $user @common -ErrorAction Stop; $message = 'Konto wyłączono.' }
         'Move' {
-            if ([string]::IsNullOrWhiteSpace($TargetOu)) { throw 'Nie wskazano docelowej jednostki organizacyjnej.' }
+            if ([string]::IsNullOrWhiteSpace($TargetOu)) { throw 'Nie wskazano docelowej jednostki OU.' }
             $ou = Get-ADOrganizationalUnit -Identity $TargetOu @common -ErrorAction Stop
             Move-ADObject -Identity $user.DistinguishedName -TargetPath $ou.DistinguishedName @common -ErrorAction Stop
-            $message = "Użytkownik został przeniesiony do OU: $($ou.Name)."
+            $message = "Konto przeniesiono do OU: $($ou.Name)."
+        }
+        'SetProperties' {
+            $allowed = @('DisplayName','GivenName','Surname','EmailAddress','Department','Title','Description','Office','OfficePhone','Company','StreetAddress','City','State','PostalCode','Country')
+            $set = @{}
+            foreach ($key in $allowed) {
+                if ($payload.ContainsKey($key)) { $set[$key] = [string]$payload[$key] }
+            }
+            if ($set.Count -eq 0) { throw 'Nie przekazano żadnych obsługiwanych atrybutów.' }
+            Set-ADUser -Identity $user @set @common -ErrorAction Stop
+            $message = 'Zaktualizowano atrybuty użytkownika.'
+        }
+        'AddToGroup' {
+            if ([string]::IsNullOrWhiteSpace([string]$payload.Group)) { throw 'Nie wskazano grupy.' }
+            $group = Get-ADGroup -Identity ([string]$payload.Group) @common -ErrorAction Stop
+            Add-ADGroupMember -Identity $group -Members $user -Confirm:$false @common -ErrorAction Stop
+            $message = "Dodano użytkownika do grupy $($group.Name)."
+        }
+        'RemoveFromGroup' {
+            if ([string]::IsNullOrWhiteSpace([string]$payload.Group)) { throw 'Nie wskazano grupy.' }
+            $group = Get-ADGroup -Identity ([string]$payload.Group) @common -ErrorAction Stop
+            Remove-ADGroupMember -Identity $group -Members $user -Confirm:$false @common -ErrorAction Stop
+            $message = "Usunięto użytkownika z grupy $($group.Name)."
+        }
+        'SetExpiration' {
+            if ([string]::IsNullOrWhiteSpace([string]$payload.Date)) { throw 'Nie wskazano daty wygaśnięcia.' }
+            $date = [DateTime]::Parse([string]$payload.Date, [Globalization.CultureInfo]::InvariantCulture)
+            Set-ADAccountExpiration -Identity $user -DateTime $date @common -ErrorAction Stop
+            $message = "Ustawiono wygaśnięcie konta: $($date.ToString('yyyy-MM-dd'))."
+        }
+        'ClearExpiration' {
+            Clear-ADAccountExpiration -Identity $user @common -ErrorAction Stop
+            $message = 'Usunięto datę wygaśnięcia konta.'
+        }
+        'PasswordNeverExpires' {
+            Set-ADUser -Identity $user -PasswordNeverExpires $true @common -ErrorAction Stop
+            $message = 'Ustawiono hasło bezterminowe.'
+        }
+        'PasswordExpires' {
+            Set-ADUser -Identity $user -PasswordNeverExpires $false @common -ErrorAction Stop
+            $message = 'Przywrócono wygasanie hasła zgodnie z polityką domeny.'
+        }
+        'RequirePasswordChange' {
+            Set-ADUser -Identity $user -ChangePasswordAtLogon $true @common -ErrorAction Stop
+            $message = 'Wymuszono zmianę hasła przy następnym logowaniu.'
         }
     }
 
-    [PSCustomObject]@{
-        Success = $true
-        Identity = [string]$user.SamAccountName
-        Action = $Action
-        Message = $message
-    } | ConvertTo-Json -Compress
+    [PSCustomObject]@{ Success = $true; Identity = [string]$user.SamAccountName; Action = $Action; Message = $message } |
+        ConvertTo-Json -Compress
 }
 catch {
     [Console]::Error.WriteLine($_.Exception.Message)
