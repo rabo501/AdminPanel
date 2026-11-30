@@ -61,7 +61,7 @@ public sealed class PowerShellRunner
 
         try
         {
-            await File.WriteAllTextAsync(scriptPath, scriptText, new System.Text.UTF8Encoding(false), cancellationToken);
+            await File.WriteAllTextAsync(scriptPath, scriptText, new UTF8Encoding(true), cancellationToken);
             return await RunInteractiveScriptFileAsync(scriptPath, input, output, cancellationToken);
         }
         finally
