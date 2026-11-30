@@ -105,6 +105,7 @@ public partial class AdUsersView : UserControl
         try
         {
             await File.WriteAllTextAsync(dialog.FileName, builder.ToString(), new UTF8Encoding(true));
+            await viewModel.LogExportAsync(rows.Length, dialog.FileName);
             MessageBox.Show($"Zapisano raport {rows.Length} użytkowników.\n\n{dialog.FileName}",
                 "Eksport zakończony", MessageBoxButton.OK, MessageBoxImage.Information);
         }
