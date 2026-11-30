@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Windows.Data;
 using AdminPanel.Models;
 using AdminPanel.Services;
