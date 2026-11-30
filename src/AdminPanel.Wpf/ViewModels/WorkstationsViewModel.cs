@@ -122,6 +122,10 @@ public partial class WorkstationsViewModel : ObservableObject
             ScanProgressText = $"{selected.Length} / {selected.Length} (100%)";
             StatusText = $"Zakończono skanowanie: {OnlineCount} dostępnych, {UnavailableCount} niedostępnych lub z błędem.";
         }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Inwentaryzacja została anulowana przed rozpoczęciem.";
+        }
         catch (Exception ex)
         {
             StatusText = $"Inwentaryzacja nie powiodła się: {ex.Message}";
