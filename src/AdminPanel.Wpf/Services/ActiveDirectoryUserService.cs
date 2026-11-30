@@ -183,6 +183,67 @@ public sealed class ActiveDirectoryUserService
         }
     }
 
+    public async Task ExecuteAdvancedAsync(
+        string action,
+        string samAccountName,
+        IReadOnlyDictionary<string, string?> payload,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(samAccountName);
+        var allowed = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "SetProperties", "AddToGroup", "RemoveFromGroup", "SetExpiration",
+            "ClearExpiration", "PasswordNeverExpires", "PasswordExpires", "RequirePasswordChange"
+        };
+        if (!allowed.Contains(action))
+            throw new ArgumentOutOfRangeException(nameof(action), "Niedozwolona operacja administracyjna.");
+
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Set-ADUserManagement.ps1");
+        var arguments = new List<string> { "-Action", action, "-Identity", samAccountName };
+        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        if (!string.IsNullOrWhiteSpace(domainController))
+        {
+            arguments.Add("-DomainController");
+            arguments.Add(domainController);
+        }
+
+        var standardInput = JsonSerializer.Serialize(payload);
+        try
+        {
+            var result = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken, standardInput);
+            if (!result.Success)
+            {
+                var message = string.IsNullOrWhiteSpace(result.StandardError)
+                    ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
+                    : result.StandardError.Trim();
+                throw new InvalidOperationException(message);
+            }
+
+            var response = JsonSerializer.Deserialize<AdUserActionResponse>(
+                result.StandardOutput,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+            if (response is null || !response.Success)
+                throw new InvalidOperationException(response?.Message ?? "Nie udało się potwierdzić operacji.");
+
+            await _audit.WriteAsync(
+                $"Active Directory – {GetActionLabel(action)}",
+                samAccountName,
+                "Sukces",
+                response.Message,
+                CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await _audit.WriteAsync(
+                $"Active Directory – {GetActionLabel(action)}",
+                samAccountName,
+                "Błąd",
+                ex.Message,
+                CancellationToken.None);
+            throw;
+        }
+    }
+
     private List<string> GetDirectoryArguments()
     {
         var arguments = new List<string>();
@@ -210,6 +271,14 @@ public sealed class ActiveDirectoryUserService
         "Enable" => "Włączenie konta",
         "Disable" => "Wyłączenie konta",
         "Move" => "Zmiana jednostki OU",
+        "SetProperties" => "Edycja danych użytkownika",
+        "AddToGroup" => "Dodanie do grupy",
+        "RemoveFromGroup" => "Usunięcie z grupy",
+        "SetExpiration" => "Ustawienie wygaśnięcia konta",
+        "ClearExpiration" => "Usunięcie wygaśnięcia konta",
+        "PasswordNeverExpires" => "Ustawienie hasła bezterminowego",
+        "PasswordExpires" => "Przywrócenie wygasania hasła",
+        "RequirePasswordChange" => "Wymuszenie zmiany hasła",
         _ => action
     };
 
