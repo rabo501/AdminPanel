@@ -43,7 +43,7 @@ public partial class AdUsersViewModel : ObservableObject
 
     partial void OnSelectedUserChanged(AdUser? value)
     {
-        EditDisplayName = value?.Name ?? string.Empty;
+        EditDisplayName = value?.DisplayName ?? value?.Name ?? string.Empty;
         EditEmail = value?.EmailAddress ?? string.Empty;
         EditDepartment = value?.Department ?? string.Empty;
         EditTitle = value?.Title ?? string.Empty;
@@ -179,14 +179,43 @@ public partial class AdUsersViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task SavePropertiesAsync() => RunAdvancedActionAsync("SetProperties",
-        new Dictionary<string, string?>
+    private Task SavePropertiesAsync()
+    {
+        var user = SelectedUser;
+        if (user is null)
+            return Task.CompletedTask;
+
+        // Przekazujemy wyłącznie pola faktycznie zmienione przez administratora.
+        // Pusta wartość jest wysyłana tylko wtedy, gdy użytkownik świadomie wyczyścił pole.
+        var changes = new Dictionary<string, string?>();
+        AddIfChanged(changes, "DisplayName", user.DisplayName, EditDisplayName);
+        AddIfChanged(changes, "EmailAddress", user.EmailAddress, EditEmail);
+        AddIfChanged(changes, "Department", user.Department, EditDepartment);
+        AddIfChanged(changes, "Title", user.Title, EditTitle);
+        AddIfChanged(changes, "Description", user.Description, EditDescription);
+        AddIfChanged(changes, "Office", user.Office, EditOffice);
+        AddIfChanged(changes, "OfficePhone", user.OfficePhone, EditPhone);
+        AddIfChanged(changes, "Company", user.Company, EditCompany);
+
+        if (changes.Count == 0)
         {
-            ["DisplayName"] = EditDisplayName, ["EmailAddress"] = EditEmail,
-            ["Department"] = EditDepartment, ["Title"] = EditTitle,
-            ["Description"] = EditDescription, ["Office"] = EditOffice,
-            ["OfficePhone"] = EditPhone, ["Company"] = EditCompany
-        }, "Zapisać zmiany danych użytkownika?");
+            StatusText = "Nie wykryto zmian. Nie wykonano żadnej operacji w Active Directory.";
+            return Task.CompletedTask;
+        }
+
+        return RunAdvancedActionAsync("SetProperties", changes,
+            $"Zapisać {changes.Count} zmienionych pól danych użytkownika?");
+    }
+
+    private static void AddIfChanged(
+        IDictionary<string, string?> changes,
+        string key,
+        string? original,
+        string? edited)
+    {
+        if (!string.Equals(original ?? string.Empty, edited ?? string.Empty, StringComparison.Ordinal))
+            changes[key] = edited ?? string.Empty;
+    }
 
     [RelayCommand]
     private Task AddToGroupAsync() => RunGroupActionAsync("AddToGroup", "Dodać użytkownika do wskazanej grupy?");
