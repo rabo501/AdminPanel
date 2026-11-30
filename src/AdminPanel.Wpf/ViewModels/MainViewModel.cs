@@ -8,18 +8,23 @@ namespace AdminPanel.ViewModels;
 public partial class MainViewModel : ObservableObject
 {
     private readonly DashboardViewModel _dashboard;
+    private readonly AdComputersViewModel _adComputers;
     private readonly AuditLogViewModel _auditLog;
 
     [ObservableProperty] private object currentView = null!;
     [ObservableProperty] private string pageTitle = "Pulpit główny";
     [ObservableProperty] private string pageSubtitle = "Przegląd środowiska i najważniejszych zadań administracyjnych";
-    [ObservableProperty] private string statusMessage = "Aplikacja uruchomiona. Połączenie z domeną nie zostało jeszcze skonfigurowane.";
+    [ObservableProperty] private string statusMessage = "Aplikacja uruchomiona. Moduł Active Directory działa w trybie tylko do odczytu.";
     [ObservableProperty] private string currentIdentity = WindowsIdentity.GetCurrent().Name;
-    [ObservableProperty] private string environmentLabel = "Środowisko domenowe • WinRM dostępny";
+    [ObservableProperty] private string environmentLabel = "Środowisko domenowe • bieżący kontekst Windows";
 
-    public MainViewModel(DashboardViewModel dashboard, AuditLogViewModel auditLog)
+    public MainViewModel(
+        DashboardViewModel dashboard,
+        AdComputersViewModel adComputers,
+        AuditLogViewModel auditLog)
     {
         _dashboard = dashboard;
+        _adComputers = adComputers;
         _auditLog = auditLog;
         CurrentView = new DashboardView { DataContext = _dashboard };
     }
@@ -32,8 +37,17 @@ public partial class MainViewModel : ObservableObject
         StatusMessage = $"Wybrano moduł: {title}.";
     }
 
-    [RelayCommand] private void NavigateDashboard() => Navigate("Pulpit główny", "Przegląd środowiska i najważniejszych zadań administracyjnych", new DashboardView { DataContext = _dashboard });
-    [RelayCommand] private void NavigateAd() => Navigate("Active Directory", "Użytkownicy, komputery, grupy i jednostki organizacyjne", new PlaceholderView("Active Directory", "W kolejnym etapie dodamy połączenie z AD i listę komputerów w trybie tylko do odczytu."));
+    [RelayCommand]
+    private void NavigateDashboard() => Navigate("Pulpit główny", "Przegląd środowiska i najważniejszych zadań administracyjnych", new DashboardView { DataContext = _dashboard });
+
+    [RelayCommand]
+    private async Task NavigateAdAsync()
+    {
+        Navigate("Active Directory", "Inwentaryzacja komputerów domenowych – tryb tylko do odczytu", new AdComputersView { DataContext = _adComputers });
+        await _adComputers.RefreshDataAsync();
+        StatusMessage = _adComputers.StatusText;
+    }
+
     [RelayCommand] private void NavigateComputers() => Navigate("Stacje robocze", "Diagnostyka i zdalne zarządzanie komputerami domenowymi", new PlaceholderView("Stacje robocze", "Moduł będzie korzystał z WinRM i CIM. Operacje będą wykonywane w kontrolowanej kolejce."));
     [RelayCommand] private void NavigateUpdates() => Navigate("Aktualizacje", "Inwentaryzacja i obsługa Windows Update na stacjach roboczych", new PlaceholderView("Aktualizacje Windows", "Najpierw przygotujemy skanowanie i raportowanie. Instalacja zostanie dodana po testach."));
     [RelayCommand] private void NavigateTasks() => Navigate("Konsola zadań", "Wykonywanie i monitorowanie zadań administracyjnych", new PlaceholderView("Konsola zadań", "Tutaj pojawi się kolejka zadań, postęp, wynik i możliwość anulowania."));
