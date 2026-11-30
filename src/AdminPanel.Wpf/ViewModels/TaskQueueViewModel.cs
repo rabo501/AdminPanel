@@ -39,9 +39,10 @@ public partial class TaskQueueViewModel : ObservableObject
     {
         if (SelectedTask is null) return;
         var cancelled = await _queue.CancelPendingAsync(SelectedTask.Id);
-        StatusText = cancelled
-            ? $"Zadanie {SelectedTask.Id} anulowano przed uruchomieniem."
-            : "Nie można anulować zadania, które już się rozpoczęło lub zakończyło.";
+        var taskId = SelectedTask.Id;
         await RefreshAsync();
+        StatusText = cancelled
+            ? $"Zadanie {taskId} anulowano przed uruchomieniem."
+            : "Nie można anulować zadania, które już się rozpoczęło lub zakończyło.";
     }
 }
