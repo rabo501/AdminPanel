@@ -44,7 +44,12 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void NavigateDashboard() => Navigate("Pulpit główny", "Przegląd środowiska i najważniejszych zadań administracyjnych", new DashboardView { DataContext = _dashboard });
+    private async Task NavigateDashboardAsync()
+    {
+        Navigate("Pulpit główny", "Bieżący stan domeny, stacji roboczych, aktualizacji i operacji administracyjnych", new DashboardView { DataContext = _dashboard });
+        await _dashboard.RefreshCommand.ExecuteAsync(null);
+        StatusMessage = _dashboard.StatusText;
+    }
 
     [RelayCommand]
     private async Task NavigateAdAsync()
