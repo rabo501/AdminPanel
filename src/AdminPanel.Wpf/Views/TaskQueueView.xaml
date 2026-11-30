@@ -1,0 +1,38 @@
+<UserControl x:Class="AdminPanel.Views.TaskQueueView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="Centralna kolejka zadań" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
+                <TextBlock Text="Zadania są wykonywane w kontrolowanej kolejności. Operacje na wielu stacjach zachowują własny limit równoległości." FontSize="11" Foreground="#64748B" Margin="0,4,0,0" TextWrapping="Wrap"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Odśwież" Command="{Binding RefreshCommand}" Padding="12,7" Margin="0,0,8,0"/>
+                <Button Content="Anuluj oczekujące" Command="{Binding CancelSelectedCommand}" Padding="12,7"/>
+            </StackPanel>
+        </DockPanel>
+        <DataGrid Grid.Row="1" ItemsSource="{Binding Tasks}" SelectedItem="{Binding SelectedTask}"
+                  AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                  HeadersVisibility="Column" RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="55"/>
+                <DataGridTextColumn Header="Utworzono (UTC)" Binding="{Binding CreatedUtc, StringFormat={}{0:yyyy-MM-dd HH:mm:ss}}" Width="145"/>
+                <DataGridTextColumn Header="Typ" Binding="{Binding TaskType}" Width="150"/>
+                <DataGridTextColumn Header="Zadanie" Binding="{Binding Title}" Width="1.5*"/>
+                <DataGridTextColumn Header="Zakres" Binding="{Binding Target}" Width="1.4*"/>
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="100"/>
+                <DataGridTextColumn Header="Postęp (%)" Binding="{Binding Progress}" Width="85"/>
+                <DataGridTextColumn Header="Informacja" Binding="{Binding Message}" Width="2*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <Border Grid.Row="2" Background="#EFF6FF" CornerRadius="6" Padding="10" Margin="0,10,0,0">
+            <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap"/>
+        </Border>
+    </Grid>
+</UserControl>
