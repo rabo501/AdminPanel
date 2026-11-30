@@ -17,6 +17,8 @@ public partial class MainViewModel : ObservableObject
     private readonly AuditLogViewModel _auditLog;
     private readonly MaintenanceWindowsViewModel _maintenanceWindows;
     private readonly TaskQueueViewModel _taskQueue;
+    private readonly ApplicationSettingsViewModel _settings;
+    private readonly EnvironmentCheckViewModel _environmentCheck;
     private readonly IServiceProvider _services;
 
     [ObservableProperty] private object currentView = null!;
@@ -33,7 +35,8 @@ public partial class MainViewModel : ObservableObject
         WorkstationsViewModel workstations,
         WindowsUpdatesViewModel windowsUpdates,
         AuditLogViewModel auditLog,
-        MaintenanceWindowsViewModel maintenanceWindows, TaskQueueViewModel taskQueue, IServiceProvider services)
+        MaintenanceWindowsViewModel maintenanceWindows, TaskQueueViewModel taskQueue,
+        ApplicationSettingsViewModel settings, EnvironmentCheckViewModel environmentCheck, IServiceProvider services)
     {
         _dashboard = dashboard;
         _adComputers = adComputers;
@@ -43,6 +46,8 @@ public partial class MainViewModel : ObservableObject
         _auditLog = auditLog;
         _maintenanceWindows = maintenanceWindows;
         _taskQueue = taskQueue;
+        _settings = settings;
+        _environmentCheck = environmentCheck;
         _services = services;
         CurrentView = new DashboardView { DataContext = _dashboard };
     }
@@ -121,5 +126,14 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand] private void NavigateLogs() => Navigate("Historia i logi", "Rejestr działań administratora i wyników operacji", new AuditLogView { DataContext = _auditLog });
-    [RelayCommand] private void NavigateSettings() => Navigate("Konfiguracja", "Ustawienia połączeń, limitów i zachowania aplikacji", new PlaceholderView("Konfiguracja", "Ustawienia domeny i limitów równoległych zadań zostaną dodane w kolejnych etapach."));
+    [RelayCommand]
+    private void NavigateSettings() => Navigate("Konfiguracja", "Ustawienia domeny i limitów zadań", new ApplicationSettingsView { DataContext = _settings });
+
+    [RelayCommand]
+    private async Task NavigateEnvironmentCheckAsync()
+    {
+        Navigate("Stan środowiska", "Kontrola lokalnych składników wymaganych do pracy AdminPanel", new EnvironmentCheckView { DataContext = _environmentCheck });
+        await _environmentCheck.RunCommand.ExecuteAsync(null);
+        StatusMessage = _environmentCheck.StatusText;
+    }
 }
