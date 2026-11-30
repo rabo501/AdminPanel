@@ -80,6 +80,12 @@ public sealed class DatabaseInitializer
                 RefreshedAtUtc TEXT NOT NULL
             );
 
+            CREATE TABLE IF NOT EXISTS ApplicationSettings (
+                SettingKey TEXT PRIMARY KEY,
+                SettingValue TEXT NOT NULL,
+                UpdatedUtc TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS TaskQueueItems (
                 Id INTEGER PRIMARY KEY AUTOINCREMENT,
                 TaskType TEXT NOT NULL,
