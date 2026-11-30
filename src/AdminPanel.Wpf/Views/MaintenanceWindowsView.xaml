@@ -42,7 +42,8 @@
                     <ComboBoxItem Content="Co tydzień"/>
                 </ComboBox>
                 <TextBlock Text="Zakres" Foreground="#64748B" Margin="0,0,0,4"/>
-                <TextBox Text="{Binding SelectedWindow.Scope, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,0,0,10"/>
+                <TextBox Text="{Binding SelectedWindow.Scope, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,0,0,3"/>
+                <TextBlock Text="Wpisz „Wszystkie aktywne stacje” albo nazwy komputerów rozdzielone przecinkami lub średnikami." FontSize="10" Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,0,0,10"/>
                 <TextBlock Text="Uwagi" Foreground="#64748B" Margin="0,0,0,4"/>
                 <TextBox Text="{Binding SelectedWindow.Notes, UpdateSourceTrigger=PropertyChanged}" Padding="7" AcceptsReturn="True" TextWrapping="Wrap" Height="65" Margin="0,0,0,10"/>
                 <CheckBox Content="Okno aktywne" IsChecked="{Binding SelectedWindow.IsEnabled}" Margin="0,0,0,6"/>
