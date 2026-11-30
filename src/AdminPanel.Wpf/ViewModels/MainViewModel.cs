@@ -9,22 +9,25 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly DashboardViewModel _dashboard;
     private readonly AdComputersViewModel _adComputers;
+    private readonly WorkstationsViewModel _workstations;
     private readonly AuditLogViewModel _auditLog;
 
     [ObservableProperty] private object currentView = null!;
     [ObservableProperty] private string pageTitle = "Pulpit główny";
     [ObservableProperty] private string pageSubtitle = "Przegląd środowiska i najważniejszych zadań administracyjnych";
-    [ObservableProperty] private string statusMessage = "Aplikacja uruchomiona. Moduł Active Directory działa w trybie tylko do odczytu.";
+    [ObservableProperty] private string statusMessage = "Aplikacja uruchomiona. Moduły inwentaryzacji działają w trybie tylko do odczytu.";
     [ObservableProperty] private string currentIdentity = WindowsIdentity.GetCurrent().Name;
     [ObservableProperty] private string environmentLabel = "Środowisko domenowe • bieżący kontekst Windows";
 
     public MainViewModel(
         DashboardViewModel dashboard,
         AdComputersViewModel adComputers,
+        WorkstationsViewModel workstations,
         AuditLogViewModel auditLog)
     {
         _dashboard = dashboard;
         _adComputers = adComputers;
+        _workstations = workstations;
         _auditLog = auditLog;
         CurrentView = new DashboardView { DataContext = _dashboard };
     }
@@ -48,7 +51,14 @@ public partial class MainViewModel : ObservableObject
         StatusMessage = _adComputers.StatusText;
     }
 
-    [RelayCommand] private void NavigateComputers() => Navigate("Stacje robocze", "Diagnostyka i zdalne zarządzanie komputerami domenowymi", new PlaceholderView("Stacje robocze", "Moduł będzie korzystał z WinRM i CIM. Operacje będą wykonywane w kontrolowanej kolejce."));
+    [RelayCommand]
+    private async Task NavigateComputersAsync()
+    {
+        Navigate("Stacje robocze", "Zdalna inwentaryzacja przez CIM/WinRM – tryb tylko do odczytu", new WorkstationsView { DataContext = _workstations });
+        await _workstations.LoadFromAdCommand.ExecuteAsync(null);
+        StatusMessage = _workstations.StatusText;
+    }
+
     [RelayCommand] private void NavigateUpdates() => Navigate("Aktualizacje", "Inwentaryzacja i obsługa Windows Update na stacjach roboczych", new PlaceholderView("Aktualizacje Windows", "Najpierw przygotujemy skanowanie i raportowanie. Instalacja zostanie dodana po testach."));
     [RelayCommand] private void NavigateTasks() => Navigate("Konsola zadań", "Wykonywanie i monitorowanie zadań administracyjnych", new PlaceholderView("Konsola zadań", "Tutaj pojawi się kolejka zadań, postęp, wynik i możliwość anulowania."));
     [RelayCommand] private void NavigateLogs() => Navigate("Historia i logi", "Rejestr działań administratora i wyników operacji", new AuditLogView { DataContext = _auditLog });
