@@ -13,7 +13,7 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,12">
             <StackPanel>
                 <TextBlock Text="Windows Update – przegląd aktualizacji" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="Skanowanie i kontrolowana instalacja na wielu stacjach. Zaznacz komputery oraz aktualizacje przypisane do każdej stacji; restart nie jest wykonywany automatycznie." FontSize="11" Foreground="#64748B" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <TextBlock Text="Skanowanie i kontrolowana instalacja na wielu stacjach przez centralną kolejkę. Sterowniki i aktualizacje opcjonalne są domyślnie pomijane; restart nie jest wykonywany automatycznie." FontSize="11" Foreground="#64748B" Margin="0,4,0,0" TextWrapping="Wrap"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Wczytaj z AD" Command="{Binding LoadFromAdCommand}" Padding="12,8" Margin="0,0,8,0"/>
