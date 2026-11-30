@@ -17,6 +17,7 @@ public partial class AdUsersViewModel : ObservableObject
 
     public ObservableCollection<AdUser> Users { get; } = [];
     public ObservableCollection<AdOrganizationalUnit> OrganizationalUnits { get; } = [];
+    public ObservableCollection<AdGroup> GroupSearchResults { get; } = [];
     public ICollectionView FilteredUsers { get; }
 
     [ObservableProperty] private AdUser? selectedUser;
@@ -49,6 +50,14 @@ public partial class AdUsersViewModel : ObservableObject
     [ObservableProperty] private string newUserTitle = string.Empty;
     [ObservableProperty] private string templateSamAccountName = string.Empty;
     [ObservableProperty] private bool copyTemplateGroups;
+    [ObservableProperty] private string groupSearchText = string.Empty;
+    [ObservableProperty] private AdGroup? selectedGroup;
+
+    partial void OnSelectedGroupChanged(AdGroup? value)
+    {
+        if (value is not null)
+            GroupName = value.DistinguishedName;
+    }
 
     partial void OnSelectedUserChanged(AdUser? value)
     {
@@ -338,6 +347,33 @@ public partial class AdUsersViewModel : ObservableObject
     {
         if (!string.Equals(original ?? string.Empty, edited ?? string.Empty, StringComparison.Ordinal))
             changes[key] = edited ?? string.Empty;
+    }
+
+
+    [RelayCommand]
+    private async Task SearchGroupsAsync()
+    {
+        if (IsBusy) return;
+        if (string.IsNullOrWhiteSpace(GroupSearchText))
+        {
+            StatusText = "Wprowadź fragment nazwy grupy lub loginu grupy.";
+            return;
+        }
+        IsBusy = true;
+        try
+        {
+            var groups = await _service.SearchGroupsAsync(GroupSearchText);
+            GroupSearchResults.Clear();
+            foreach (var group in groups) GroupSearchResults.Add(group);
+            SelectedGroup = GroupSearchResults.FirstOrDefault();
+            StatusText = $"Znaleziono {GroupSearchResults.Count} grup. Wybierz grupę, aby użyć jej DN w operacji.";
+        }
+        catch (Exception ex)
+        {
+            LastErrorText = $"Wyszukiwanie grup: {GroupSearchText}{Environment.NewLine}{ex}";
+            StatusText = "Nie udało się wyszukać grup. Szczegóły znajdują się w panelu błędu.";
+        }
+        finally { IsBusy = false; }
     }
 
     [RelayCommand]
