@@ -372,6 +372,9 @@ public partial class AdUsersViewModel : ObservableObject
     }
 
 
+    public Task LogExportAsync(int count, string filePath, CancellationToken cancellationToken = default)
+        => _service.LogUserExportAsync(count, filePath, cancellationToken);
+
     [RelayCommand]
     private async Task SearchGroupsAsync()
     {
