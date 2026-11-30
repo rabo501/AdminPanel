@@ -67,8 +67,11 @@ public partial class App : Application
 
             // Pulpit rozpoczyna odczyt danych dopiero po pokazaniu okna,
             // aby dłuższe skanowanie nie blokowało prezentacji interfejsu.
-            var mainViewModel = _host.Services.GetRequiredService<MainViewModel>();
-            await mainViewModel.NavigateDashboardCommand.ExecuteAsync(null);
+            // Jednorazowe odświeżenie pulpitu po uruchomieniu aplikacji.
+            // Ponowne wejście na pulpit nie uruchamia skanowania; służy do tego
+            // wyłącznie przycisk odświeżania w widoku.
+            var dashboard = _host.Services.GetRequiredService<DashboardViewModel>();
+            await dashboard.RefreshCommand.ExecuteAsync(null);
         }
         catch (Exception ex)
         {
