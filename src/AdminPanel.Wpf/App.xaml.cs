@@ -37,6 +37,7 @@ public partial class App : Application
                     services.AddSingleton<WindowsUpdateService>();
                     services.AddSingleton<TaskQueueService>();
                     services.AddSingleton<MaintenanceScheduleService>();
+                    services.AddSingleton<DashboardCacheService>();
                     services.AddSingleton<DashboardService>();
                     services.AddSingleton<MaintenanceWindowService>();
                     services.AddSingleton<MaintenanceWindowsViewModel>();
@@ -69,16 +70,13 @@ public partial class App : Application
 
             await _host.Services.GetRequiredService<AuditLogViewModel>().LoadAsync();
 
+            // Wczytanie lokalnego snapshotu nie wykonuje połączeń zdalnych.
+            // Aplikacja nie uruchamia skanowania pulpitu przy starcie.
+            var dashboard = _host.Services.GetRequiredService<DashboardViewModel>();
+            await dashboard.LoadCachedAsync();
+
             var window = _host.Services.GetRequiredService<MainWindow>();
             window.Show();
-
-            // Pulpit rozpoczyna odczyt danych dopiero po pokazaniu okna,
-            // aby dłuższe skanowanie nie blokowało prezentacji interfejsu.
-            // Jednorazowe odświeżenie pulpitu po uruchomieniu aplikacji.
-            // Ponowne wejście na pulpit nie uruchamia skanowania; służy do tego
-            // wyłącznie przycisk odświeżania w widoku.
-            var dashboard = _host.Services.GetRequiredService<DashboardViewModel>();
-            await dashboard.RefreshCommand.ExecuteAsync(null);
         }
         catch (Exception ex)
         {
