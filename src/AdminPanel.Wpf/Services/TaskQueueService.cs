@@ -174,7 +174,9 @@ public sealed class TaskQueueService
         await connection.OpenAsync();
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            UPDATE TaskQueueItems SET Status=$status, Message=$message, Progress=$progress,
+            UPDATE TaskQueueItems SET Status=$status,
+                Message=CASE WHEN $status='Zakończono' AND $message='Zadanie zakończone.' THEN Message ELSE $message END,
+                Progress=$progress,
                 StartedUtc=CASE WHEN $started=1 THEN $now ELSE StartedUtc END,
                 CompletedUtc=CASE WHEN $completed=1 THEN $now ELSE CompletedUtc END
             WHERE Id=$id;
