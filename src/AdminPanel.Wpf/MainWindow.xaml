@@ -21,7 +21,8 @@
                 <StackPanel>
                     <TextBlock Text="OBSZAR ROBOCZY" Foreground="#8291A8" FontSize="10" FontWeight="Bold" Margin="22,0,0,10"/>
                     <Button Content="  Pulpit główny" Command="{Binding NavigateDashboardCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="#263852"/>
-                    <Button Content="  Active Directory" Command="{Binding NavigateAdCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Active Directory – komputery" Command="{Binding NavigateAdCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Użytkownicy AD" Command="{Binding NavigateUsersCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Stacje robocze" Command="{Binding NavigateComputersCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Aktualizacje" Command="{Binding NavigateUpdatesCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Okna serwisowe" Command="{Binding NavigateMaintenanceCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
@@ -61,7 +62,7 @@
             <Border Grid.Row="2" Margin="0,18,0,0" Padding="0,10,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
                 <DockPanel>
                     <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
-                    <TextBlock DockPanel.Dock="Right" Text="AdminPanel • Etap 13" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                    <TextBlock DockPanel.Dock="Right" Text="AdminPanel • Etap 14" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                 </DockPanel>
             </Border>
         </Grid>
