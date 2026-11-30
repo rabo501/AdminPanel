@@ -26,7 +26,7 @@ public partial class AdUsersView : UserControl
         {
             Clipboard.SetText(viewModel.LastErrorText);
             MessageBox.Show(this, "Szczegóły błędu skopiowano do schowka.",
-                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Information);
+                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Information, MessageBoxResult.OK);
         }
         catch (Exception ex)
         {
