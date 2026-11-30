@@ -81,6 +81,26 @@ public partial class PowerShellConsoleWindow : Window
         }
     }
 
+    private void CopyOutput_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(OutputBox.Text))
+            {
+                ExecutionStatus.Text = "Brak tekstu do skopiowania";
+                return;
+            }
+
+            Clipboard.SetText(OutputBox.Text);
+            ExecutionStatus.Text = "Wynik skopiowano do schowka";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Nie udało się skopiować wyniku: " + ex.Message,
+                "Schowek", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private void SendInput_Click(object sender, RoutedEventArgs e)
     {
         var answer = InputBox.Text;
