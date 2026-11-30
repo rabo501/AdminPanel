@@ -52,7 +52,7 @@ public partial class PowerShellConsoleWindow : Window
                 {
                     OutputBox.AppendText(chunk);
                     OutputBox.ScrollToEnd();
-                }));
+                })),
                 _executionCancellation.Token);
 
             OutputBox.AppendText($"\r\n\r\n[Proces zakończony. Kod: {result.ExitCode}; czas: {result.Duration.TotalSeconds:F1} s]");
