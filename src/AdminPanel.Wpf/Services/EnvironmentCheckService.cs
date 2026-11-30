@@ -1,0 +1,113 @@
+using System.Diagnostics;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace AdminPanel.Services;
+
+public sealed record EnvironmentCheckItem(string Component, string Status, string Details, bool Required);
+
+/// <summary>Sprawdza lokalne składniki wymagane do pracy AdminPanel.</summary>
+public sealed class EnvironmentCheckService
+{
+    public async Task<IReadOnlyList<EnvironmentCheckItem>> CheckAsync(CancellationToken cancellationToken = default)
+    {
+        var items = new List<EnvironmentCheckItem>();
+        var windowsPowerShell = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),
+            @"WindowsPowerShell\v1.0\powershell.exe");
+
+        items.Add(new("System operacyjny", OperatingSystem.IsWindows() ? "OK" : "Brak",
+            OperatingSystem.IsWindows() ? Environment.OSVersion.VersionString : "AdminPanel wymaga systemu Windows.", true));
+        items.Add(new(".NET Desktop Runtime", Environment.Version.Major >= 10 ? "OK" : "Niezgodny",
+            $".NET {Environment.Version}; aplikacja wymaga środowiska .NET 10 dla WPF.", true));
+        items.Add(new("Architektura", Environment.Is64BitOperatingSystem && Environment.Is64BitProcess ? "OK" : "Niezgodna",
+            $"System {(Environment.Is64BitOperatingSystem ? "x64" : "x86")}, proces {(Environment.Is64BitProcess ? "x64" : "x86")}. Zalecana wersja x64.", true));
+        items.Add(new("Windows PowerShell 5.1", File.Exists(windowsPowerShell) ? "OK" : "Brak",
+            File.Exists(windowsPowerShell) ? windowsPowerShell : "Nie znaleziono Windows PowerShell 5.1.", true));
+
+        if (!File.Exists(windowsPowerShell))
+        {
+            items.Add(new("RSAT – moduł ActiveDirectory", "Nie można sprawdzić",
+                "Brak Windows PowerShell 5.1 uniemożliwia sprawdzenie modułu RSAT.", true));
+            items.Add(new("WinRM", "Nie można sprawdzić",
+                "Brak Windows PowerShell 5.1 uniemożliwia sprawdzenie lokalnej konfiguracji WinRM.", true));
+            items.Add(new("Członkostwo w domenie", "Nie można sprawdzić",
+                "Brak Windows PowerShell 5.1 uniemożliwia odczyt informacji o domenie.", false));
+            return items;
+        }
+
+        try
+        {
+            var script = """
+                $ErrorActionPreference = 'Stop'
+                $ad = 'BRAK'
+                try { Import-Module ActiveDirectory -ErrorAction Stop; $ad = 'OK' } catch { $ad = 'BRAK: ' + $_.Exception.Message }
+                $winrm = 'BRAK'
+                try { $svc = Get-Service -Name WinRM -ErrorAction Stop; $winrm = 'OK: ' + $svc.Status } catch { $winrm = 'BRAK: ' + $_.Exception.Message }
+                $domain = 'NIE'
+                try { $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop; if ($cs.PartOfDomain) { $domain = 'TAK: ' + $cs.Domain } } catch { $domain = 'BŁĄD: ' + $_.Exception.Message }
+                [pscustomobject]@{ PowerShellVersion=$PSVersionTable.PSVersion.ToString(); ADModule=$ad; WinRM=$winrm; Domain=$domain } | ConvertTo-Json -Compress
+                """;
+            var start = new ProcessStartInfo
+            {
+                FileName = windowsPowerShell,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
+            };
+            start.ArgumentList.Add("-NoLogo");
+            start.ArgumentList.Add("-NoProfile");
+            start.ArgumentList.Add("-NonInteractive");
+            start.ArgumentList.Add("-Command");
+            start.ArgumentList.Add(script);
+
+            using var process = new Process { StartInfo = start };
+            process.Start();
+            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+            await process.WaitForExitAsync(cancellationToken);
+            var stdout = await stdoutTask;
+            var stderr = await stderrTask;
+            if (process.ExitCode != 0)
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(stderr) ? $"Kod PowerShell: {process.ExitCode}" : stderr.Trim());
+
+            using var document = System.Text.Json.JsonDocument.Parse(stdout);
+            var root = document.RootElement;
+            string Read(string name) => root.TryGetProperty(name, out var value) ? value.GetString() ?? string.Empty : string.Empty;
+            var version = Read("PowerShellVersion");
+            var ad = Read("ADModule");
+            var winrm = Read("WinRM");
+            var domain = Read("Domain");
+
+            items.Add(new("Wersja PowerShell", version.StartsWith("5.1", StringComparison.Ordinal) ? "OK" : "Niezgodna",
+                $"Wykryto Windows PowerShell {version}. Moduły administracyjne AdminPanel wymagają wersji 5.1.", true));
+            items.Add(new("RSAT – moduł ActiveDirectory", ad.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Brak",
+                ad.StartsWith("OK", StringComparison.Ordinal) ? "Moduł ActiveDirectory został zaimportowany." : ad, true));
+            items.Add(new("WinRM", winrm.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Ostrzeżenie",
+                winrm.StartsWith("OK", StringComparison.Ordinal)
+                    ? $"Usługa WinRM jest zainstalowana (stan: {winrm[4..]}). Do zdalnych operacji wymagany jest również poprawnie skonfigurowany WinRM na stacjach docelowych."
+                    : winrm, true));
+            items.Add(new("Członkostwo w domenie", domain.StartsWith("TAK", StringComparison.Ordinal) ? "OK" : "Ostrzeżenie",
+                domain, false));
+        }
+        catch (Exception ex)
+        {
+            items.Add(new("Diagnostyka PowerShell / RSAT / WinRM", "Błąd", ex.Message, true));
+        }
+
+        var pwsh = FindOnPath("pwsh.exe");
+        items.Add(new("PowerShell 7", pwsh is null ? "Opcjonalny" : "Zainstalowany",
+            pwsh ?? "PowerShell 7 nie jest wymagany. AdminPanel używa Windows PowerShell 5.1 do modułu ActiveDirectory.", false));
+
+        return items;
+    }
+
+    private static string? FindOnPath(string executable)
+    {
+        var paths = (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator);
+        return paths.Select(path => Path.Combine(path.Trim(), executable))
+            .FirstOrDefault(File.Exists);
+    }
+}
