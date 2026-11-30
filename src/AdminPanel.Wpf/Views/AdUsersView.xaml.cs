@@ -13,6 +13,28 @@ public partial class AdUsersView : UserControl
         InitializeComponent();
     }
 
+    private void CopyError_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AdUsersViewModel viewModel ||
+            string.IsNullOrWhiteSpace(viewModel.LastErrorText))
+        {
+            MessageBox.Show(this, "Nie ma szczegółów błędu do skopiowania.",
+                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        try
+        {
+            Clipboard.SetText(viewModel.LastErrorText);
+            MessageBox.Show(this, "Szczegóły błędu skopiowano do schowka.",
+                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Nie udało się skopiować błędu: " + ex.Message,
+                "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
     private async void ResetPassword_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not AdUsersViewModel viewModel)
