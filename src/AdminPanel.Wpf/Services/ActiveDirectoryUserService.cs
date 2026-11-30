@@ -47,6 +47,12 @@ public sealed class ActiveDirectoryUserService
             arguments.Add("-DomainController");
             arguments.Add(domainController);
         }
+        var searchBase = _configuration["ActiveDirectory:SearchBase"]?.Trim();
+        if (!string.IsNullOrWhiteSpace(searchBase))
+        {
+            arguments.Add("-SearchBase");
+            arguments.Add(searchBase);
+        }
 
         var result = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken);
         if (!result.Success)
