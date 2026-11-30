@@ -31,6 +31,11 @@ public sealed class ActiveDirectoryUserService
 
 
 
+
+    public Task LogUserExportAsync(int count, string filePath, CancellationToken cancellationToken = default)
+        => _audit.WriteAsync("Eksport raportu użytkowników AD", filePath, "Sukces",
+            $"Wyeksportowano {count} rekordów do pliku CSV.", cancellationToken);
+
     public async Task<IReadOnlyList<AdGroup>> SearchGroupsAsync(string searchText, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(searchText);
