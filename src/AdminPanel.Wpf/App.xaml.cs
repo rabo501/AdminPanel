@@ -31,6 +31,10 @@ public partial class App : Application
                 .ConfigureServices((context, services) =>
                 {
                     services.AddSingleton<PowerShellRunner>();
+                    services.AddSingleton<ApplicationSettingsService>();
+                    services.AddSingleton<EnvironmentCheckService>();
+                    services.AddSingleton<ApplicationSettingsViewModel>();
+                    services.AddSingleton<EnvironmentCheckViewModel>();
                     services.AddSingleton<DatabaseInitializer>();
                     services.AddSingleton<AuditLogService>();
                     services.AddSingleton<ActiveDirectoryService>();
@@ -60,6 +64,13 @@ public partial class App : Application
 
             var database = _host.Services.GetRequiredService<DatabaseInitializer>();
             await database.InitializeAsync();
+
+            // Ustawienia zapisane w SQLite są nakładane na konfigurację przed utworzeniem usług.
+            var applicationSettings = _host.Services.GetRequiredService<ApplicationSettingsService>();
+            await applicationSettings.LoadAsync();
+
+            var environmentCheck = _host.Services.GetRequiredService<EnvironmentCheckViewModel>();
+            await environmentCheck.RunAsync();
 
             var taskQueue = _host.Services.GetRequiredService<TaskQueueService>();
             await taskQueue.StartAsync();
