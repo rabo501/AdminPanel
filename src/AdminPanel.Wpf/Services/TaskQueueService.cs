@@ -145,7 +145,7 @@ public sealed class TaskQueueService
             catch (OperationCanceledException)
             {
                 await SetStatusAsync(entry.Id, "Anulowano", "Zadanie zostało anulowane.", 0, false, true);
-                entry.Completion.TrySetResult(true);
+                entry.Completion.TrySetCanceled();
             }
             catch (Exception ex)
             {
