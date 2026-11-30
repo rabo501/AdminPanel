@@ -1,9 +1,11 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$DomainController,
     [string]$SearchBase
 )
 
+# PowerShell 5.1: jawne UTF-8 dla przekierowanych strumieni aplikacji.
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
