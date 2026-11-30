@@ -110,14 +110,14 @@
 
                         <TextBlock Text="Reset hasła" FontWeight="SemiBold" Foreground="#334155" Margin="0,8,0,5"/>
                         <PasswordBox x:Name="NewPasswordBox" Height="34" Padding="8,5" VerticalContentAlignment="Center"/>
-                        <Button Content="Zresetuj hasło i wymuś zmianę przy logowaniu"
+                        <Button Content="Zresetuj hasło"
                                 Click="ResetPassword_Click" Margin="0,7,0,12" Padding="10,8"/>
 
                         <TextBlock Text="Przenieś do jednostki OU" FontWeight="SemiBold" Foreground="#334155" Margin="0,2,0,5"/>
                         <ComboBox ItemsSource="{Binding OrganizationalUnits}" SelectedItem="{Binding SelectedOrganizationalUnit}"
-                                  DisplayMemberPath="Name" Height="34" Padding="6" />
+                                  DisplayMemberPath="DisplayName" Height="34" Padding="6" />
                         <Button Content="Przenieś użytkownika" Command="{Binding MoveCommand}" Margin="0,7,0,4" Padding="10,8"/>
-                        <TextBlock Text="Operacje wymagają potwierdzenia. Reset hasła wymusza jego zmianę przy następnym logowaniu."
+                        <TextBlock Text="Operacje wymagają potwierdzenia. Zmiana hasła przy następnym logowaniu jest wymuszana, jeśli konto nie ma ustawionej polityki hasła bezterminowego."
                                    TextWrapping="Wrap" FontSize="10" Foreground="#64748B" Margin="0,8,0,0"/>
                     </StackPanel>
                 </Border>
