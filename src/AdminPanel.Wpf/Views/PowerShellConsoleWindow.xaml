@@ -12,6 +12,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="1.1*"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
         <DockPanel Grid.Row="0" Margin="0,0,0,12">
             <StackPanel>
@@ -32,21 +33,29 @@
                  Background="#101827" Foreground="#E2E8F0" BorderBrush="#CBD5E1"
                  SpellCheck.IsEnabled="False"/>
         <DockPanel Grid.Row="2" Margin="0,12,0,8">
-            <TextBlock Text="WYNIK WYKONANIA" FontSize="11" FontWeight="Bold" Foreground="#475569" VerticalAlignment="Center"/>
+            <TextBlock Text="KONSOLA / WYNIK WYKONANIA" FontSize="11" FontWeight="Bold" Foreground="#475569" VerticalAlignment="Center"/>
             <TextBlock x:Name="ExecutionStatus" DockPanel.Dock="Right" Text="Gotowy" Foreground="#64748B" VerticalAlignment="Center"/>
         </DockPanel>
         <TextBox x:Name="OutputBox" Grid.Row="4" IsReadOnly="True" AcceptsReturn="True"
                  FontFamily="Consolas" FontSize="12" Padding="12" VerticalScrollBarVisibility="Auto"
                  HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap"
                  Background="#FFFFFF" Foreground="#172033" BorderBrush="#CBD5E1"/>
-        <Border Grid.Row="5" Background="#FFF7ED" BorderBrush="#FDBA74" BorderThickness="1"
+        <DockPanel Grid.Row="5" Margin="0,10,0,0">
+            <Button x:Name="SendInputButton" Content="Wyślij odpowiedź" Click="SendInput_Click"
+                    IsEnabled="False" Padding="14,8" DockPanel.Dock="Right" Margin="8,0,0,0"/>
+            <TextBox x:Name="InputBox" IsEnabled="False" MinHeight="34" Padding="8,6"
+                     VerticalContentAlignment="Center" FontFamily="Consolas"
+                     ToolTip="Wpisz odpowiedź dla Read-Host lub innego promptu i naciśnij Enter"
+                     KeyDown="InputBox_KeyDown"/>
+        </DockPanel>
+        <Border Grid.Row="6" Background="#FFF7ED" BorderBrush="#FDBA74" BorderThickness="1"
                 CornerRadius="6" Padding="10" Margin="0,12,0,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button x:Name="CancelButton" Content="Anuluj" Click="Cancel_Click" IsEnabled="False" Padding="14,9" Margin="6,0,0,0"/>
                     <Button x:Name="RunButton" Content="Uruchom skrypt" Click="Run_Click" Padding="18,9" Margin="12,0,0,0" Background="#B45309" Foreground="White"/>
                 </StackPanel>
-                <TextBlock Text="Uwaga: skrypt wykonuje dowolne polecenia z uprawnieniami bieżącego konta Windows. Przed uruchomieniem sprawdź jego treść. Operacje w AD i na stacjach mogą mieć skutki nieodwracalne."
+                <TextBlock Text="Uwaga: skrypt wykonuje dowolne polecenia z uprawnieniami bieżącego konta Windows. Odpowiedzi wpisywane w polu konsoli są przekazywane bezpośrednio do procesu PowerShell."
                            TextWrapping="Wrap" Foreground="#9A3412" VerticalAlignment="Center"/>
             </DockPanel>
         </Border>
