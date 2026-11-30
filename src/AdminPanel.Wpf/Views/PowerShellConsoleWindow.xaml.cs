@@ -1,5 +1,7 @@
 using System.IO;
+using System.Threading.Channels;
 using System.Windows;
+using System.Windows.Input;
 using AdminPanel.Services;
 using Microsoft.Win32;
 
@@ -9,6 +11,7 @@ public partial class PowerShellConsoleWindow : Window
 {
     private readonly PowerShellRunner _runner;
     private CancellationTokenSource? _executionCancellation;
+    private Channel<string>? _interactiveInput;
 
     public PowerShellConsoleWindow(PowerShellRunner runner)
     {
@@ -26,53 +29,92 @@ public partial class PowerShellConsoleWindow : Window
             return;
         }
 
-        var confirmation = MessageBox.Show(
-            this,
+        var confirmation = MessageBox.Show(this,
             "Uruchomić skrypt PowerShell?\n\nSkrypt otrzyma uprawnienia bieżącego konta Windows. Może modyfikować Active Directory, stacje robocze, pliki i konfigurację systemu. Sprawdź treść przed kontynuowaniem.",
-            "Potwierdzenie wykonania skryptu",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
-
-        if (confirmation != MessageBoxResult.Yes)
-            return;
+            "Potwierdzenie wykonania skryptu", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+        if (confirmation != MessageBoxResult.Yes) return;
 
         RunButton.IsEnabled = false;
         CancelButton.IsEnabled = true;
+        SendInputButton.IsEnabled = true;
+        InputBox.IsEnabled = true;
         ExecutionStatus.Text = "Wykonywanie…";
         OutputBox.Clear();
         _executionCancellation = new CancellationTokenSource(TimeSpan.FromMinutes(15));
+        _interactiveInput = Channel.CreateUnbounded<string>(new UnboundedChannelOptions { SingleReader = true, SingleWriter = false });
 
         try
         {
-            var result = await _runner.RunCustomScriptAsync(script, _executionCancellation.Token);
-            OutputBox.Text =
-                $"Kod zakończenia: {result.ExitCode}\r\nCzas wykonania: {result.Duration.TotalSeconds:F1} s\r\n" +
-                $"Wynik: {(result.Success ? "SUKCES" : "BŁĄD")}\r\n\r\n" +
-                (string.IsNullOrWhiteSpace(result.StandardOutput) ? "(brak standardowego wyjścia)" : result.StandardOutput) +
-                (string.IsNullOrWhiteSpace(result.StandardError) ? string.Empty : "\r\n--- BŁĘDY / OSTRZEŻENIA ---\r\n" + result.StandardError);
+            var result = await _runner.RunCustomScriptInteractiveAsync(
+                script,
+                _interactiveInput.Reader,
+                (chunk, isError) => Dispatcher.BeginInvoke(() =>
+                {
+                    OutputBox.AppendText(chunk);
+                    OutputBox.ScrollToEnd();
+                }),
+                _executionCancellation.Token);
+
+            OutputBox.AppendText($"\r\n\r\n[Proces zakończony. Kod: {result.ExitCode}; czas: {result.Duration.TotalSeconds:F1} s]");
             ExecutionStatus.Text = result.Success ? "Zakończono poprawnie" : $"Błąd (kod {result.ExitCode})";
         }
         catch (OperationCanceledException)
         {
             ExecutionStatus.Text = "Anulowano";
-            OutputBox.Text = "Wykonywanie skryptu zostało anulowane lub przekroczyło limit 15 minut.";
+            OutputBox.AppendText("\r\n[Wykonywanie skryptu zostało anulowane lub przekroczyło limit 15 minut.]");
         }
         catch (Exception ex)
         {
             ExecutionStatus.Text = "Błąd wykonania";
-            OutputBox.Text = ex.ToString();
+            OutputBox.AppendText("\r\n" + ex);
         }
         finally
         {
+            _interactiveInput?.Writer.TryComplete();
+            _interactiveInput = null;
             _executionCancellation?.Dispose();
             _executionCancellation = null;
             RunButton.IsEnabled = true;
             CancelButton.IsEnabled = false;
+            SendInputButton.IsEnabled = false;
+            InputBox.IsEnabled = false;
         }
     }
 
-    private void Cancel_Click(object sender, RoutedEventArgs e) => _executionCancellation?.Cancel();
+    private void SendInput_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = InputBox.Text;
+        if (_interactiveInput is null)
+        {
+            MessageBox.Show(this, "Aktualnie nie jest uruchomiony skrypt oczekujący na odpowiedź.", "PowerShell",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (_interactiveInput.Writer.TryWrite(answer))
+        {
+            // Odpowiedź jest widoczna w konsoli, ale nie jest zapisywana w dzienniku audytu.
+            OutputBox.AppendText(Environment.NewLine + "> " + answer + Environment.NewLine);
+            OutputBox.ScrollToEnd();
+            InputBox.Clear();
+            InputBox.Focus();
+        }
+    }
+
+    private void InputBox_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && SendInputButton.IsEnabled)
+        {
+            SendInput_Click(sender, e);
+            e.Handled = true;
+        }
+    }
+
+    private void Cancel_Click(object sender, RoutedEventArgs e)
+    {
+        _interactiveInput?.Writer.TryComplete();
+        _executionCancellation?.Cancel();
+    }
 
     private void Open_Click(object sender, RoutedEventArgs e)
     {
@@ -81,8 +123,7 @@ public partial class PowerShellConsoleWindow : Window
             Filter = "Skrypty PowerShell (*.ps1)|*.ps1|Pliki tekstowe (*.txt)|*.txt|Wszystkie pliki (*.*)|*.*",
             CheckFileExists = true
         };
-        if (dialog.ShowDialog(this) == true)
-            ScriptEditor.Text = File.ReadAllText(dialog.FileName);
+        if (dialog.ShowDialog(this) == true) ScriptEditor.Text = File.ReadAllText(dialog.FileName);
     }
 
     private void Save_Click(object sender, RoutedEventArgs e)
@@ -99,6 +140,7 @@ public partial class PowerShellConsoleWindow : Window
 
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
+        if (_executionCancellation is not null) return;
         ScriptEditor.Clear();
         OutputBox.Clear();
         ExecutionStatus.Text = "Gotowy";
@@ -106,6 +148,7 @@ public partial class PowerShellConsoleWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        _interactiveInput?.Writer.TryComplete();
         _executionCancellation?.Cancel();
         base.OnClosed(e);
     }
