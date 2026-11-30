@@ -60,6 +60,10 @@ try {
                     throw "Update $requestedId revision $requestedRevision is no longer available. Run the scan again."
                 }
 
+                if ([int]$found.Type -ne 1 -or [bool]$found.BrowseOnly) {
+                    throw "Update '$($found.Title)' is a driver or optional update and is excluded from standard installations."
+                }
+
                 if (-not [bool]$found.EulaAccepted) {
                     throw "Update '$($found.Title)' requires EULA acceptance. It was not installed."
                 }
