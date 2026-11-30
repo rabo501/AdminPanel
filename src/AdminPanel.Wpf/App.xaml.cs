@@ -35,9 +35,12 @@ public partial class App : Application
                     services.AddSingleton<ActiveDirectoryService>();
                     services.AddSingleton<WorkstationInventoryService>();
                     services.AddSingleton<WindowsUpdateService>();
+                    services.AddSingleton<TaskQueueService>();
+                    services.AddSingleton<MaintenanceScheduleService>();
                     services.AddSingleton<DashboardService>();
                     services.AddSingleton<MaintenanceWindowService>();
                     services.AddSingleton<MaintenanceWindowsViewModel>();
+                    services.AddSingleton<TaskQueueViewModel>();
                     services.AddSingleton<MainViewModel>();
                     services.AddSingleton<DashboardViewModel>();
                     services.AddSingleton<AdComputersViewModel>();
@@ -52,6 +55,10 @@ public partial class App : Application
 
             var database = _host.Services.GetRequiredService<DatabaseInitializer>();
             await database.InitializeAsync();
+
+            var taskQueue = _host.Services.GetRequiredService<TaskQueueService>();
+            await taskQueue.StartAsync();
+            _host.Services.GetRequiredService<MaintenanceScheduleService>().Start();
 
             var audit = _host.Services.GetRequiredService<AuditLogService>();
             await audit.WriteAsync(
@@ -88,7 +95,12 @@ public partial class App : Application
     {
         if (_host is not null)
         {
-            try { await _host.StopAsync(); }
+            try
+            {
+                await _host.Services.GetRequiredService<MaintenanceScheduleService>().StopAsync();
+                await _host.Services.GetRequiredService<TaskQueueService>().StopAsync();
+                await _host.StopAsync();
+            }
             finally { _host.Dispose(); }
         }
     }
