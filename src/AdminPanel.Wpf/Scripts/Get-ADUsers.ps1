@@ -20,7 +20,7 @@ try {
     $userParameters = @{
         Filter = '*'
         Properties = @(
-            'UserPrincipalName', 'mail', 'Department', 'Title', 'Description',
+            'UserPrincipalName', 'DisplayName', 'mail', 'Department', 'Title', 'Description',
             'LockedOut', 'PasswordExpired', 'PasswordNeverExpires', 'PasswordLastSet', 'LastLogonDate',
             'AccountExpirationDate', 'WhenCreated', 'MemberOf', 'physicalDeliveryOfficeName', 'telephoneNumber', 'company', 'StreetAddress', 'City', 'State', 'PostalCode', 'Country'
         )
@@ -37,6 +37,7 @@ try {
             ForEach-Object {
                 [PSCustomObject]@{
                     Name = [string]$_.Name
+                    DisplayName = [string]$_.DisplayName
                     SamAccountName = [string]$_.SamAccountName
                     UserPrincipalName = [string]$_.UserPrincipalName
                     DistinguishedName = [string]$_.DistinguishedName
