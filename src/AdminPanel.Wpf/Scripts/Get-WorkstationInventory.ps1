@@ -7,13 +7,17 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+$cimSession = $null
 
 try {
-    $os = Get-CimInstance -ComputerName $ComputerName -ClassName Win32_OperatingSystem -ErrorAction Stop
-    $computer = Get-CimInstance -ComputerName $ComputerName -ClassName Win32_ComputerSystem -ErrorAction Stop
-    $processor = Get-CimInstance -ComputerName $ComputerName -ClassName Win32_Processor -ErrorAction Stop |
+    # Jawna sesja WSMan: połączenie korzysta z bieżącego kontekstu Windows.
+    $cimSession = New-CimSession -ComputerName $ComputerName -ErrorAction Stop
+
+    $os = Get-CimInstance -CimSession $cimSession -ClassName Win32_OperatingSystem -ErrorAction Stop
+    $computer = Get-CimInstance -CimSession $cimSession -ClassName Win32_ComputerSystem -ErrorAction Stop
+    $processor = Get-CimInstance -CimSession $cimSession -ClassName Win32_Processor -ErrorAction Stop |
         Select-Object -First 1
-    $disks = @(Get-CimInstance -ComputerName $ComputerName -ClassName Win32_LogicalDisk -Filter "DriveType = 3" -ErrorAction Stop |
+    $disks = @(Get-CimInstance -CimSession $cimSession -ClassName Win32_LogicalDisk -Filter "DriveType = 3" -ErrorAction Stop |
         ForEach-Object {
             [pscustomobject]@{
                 Drive = $_.DeviceID
@@ -23,7 +27,7 @@ try {
         })
 
     $ipAddresses = @(
-        Get-CimInstance -ComputerName $ComputerName -ClassName Win32_NetworkAdapterConfiguration -Filter "IPEnabled = TRUE" -ErrorAction Stop |
+        Get-CimInstance -CimSession $cimSession -ClassName Win32_NetworkAdapterConfiguration -Filter "IPEnabled = TRUE" -ErrorAction Stop |
         ForEach-Object { $_.IPAddress } |
         Where-Object { $_ -match '^\d{1,3}(\.\d{1,3}){3}$' } |
         Sort-Object -Unique
@@ -62,6 +66,11 @@ catch {
         IpAddresses = ''
         DiskSummary = ''
         ErrorMessage = $_.Exception.Message
+    }
+}
+finally {
+    if ($null -ne $cimSession) {
+        Remove-CimSession -CimSession $cimSession -ErrorAction SilentlyContinue
     }
 }
 
