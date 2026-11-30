@@ -34,10 +34,12 @@ public partial class App : Application
                     services.AddSingleton<AuditLogService>();
                     services.AddSingleton<ActiveDirectoryService>();
                     services.AddSingleton<WorkstationInventoryService>();
+                    services.AddSingleton<WindowsUpdateService>();
                     services.AddSingleton<MainViewModel>();
                     services.AddSingleton<DashboardViewModel>();
                     services.AddSingleton<AdComputersViewModel>();
                     services.AddSingleton<WorkstationsViewModel>();
+                    services.AddSingleton<WindowsUpdatesViewModel>();
                     services.AddSingleton<AuditLogViewModel>();
                     services.AddSingleton<MainWindow>();
                 })
