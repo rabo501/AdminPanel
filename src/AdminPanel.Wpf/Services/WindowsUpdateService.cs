@@ -317,6 +317,7 @@ public sealed class WindowsUpdateService
         }
 
         using var semaphore = new SemaphoreSlim(_maxConcurrency, _maxConcurrency);
+        using var batchCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var active = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
         var completed = 0;
 
@@ -326,7 +327,7 @@ public sealed class WindowsUpdateService
             WindowsUpdateInstallResult result;
             try
             {
-                await semaphore.WaitAsync(cancellationToken);
+                await semaphore.WaitAsync(batchCancellation.Token);
                 entered = true;
                 active.TryAdd(job.ComputerName, 0);
                 progress?.Report(new WindowsUpdateInstallProgress(
@@ -347,6 +348,13 @@ public sealed class WindowsUpdateService
                 // nie może przerwać procesu WUA w połowie instalowania aktualizacji.
                 result = await InstallSelectedAsync(
                     job.ComputerName, job.Updates, nestedProgress, CancellationToken.None);
+
+                // Po poważnym błędzie zatrzymujemy kolejne, jeszcze nierozpoczęte
+                // stacje. Instalacje już aktywne kończą się bez przerywania WUA.
+                if (result.Status.Contains("Błąd", StringComparison.OrdinalIgnoreCase) ||
+                    result.Status.Contains("Blad", StringComparison.OrdinalIgnoreCase) ||
+                    result.Items.Any(item => item.ResultCode >= 4))
+                    batchCancellation.Cancel();
             }
             catch (OperationCanceledException) when (!entered)
             {
@@ -354,7 +362,9 @@ public sealed class WindowsUpdateService
                 {
                     ComputerName = job.ComputerName,
                     Status = "Anulowano",
-                    Message = "Zadanie oczekujące w kolejce anulowano; instalacja nie została rozpoczęta."
+                    Message = cancellationToken.IsCancellationRequested
+                        ? "Zadanie oczekujące anulowano na żądanie administratora; instalacja nie została rozpoczęta."
+                        : "Zadanie pominięto, ponieważ wcześniejsza stacja zgłosiła błąd; instalacja nie została rozpoczęta."
                 };
             }
             finally
