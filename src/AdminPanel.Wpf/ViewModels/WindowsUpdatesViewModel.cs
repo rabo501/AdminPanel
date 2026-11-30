@@ -147,7 +147,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                 }
                 else
                 {
-                    StatusText = $"Sprawdzanie Windows Update: {update.ComputerName}. Aktywne zadania: {update.ActiveCount}/{update.MaxConcurrency}. Zakończono {update.Completed}/{update.Total}.";
+                    StatusText = $"Sprawdzanie Windows Update: {update.ComputerName}. Aktywne zadania: {update.ActiveCount}; limit równoległości: {update.MaxConcurrency}; wykonano {update.Completed} z {update.Total}.";
                 }
             });
 
