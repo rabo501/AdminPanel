@@ -17,7 +17,7 @@ try {
         $common.Server = $DomainController
     }
 
-    $user = Get-ADUser -Identity $Identity @common -ErrorAction Stop
+    $user = Get-ADUser -Identity $Identity -Properties PasswordNeverExpires @common -ErrorAction Stop
     switch ($Action) {
         'ResetPassword' {
             $inputText = [Console]::In.ReadToEnd()
@@ -31,8 +31,13 @@ try {
             }
             $securePassword = ConvertTo-SecureString -String $plainPassword -AsPlainText -Force
             Set-ADAccountPassword -Identity $user -Reset -NewPassword $securePassword @common -ErrorAction Stop
-            Set-ADUser -Identity $user -ChangePasswordAtLogon $true @common -ErrorAction Stop
-            $message = 'Hasło zostało zresetowane. Użytkownik będzie musiał zmienić je przy następnym logowaniu.'
+            if (-not $user.PasswordNeverExpires) {
+                Set-ADUser -Identity $user -ChangePasswordAtLogon $true @common -ErrorAction Stop
+                $message = 'Hasło zostało zresetowane. Użytkownik będzie musiał zmienić je przy następnym logowaniu.'
+            }
+            else {
+                $message = 'Hasło zostało zresetowane. Konto ma ustawioną politykę hasła bezterminowego, dlatego nie wymuszono zmiany przy następnym logowaniu.'
+            }
             $plainPassword = $null
             $payload = $null
         }
