@@ -39,6 +39,20 @@ public partial class AdUsersView : UserControl
     }
 
 
+
+    private async void BulkEnable_Click(object sender, RoutedEventArgs e) => await RunBulkActionAsync("Enable");
+    private async void BulkDisable_Click(object sender, RoutedEventArgs e) => await RunBulkActionAsync("Disable");
+    private async void BulkUnlock_Click(object sender, RoutedEventArgs e) => await RunBulkActionAsync("Unlock");
+
+    private async Task RunBulkActionAsync(string action)
+    {
+        if (DataContext is not AdUsersViewModel viewModel)
+            return;
+        var selected = UsersGrid.SelectedItems.Cast<AdUser>().ToArray();
+        await viewModel.RunBulkActionAsync(action, selected);
+        UsersGrid.SelectedItems.Clear();
+    }
+
     private async void ExportCsv_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not AdUsersViewModel viewModel)
