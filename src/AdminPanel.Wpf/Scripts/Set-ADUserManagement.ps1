@@ -25,7 +25,7 @@ try {
                 throw 'Nie przekazano nowego hasła.'
             }
             $payload = $inputText | ConvertFrom-Json -ErrorAction Stop
-            $plainPassword = [string]$payload.Password
+            $plainPassword = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([string]$payload.PasswordBase64))
             if ([string]::IsNullOrWhiteSpace($plainPassword)) {
                 throw 'Nowe hasło nie może być puste.'
             }
