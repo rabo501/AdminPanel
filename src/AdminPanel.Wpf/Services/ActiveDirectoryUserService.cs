@@ -198,8 +198,13 @@ public sealed class ActiveDirectoryUserService
         if (!allowed.Contains(action))
             throw new ArgumentOutOfRangeException(nameof(action), "Niedozwolona operacja administracyjna.");
 
-        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Set-ADUserManagement.ps1");
-        var arguments = new List<string> { "-Action", action, "-Identity", samAccountName };
+        // Edycja atrybutów ma osobny skrypt bez parametru Action i bez ścieżki resetowania hasła.
+        var isPropertyUpdate = action == "SetProperties";
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts",
+            isPropertyUpdate ? "Set-ADUserProperties.ps1" : "Set-ADUserManagement.ps1");
+        var arguments = isPropertyUpdate
+            ? new List<string> { "-Identity", samAccountName }
+            : new List<string> { "-Action", action, "-Identity", samAccountName };
         var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
         if (!string.IsNullOrWhiteSpace(domainController))
         {
