@@ -13,20 +13,26 @@ public sealed class DashboardService
     private readonly WindowsUpdateService _updates;
     private readonly AuditLogService _audit;
     private readonly MaintenanceWindowService _maintenance;
+    private readonly DashboardCacheService _cache;
 
     public DashboardService(
         ActiveDirectoryService activeDirectory,
         WorkstationInventoryService inventory,
         WindowsUpdateService updates,
         AuditLogService audit,
-        MaintenanceWindowService maintenance)
+        MaintenanceWindowService maintenance,
+        DashboardCacheService cache)
     {
         _activeDirectory = activeDirectory;
         _inventory = inventory;
         _updates = updates;
         _audit = audit;
         _maintenance = maintenance;
+        _cache = cache;
     }
+
+    public Task<DashboardSnapshot?> GetCachedSnapshotAsync(CancellationToken cancellationToken = default)
+        => _cache.LoadAsync(cancellationToken);
 
     public async Task<DashboardSnapshot> RefreshAsync(CancellationToken cancellationToken = default)
     {
@@ -50,7 +56,7 @@ public sealed class DashboardService
             .Select(x => new UpcomingMaintenanceWindow(x.Window.Name, x.Next!.Value, x.Window.DurationMinutes, x.Window.Scope))
             .ToArray();
 
-        return new DashboardSnapshot(
+        var snapshot = new DashboardSnapshot(
             directory.Domain,
             directory.Computers.Count,
             directory.Computers.Count(x => x.Enabled),
@@ -64,6 +70,9 @@ public sealed class DashboardService
             recent,
             upcoming,
             DateTime.Now);
+
+        await _cache.SaveAsync(snapshot, cancellationToken);
+        return snapshot;
     }
 }
 
