@@ -52,14 +52,15 @@
                 <ColumnDefinition Width="1*"/>
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="0">
-            <WrapPanel Margin="0,0,0,8">
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <WrapPanel Grid.Row="0" Margin="0,0,0,8">
                 <Button Content="Włącz zaznaczone" Click="BulkEnable_Click" Padding="10,7" Margin="0,0,6,0"/>
                 <Button Content="Wyłącz zaznaczone" Click="BulkDisable_Click" Padding="10,7" Margin="0,0,6,0" Background="#B91C1C"/>
                 <Button Content="Odblokuj zaznaczone" Click="BulkUnlock_Click" Padding="10,7"/>
                 <TextBlock Text="Zaznacz wiele wierszy z Ctrl / Shift" Foreground="#64748B" FontSize="10" VerticalAlignment="Center" Margin="10,0,0,0"/>
             </WrapPanel>
-            <DataGrid x:Name="UsersGrid" ItemsSource="{Binding FilteredUsers}" SelectedItem="{Binding SelectedUser}"
+            <DataGrid Grid.Row="1" x:Name="UsersGrid" ItemsSource="{Binding FilteredUsers}" SelectedItem="{Binding SelectedUser}"
                       AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
                       HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="White"
                       BorderBrush="#DCE2EA" RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC"
@@ -74,7 +75,7 @@
                     <DataGridCheckBoxColumn Header="Hasło wygasło" Binding="{Binding PasswordExpired}" Width="Auto"/>
                 </DataGrid.Columns>
             </DataGrid>
-            </StackPanel>
+            </Grid>
 
             <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
                 <Border Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="16">
