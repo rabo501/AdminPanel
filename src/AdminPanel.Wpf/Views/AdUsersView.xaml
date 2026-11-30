@@ -149,7 +149,17 @@
 
                         <Separator Margin="0,4,0,10"/>
                         <TextBlock Text="CZŁONKOSTWO W GRUPACH" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,6"/>
-                        <TextBox Text="{Binding GroupName, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,0,0,6" ToolTip="Nazwa grupy lub Distinguished Name"/>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding GroupSearchText, UpdateSourceTrigger=PropertyChanged}" Padding="7"
+                                     ToolTip="Wpisz fragment nazwy grupy lub loginu"/>
+                            <Button Grid.Column="1" Content="Szukaj" Command="{Binding SearchGroupsCommand}" Padding="10,6" Margin="6,0,0,0"/>
+                        </Grid>
+                        <ComboBox ItemsSource="{Binding GroupSearchResults}" SelectedItem="{Binding SelectedGroup}"
+                                  DisplayMemberPath="DisplayName" Height="36" Padding="6" Margin="0,0,0,6"
+                                  ToolTip="Wybierz grupę. Do operacji zostanie użyty jej Distinguished Name."/>
+                        <TextBox Text="{Binding GroupName, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,0,0,6"
+                                 ToolTip="Wybrany DN grupy; można też wpisać nazwę ręcznie."/>
                         <WrapPanel>
                             <Button Content="Dodaj do grupy" Command="{Binding AddToGroupCommand}" Margin="0,0,6,6" Padding="9,7"/>
                             <Button Content="Usuń z grupy" Command="{Binding RemoveFromGroupCommand}" Margin="0,0,6,6" Padding="9,7"/>
