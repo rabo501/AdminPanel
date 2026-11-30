@@ -176,12 +176,22 @@ public partial class AdUsersViewModel : ObservableObject
         try
         {
             await _service.ExecuteAsync(action, user.SamAccountName, targetOu, password);
-            StatusText = $"Operacja zakończona: {user.SamAccountName}. Odświeżanie danych…";
-            await RefreshAfterActionAsync(user.SamAccountName);
         }
         catch (Exception ex)
         {
             StatusText = $"Operacja nie powiodła się: {ex.Message}";
+            IsBusy = false;
+            return;
+        }
+
+        StatusText = $"Operacja wykonana dla {user.SamAccountName}. Odświeżanie danych…";
+        try
+        {
+            await RefreshAfterActionAsync(user.SamAccountName);
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Operacja została wykonana, ale nie udało się odświeżyć listy: {ex.Message}";
         }
         finally
         {
