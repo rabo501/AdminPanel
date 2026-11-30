@@ -23,7 +23,7 @@ try {
     if ([string]::IsNullOrWhiteSpace($name)) { throw 'Nazwa użytkownika jest wymagana.' }
     if ([string]::IsNullOrWhiteSpace($path)) { throw 'Wybierz docelową jednostkę OU.' }
 
-    $existing = Get-ADUser -Filter "SamAccountName -eq '$($sam.Replace("'","''"))'" @common
+    $existing = Get-ADUser -Identity $sam @common -ErrorAction SilentlyContinue
     if ($existing) { throw "Konto o loginie $sam już istnieje." }
     $ou = Get-ADOrganizationalUnit -Identity $path @common -ErrorAction Stop
 
