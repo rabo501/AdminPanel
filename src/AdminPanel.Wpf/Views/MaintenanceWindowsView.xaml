@@ -17,6 +17,7 @@
                         <DataGridTextColumn Header="Początek" Binding="{Binding StartLocal, StringFormat=yyyy-MM-dd HH:mm}" Width="*"/>
                         <DataGridTextColumn Header="Czas (min)" Binding="{Binding DurationMinutes}" Width="75"/>
                         <DataGridTextColumn Header="Powtarzanie" Binding="{Binding Recurrence}" Width="*"/>
+                        <DataGridTextColumn Header="Następne" Binding="{Binding NextOccurrence, StringFormat=yyyy-MM-dd HH:mm}" Width="*"/>
                         <DataGridCheckBoxColumn Header="Aktywne" Binding="{Binding IsEnabled}" Width="65"/>
                     </DataGrid.Columns>
                 </DataGrid>
