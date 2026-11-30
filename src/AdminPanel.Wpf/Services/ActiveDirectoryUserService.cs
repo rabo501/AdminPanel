@@ -1,0 +1,217 @@
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security;
+using System.Text.Json;
+using AdminPanel.Models;
+using Microsoft.Extensions.Configuration;
+
+namespace AdminPanel.Services;
+
+/// <summary>
+/// Zarządzanie kontami użytkowników Active Directory przez ograniczone, zatwierdzone skrypty PowerShell 5.1.
+/// Operacje wykonywane są w bieżącym kontekście Windows.
+/// </summary>
+public sealed class ActiveDirectoryUserService
+{
+    private readonly PowerShellRunner _powerShell;
+    private readonly AuditLogService _audit;
+    private readonly IConfiguration _configuration;
+
+    public ActiveDirectoryUserService(
+        PowerShellRunner powerShell,
+        AuditLogService audit,
+        IConfiguration configuration)
+    {
+        _powerShell = powerShell;
+        _audit = audit;
+        _configuration = configuration;
+    }
+
+    public async Task<AdUserDirectorySnapshot> GetUsersAsync(CancellationToken cancellationToken = default)
+    {
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADUsers.ps1");
+        var arguments = GetDirectoryArguments();
+
+        var result = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken);
+        if (!result.Success)
+        {
+            var message = string.IsNullOrWhiteSpace(result.StandardError)
+                ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
+                : result.StandardError.Trim();
+            await _audit.WriteAsync("Odczyt użytkowników Active Directory", "Domena", "Błąd", message);
+            throw new InvalidOperationException(message);
+        }
+
+        var snapshot = JsonSerializer.Deserialize<AdUserDirectorySnapshot>(
+            result.StandardOutput,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+        if (snapshot is null)
+            throw new InvalidDataException("Active Directory zwróciło pustą lub nieprawidłową odpowiedź.");
+
+        await _audit.WriteAsync(
+            "Odczyt użytkowników Active Directory",
+            snapshot.Domain,
+            "Sukces",
+            $"Użytkownicy: {snapshot.Users.Count}; jednostki OU: {snapshot.OrganizationalUnits.Count}; kontroler: {snapshot.DomainController}.");
+
+        return snapshot;
+    }
+
+    public Task ExecuteAsync(
+        string action,
+        string samAccountName,
+        string? targetOu = null,
+        SecureString? newPassword = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(samAccountName);
+
+        var allowedActions = new[] { "ResetPassword", "Unlock", "Enable", "Disable", "Move" };
+        if (!allowedActions.Contains(action, StringComparer.Ordinal))
+            throw new ArgumentOutOfRangeException(nameof(action), "Niedozwolona operacja na koncie AD.");
+
+        if (action == "Move" &&
+            (string.IsNullOrWhiteSpace(targetOu) ||
+             !targetOu.StartsWith("OU=", StringComparison.OrdinalIgnoreCase) ||
+             !targetOu.Contains(",DC=", StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new ArgumentException("Nieprawidłowy identyfikator docelowej jednostki OU.", nameof(targetOu));
+        }
+
+        if (action == "ResetPassword" && (newPassword is null || newPassword.Length < 1))
+            throw new ArgumentException("Wprowadź nowe hasło.", nameof(newPassword));
+
+        return ExecuteCoreAsync(action, samAccountName, targetOu, newPassword, cancellationToken);
+    }
+
+    private async Task ExecuteCoreAsync(
+        string action,
+        string samAccountName,
+        string? targetOu,
+        SecureString? newPassword,
+        CancellationToken cancellationToken)
+    {
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Set-ADUserManagement.ps1");
+        var arguments = new List<string>
+        {
+            "-Action", action,
+            "-Identity", samAccountName
+        };
+        if (!string.IsNullOrWhiteSpace(targetOu))
+        {
+            arguments.Add("-TargetOu");
+            arguments.Add(targetOu);
+        }
+
+        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        if (!string.IsNullOrWhiteSpace(domainController))
+        {
+            arguments.Add("-DomainController");
+            arguments.Add(domainController);
+        }
+
+        string? standardInput = null;
+        if (action == "ResetPassword")
+        {
+            var passwordPointer = IntPtr.Zero;
+            try
+            {
+                passwordPointer = Marshal.SecureStringToGlobalAllocUnicode(newPassword!);
+                var plainPassword = Marshal.PtrToStringUni(passwordPointer) ?? string.Empty;
+                standardInput = JsonSerializer.Serialize(new { Password = plainPassword });
+                plainPassword = string.Empty;
+            }
+            finally
+            {
+                if (passwordPointer != IntPtr.Zero)
+                    Marshal.ZeroFreeGlobalAllocUnicode(passwordPointer);
+            }
+        }
+
+        try
+        {
+            var result = await _powerShell.RunScriptFileAsync(
+                scriptPath, arguments, cancellationToken, standardInput);
+
+            if (!result.Success)
+            {
+                var message = string.IsNullOrWhiteSpace(result.StandardError)
+                    ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
+                    : result.StandardError.Trim();
+
+                await _audit.WriteAsync(
+                    $"Active Directory – {GetActionLabel(action)}",
+                    samAccountName,
+                    "Błąd",
+                    message,
+                    CancellationToken.None);
+                throw new InvalidOperationException(message);
+            }
+
+            var response = JsonSerializer.Deserialize<AdUserActionResponse>(
+                result.StandardOutput,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+            if (response is null || !response.Success)
+                throw new InvalidOperationException(response?.Message ?? "Nie udało się potwierdzić wykonania operacji.");
+
+            await _audit.WriteAsync(
+                $"Active Directory – {GetActionLabel(action)}",
+                samAccountName,
+                "Sukces",
+                response.Message,
+                CancellationToken.None);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await _audit.WriteAsync(
+                $"Active Directory – {GetActionLabel(action)}",
+                samAccountName,
+                "Błąd",
+                ex.Message,
+                CancellationToken.None);
+            throw;
+        }
+        finally
+        {
+            standardInput = null;
+        }
+    }
+
+    private List<string> GetDirectoryArguments()
+    {
+        var arguments = new List<string>();
+        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        var searchBase = _configuration["ActiveDirectory:SearchBase"]?.Trim();
+
+        if (!string.IsNullOrWhiteSpace(domainController))
+        {
+            arguments.Add("-DomainController");
+            arguments.Add(domainController);
+        }
+        if (!string.IsNullOrWhiteSpace(searchBase))
+        {
+            arguments.Add("-SearchBase");
+            arguments.Add(searchBase);
+        }
+
+        return arguments;
+    }
+
+    private static string GetActionLabel(string action) => action switch
+    {
+        "ResetPassword" => "Reset hasła",
+        "Unlock" => "Odblokowanie konta",
+        "Enable" => "Włączenie konta",
+        "Disable" => "Wyłączenie konta",
+        "Move" => "Zmiana jednostki OU",
+        _ => action
+    };
+
+    private sealed class AdUserActionResponse
+    {
+        public bool Success { get; init; }
+        public string Message { get; init; } = string.Empty;
+    }
+}
