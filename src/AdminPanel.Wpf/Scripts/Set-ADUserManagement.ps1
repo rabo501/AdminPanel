@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)]
     [ValidateSet('ResetPassword','Unlock','Enable','Disable','Move','SetProperties','AddToGroup','RemoveFromGroup','SetExpiration','ClearExpiration','PasswordNeverExpires','PasswordExpires','RequirePasswordChange')]
@@ -8,6 +8,8 @@ param(
     [string]$DomainController
 )
 
+# PowerShell 5.1: jawne UTF-8 dla przekierowanych strumieni aplikacji.
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
