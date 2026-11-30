@@ -11,6 +11,7 @@ public sealed class WorkstationInventory
     public string Uptime { get; init; } = string.Empty;
     public string CurrentUser { get; init; } = string.Empty;
     public string SessionStatus => string.IsNullOrWhiteSpace(CurrentUser) ? "Brak użytkownika" : "Zalogowany";
+    public bool RebootPending { get; init; }
     public string Manufacturer { get; init; } = string.Empty;
     public string Model { get; init; } = string.Empty;
     public double TotalMemoryGb { get; init; }
