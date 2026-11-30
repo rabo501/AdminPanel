@@ -29,7 +29,7 @@ public sealed class AuditLogService
 
     public async Task WriteAsync(
         string action,
-        string target = "",
+        string? target = "",
         string status = "Informacja",
         string details = "",
         CancellationToken cancellationToken = default)
