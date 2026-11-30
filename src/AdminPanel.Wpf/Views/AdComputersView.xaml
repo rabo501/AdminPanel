@@ -12,10 +12,12 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock Text="{Binding DomainName}" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="{Binding DomainController, StringFormat=Kontroler domeny: {0}}" FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
+                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                    <TextBlock Text="Kontroler domeny: " FontSize="11" Foreground="#64748B"/>
+                    <TextBlock Text="{Binding DomainController}" FontSize="11" Foreground="#64748B"/>
+                </StackPanel>
             </StackPanel>
             <Button DockPanel.Dock="Right" Content="Odśwież listę" Command="{Binding RefreshCommand}"
-                    IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}, FallbackValue=True}"
                     Padding="18,9" VerticalAlignment="Center"/>
         </DockPanel>
 
@@ -50,7 +52,7 @@
                 <DataGridTextColumn Header="Nazwa DNS" Binding="{Binding DnsHostName}" Width="1.3*"/>
                 <DataGridTextColumn Header="System operacyjny" Binding="{Binding OperatingSystem}" Width="1.2*"/>
                 <DataGridTextColumn Header="Wersja" Binding="{Binding OperatingSystemVersion}" Width="0.8*"/>
-                <DataGridTextColumn Header="Ostatnie logowanie" Binding="{Binding LastLogonDate, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Width="1.1*"/>
+                <DataGridTextColumn Header="Ostatnie logowanie" Binding="{Binding LastLogonDate}" Width="1.1*"/>
                 <DataGridCheckBoxColumn Header="Konto aktywne" Binding="{Binding Enabled}" Width="Auto"/>
                 <DataGridTextColumn Header="Jednostka organizacyjna (DN)" Binding="{Binding DistinguishedName}" Width="2*"/>
             </DataGrid.Columns>
