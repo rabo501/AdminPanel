@@ -28,8 +28,8 @@ try {
         param([string[]]$RequestedUpdateIds)
 
         $ErrorActionPreference = 'Stop'
-        $downloadStatus = 'Nie rozpoczęto'
-        $installStatus = 'Nie rozpoczęto'
+        $downloadStatus = 'Nie rozpoczeco'
+        $installStatus = 'Nie rozpoczeco'
 
         try {
             $updateSession = New-Object -ComObject Microsoft.Update.Session
@@ -171,8 +171,8 @@ catch {
         ComputerName = $ComputerName
         Status = 'Niedostepny lub blad'
         RebootRequired = $false
-        DownloadStatus = 'Nie rozpoczęto'
-        InstallStatus = 'Nie rozpoczęto'
+        DownloadStatus = 'Nie rozpoczeco'
+        InstallStatus = 'Nie rozpoczeco'
         Message = $_.Exception.Message
         Items = @()
     }
