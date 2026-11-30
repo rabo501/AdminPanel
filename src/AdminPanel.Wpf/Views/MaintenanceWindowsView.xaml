@@ -1,0 +1,56 @@
+<UserControl x:Class="AdminPanel.Views.MaintenanceWindowsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition Width="0.85*"/></Grid.ColumnDefinitions>
+        <GroupBox Grid.Column="0" Header="Zdefiniowane okna serwisowe" Padding="8" Margin="0,0,10,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,8">
+                    <Button Content="Wczytaj" Command="{Binding LoadCommand}" Padding="10,6" Margin="0,0,6,0"/>
+                    <Button Content="Dodaj okno" Command="{Binding AddNewCommand}" Padding="10,6"/>
+                </StackPanel>
+                <DataGrid ItemsSource="{Binding Windows}" SelectedItem="{Binding SelectedWindow}"
+                          AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                          HeadersVisibility="Column" RowHeaderWidth="0">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Nazwa" Binding="{Binding Name}" Width="1.4*"/>
+                        <DataGridTextColumn Header="Początek" Binding="{Binding StartLocal, StringFormat=yyyy-MM-dd HH:mm}" Width="*"/>
+                        <DataGridTextColumn Header="Czas (min)" Binding="{Binding DurationMinutes}" Width="75"/>
+                        <DataGridTextColumn Header="Powtarzanie" Binding="{Binding Recurrence}" Width="*"/>
+                        <DataGridCheckBoxColumn Header="Aktywne" Binding="{Binding IsEnabled}" Width="65"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </GroupBox>
+
+        <GroupBox Grid.Column="1" Header="Szczegóły okna" Padding="12">
+            <StackPanel>
+                <TextBlock Text="Nazwa" Foreground="#64748B" Margin="0,0,0,4"/>
+                <TextBox Text="{Binding SelectedWindow.Name, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,0,0,10"/>
+                <TextBlock Text="Data rozpoczęcia" Foreground="#64748B" Margin="0,0,0,4"/>
+                <DatePicker SelectedDate="{Binding SelectedWindow.StartLocal, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,10"/>
+                <TextBlock Text="Godzina (HH:mm)" Foreground="#64748B" Margin="0,0,0,4"/>
+                <TextBox Text="{Binding StartTime, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,0,0,10"/>
+                <TextBlock Text="Czas trwania (15–1440 minut)" Foreground="#64748B" Margin="0,0,0,4"/>
+                <TextBox Text="{Binding SelectedWindow.DurationMinutes, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,0,0,10"/>
+                <TextBlock Text="Powtarzanie" Foreground="#64748B" Margin="0,0,0,4"/>
+                <ComboBox SelectedValue="{Binding SelectedWindow.Recurrence}" SelectedValuePath="Content" Padding="6" Margin="0,0,0,10">
+                    <ComboBoxItem Content="Jednorazowo"/>
+                    <ComboBoxItem Content="Codziennie"/>
+                    <ComboBoxItem Content="Co tydzień"/>
+                </ComboBox>
+                <TextBlock Text="Zakres" Foreground="#64748B" Margin="0,0,0,4"/>
+                <TextBox Text="{Binding SelectedWindow.Scope, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,0,0,10"/>
+                <TextBlock Text="Uwagi" Foreground="#64748B" Margin="0,0,0,4"/>
+                <TextBox Text="{Binding SelectedWindow.Notes, UpdateSourceTrigger=PropertyChanged}" Padding="7" AcceptsReturn="True" TextWrapping="Wrap" Height="65" Margin="0,0,0,10"/>
+                <CheckBox Content="Okno aktywne" IsChecked="{Binding SelectedWindow.IsEnabled}" Margin="0,0,0,12"/>
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Zapisz" Command="{Binding SaveCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White" Margin="0,0,8,0"/>
+                    <Button Content="Usuń" Command="{Binding DeleteCommand}" Padding="14,8"/>
+                </StackPanel>
+                <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap" Margin="0,14,0,0"/>
+                <TextBlock Text="Planowanie okna nie uruchamia automatycznie instalacji ani restartu. Operacje aktualizacji nadal wymagają osobnego potwierdzenia administratora." Foreground="#64748B" TextWrapping="Wrap" Margin="0,10,0,0"/>
+            </StackPanel>
+        </GroupBox>
+    </Grid>
+</UserControl>
