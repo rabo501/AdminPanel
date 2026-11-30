@@ -2,6 +2,9 @@ using System.Runtime.InteropServices;
 using System.Security;
 using System.Windows;
 using System.Windows.Controls;
+using System.Text;
+using Microsoft.Win32;
+using AdminPanel.Models;
 using AdminPanel.ViewModels;
 
 namespace AdminPanel.Views;
@@ -32,6 +35,68 @@ public partial class AdUsersView : UserControl
         {
             MessageBox.Show("Nie udało się skopiować błędu: " + ex.Message,
                 "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+
+    private async void ExportCsv_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AdUsersViewModel viewModel)
+            return;
+
+        var rows = viewModel.FilteredUsers.Cast<AdUser>().ToArray();
+        if (rows.Length == 0)
+        {
+            MessageBox.Show("Brak użytkowników do wyeksportowania.", "Eksport użytkowników AD",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var dialog = new SaveFileDialog
+        {
+            Title = "Zapisz raport użytkowników Active Directory",
+            Filter = "Plik CSV (*.csv)|*.csv",
+            DefaultExt = ".csv",
+            AddExtension = true,
+            FileName = $"Raport_uzytkownikow_AD_{DateTime.Now:yyyyMMdd_HHmm}.csv"
+        };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        static string Csv(string? value) => "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
+        var reportDate = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+        var builder = new StringBuilder();
+        builder.AppendLine(string.Join(",", new[]
+        {
+            "Data raportu", "Domena", "Nazwa", "Login", "UPN", "E-mail", "Dział", "Stanowisko",
+            "Opis", "Biuro", "Telefon", "Firma", "OU", "Stan konta", "Zablokowane",
+            "Hasło wygasło", "Hasło nigdy nie wygasa", "Ostatnie logowanie",
+            "Ostatnie ustawienie hasła", "Wygaśnięcie konta", "Utworzono", "Grupy"
+        }.Select(Csv)));
+
+        foreach (var user in rows)
+        {
+            builder.AppendLine(string.Join(",", new[]
+            {
+                reportDate, viewModel.DomainName, user.Name, user.SamAccountName, user.UserPrincipalName,
+                user.EmailAddress, user.Department, user.Title, user.Description, user.Office, user.OfficePhone,
+                user.Company, user.OrganizationalUnit, user.AccountStatus, user.LockedOut.ToString(),
+                user.PasswordExpired.ToString(), user.PasswordNeverExpires.ToString(), user.LastLogonDateDisplay,
+                user.PasswordLastSetDisplay, user.AccountExpirationDateDisplay, user.WhenCreatedDisplay,
+                string.Join("; ", user.Groups)
+            }.Select(Csv)));
+        }
+
+        try
+        {
+            await File.WriteAllTextAsync(dialog.FileName, builder.ToString(), new UTF8Encoding(true));
+            MessageBox.Show($"Zapisano raport {rows.Length} użytkowników.\n\n{dialog.FileName}",
+                "Eksport zakończony", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show("Nie udało się zapisać raportu: " + ex.Message,
+                "Błąd eksportu", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
