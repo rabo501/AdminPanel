@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.ComponentModel;
 using System.Windows.Data;
 using AdminPanel.Models;
 using AdminPanel.Services;
@@ -17,7 +16,7 @@ public partial class AdComputersViewModel : ObservableObject
 
     [ObservableProperty] private string domainName = "Niepołączono";
     [ObservableProperty] private string domainController = string.Empty;
-    [ObservableProperty] private string statusText = "Wybierz „Odśwież”, aby pobrać komputery z domeny.";
+    [ObservableProperty] private string statusText = "Wybierz „Odśwież listę”, aby pobrać komputery z domeny.";
     [ObservableProperty] private string searchText = string.Empty;
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private int computerCount;
@@ -81,4 +80,6 @@ public partial class AdComputersViewModel : ObservableObject
             IsBusy = false;
         }
     }
+
+    public Task RefreshDataAsync() => RefreshAsync();
 }
