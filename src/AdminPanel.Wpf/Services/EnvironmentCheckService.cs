@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text;
-using System.Text.RegularExpressions;
+using Microsoft.Extensions.Configuration;
 
 namespace AdminPanel.Services;
 
@@ -9,6 +9,10 @@ public sealed record EnvironmentCheckItem(string Component, string Status, strin
 /// <summary>Sprawdza lokalne składniki wymagane do pracy AdminPanel.</summary>
 public sealed class EnvironmentCheckService
 {
+    private readonly IConfiguration _configuration;
+
+    public EnvironmentCheckService(IConfiguration configuration) => _configuration = configuration;
+
     public async Task<IReadOnlyList<EnvironmentCheckItem>> CheckAsync(CancellationToken cancellationToken = default)
     {
         var items = new List<EnvironmentCheckItem>();
@@ -30,6 +34,10 @@ public sealed class EnvironmentCheckService
                 "Brak Windows PowerShell 5.1 uniemożliwia sprawdzenie modułu RSAT.", true));
             items.Add(new("WinRM", "Nie można sprawdzić",
                 "Brak Windows PowerShell 5.1 uniemożliwia sprawdzenie lokalnej konfiguracji WinRM.", true));
+            items.Add(new("WinRM do kontrolera domeny", "Nie można sprawdzić",
+                "Brak Windows PowerShell 5.1 uniemożliwia test połączenia zdalnego.", true));
+            items.Add(new("ExecutionPolicy", "Nie można sprawdzić",
+                "Brak Windows PowerShell 5.1 uniemożliwia odczyt polityki wykonywania skryptów.", true));
             items.Add(new("Członkostwo w domenie", "Nie można sprawdzić",
                 "Brak Windows PowerShell 5.1 uniemożliwia odczyt informacji o domenie.", false));
             return items;
@@ -47,8 +55,20 @@ public sealed class EnvironmentCheckService
                 $domain = 'NIE'
                 try { $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop; if ($cs.PartOfDomain) { $domain = 'TAK: ' + $cs.Domain } } catch { $domain = 'BŁĄD: ' + $_.Exception.Message }
                 $cim = if (Get-Command Get-CimInstance -ErrorAction SilentlyContinue) { 'OK' } else { 'BRAK' }
-                [pscustomobject]@{ PowerShellVersion=$PSVersionTable.PSVersion.ToString(); ADModule=$ad; WinRM=$winrm; Domain=$domain; Cim=$cim } | ConvertTo-Json -Compress
+                $remoteWinrm = 'NIE SPRAWDZONO'
+                try {
+                    $dcName = '__CONFIGURED_DC__'
+                    if ([string]::IsNullOrWhiteSpace($dcName)) {
+                        $dcName = (Get-ADDomainController -Discover -Service PrimaryDC -ErrorAction Stop).HostName
+                    }
+                    Test-WSMan -ComputerName $dcName -ErrorAction Stop | Out-Null
+                    $remoteWinrm = 'OK: ' + $dcName
+                } catch { $remoteWinrm = 'BRAK: ' + $_.Exception.Message }
+                $executionPolicy = (Get-ExecutionPolicy).ToString()
+                [pscustomobject]@{ PowerShellVersion=$PSVersionTable.PSVersion.ToString(); ADModule=$ad; WinRM=$winrm; Domain=$domain; Cim=$cim; RemoteWinRM=$remoteWinrm; ExecutionPolicy=$executionPolicy } | ConvertTo-Json -Compress
                 """;
+            var configuredDc = (_configuration["ActiveDirectory:DomainController"] ?? string.Empty).Replace("'", "''", StringComparison.Ordinal);
+            script = script.Replace("__CONFIGURED_DC__", configuredDc, StringComparison.Ordinal);
             var start = new ProcessStartInfo
             {
                 FileName = windowsPowerShell,
@@ -93,6 +113,8 @@ public sealed class EnvironmentCheckService
             var winrm = Read("WinRM");
             var domain = Read("Domain");
             var cim = Read("Cim");
+            var remoteWinrm = Read("RemoteWinRM");
+            var executionPolicy = Read("ExecutionPolicy");
 
             items.Add(new("Wersja PowerShell", version.StartsWith("5.1", StringComparison.Ordinal) ? "OK" : "Niezgodna",
                 $"Wykryto Windows PowerShell {version}. Moduły administracyjne AdminPanel wymagają wersji 5.1.", true));
@@ -100,6 +122,11 @@ public sealed class EnvironmentCheckService
                 ad.StartsWith("OK", StringComparison.Ordinal) ? "Moduł ActiveDirectory został zaimportowany." : ad, true));
             items.Add(new("CIM / Get-CimInstance", cim == "OK" ? "OK" : "Brak",
                 cim == "OK" ? "Polecenie CIM jest dostępne lokalnie." : "Brak modułu CimCmdlets wymaganego przez inwentaryzację stacji.", true));
+            items.Add(new("WinRM do kontrolera domeny", remoteWinrm.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Ostrzeżenie",
+                remoteWinrm, true));
+            var policyAllowed = executionPolicy is "RemoteSigned" or "Unrestricted" or "Bypass";
+            items.Add(new("ExecutionPolicy", policyAllowed ? "OK" : "Ostrzeżenie",
+                $"Efektywna polityka: {executionPolicy}. AdminPanel nie wymusza obejścia polityki; przy AllSigned wymagane jest podpisanie skryptów zaufanym certyfikatem.", true));
             items.Add(new("WinRM", winrm.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Ostrzeżenie",
                 winrm.StartsWith("OK", StringComparison.Ordinal)
                     ? $"Usługa WinRM jest zainstalowana (stan: {winrm[4..]}). Do zdalnych operacji wymagany jest również poprawnie skonfigurowany WinRM na stacjach docelowych."
