@@ -37,12 +37,10 @@ public sealed class DashboardService
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        var inventoryTask = _inventory.ScanAsync(targets, cancellationToken: cancellationToken);
-        var updatesTask = _updates.ScanAsync(targets, cancellationToken: cancellationToken);
-        await Task.WhenAll(inventoryTask, updatesTask);
-
-        var inventory = await inventoryTask;
-        var updates = await updatesTask;
+        // Skanowania wykonujemy kolejno, aby łączna liczba zdalnych sesji
+        // nie przekraczała skonfigurowanego limitu równoległości.
+        var inventory = await _inventory.ScanAsync(targets, cancellationToken: cancellationToken);
+        var updates = await _updates.ScanAsync(targets, cancellationToken: cancellationToken);
         var recent = await _audit.GetRecentAsync(10, cancellationToken);
         var windows = await _maintenance.GetAllAsync(cancellationToken);
         var upcoming = windows.Select(x => new { Window = x, Next = x.NextOccurrence })
