@@ -9,6 +9,7 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly DashboardViewModel _dashboard;
     private readonly AdComputersViewModel _adComputers;
+    private readonly AdUsersViewModel _adUsers;
     private readonly WorkstationsViewModel _workstations;
     private readonly WindowsUpdatesViewModel _windowsUpdates;
     private readonly AuditLogViewModel _auditLog;
@@ -25,6 +26,7 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel(
         DashboardViewModel dashboard,
         AdComputersViewModel adComputers,
+        AdUsersViewModel adUsers,
         WorkstationsViewModel workstations,
         WindowsUpdatesViewModel windowsUpdates,
         AuditLogViewModel auditLog,
@@ -32,6 +34,7 @@ public partial class MainViewModel : ObservableObject
     {
         _dashboard = dashboard;
         _adComputers = adComputers;
+        _adUsers = adUsers;
         _workstations = workstations;
         _windowsUpdates = windowsUpdates;
         _auditLog = auditLog;
@@ -63,6 +66,14 @@ public partial class MainViewModel : ObservableObject
         Navigate("Active Directory", "Inwentaryzacja komputerów domenowych – tryb tylko do odczytu", new AdComputersView { DataContext = _adComputers });
         await _adComputers.RefreshDataAsync();
         StatusMessage = _adComputers.StatusText;
+    }
+
+    [RelayCommand]
+    private async Task NavigateUsersAsync()
+    {
+        Navigate("Użytkownicy AD", "Zarządzanie kontami, hasłami, blokadami i jednostkami organizacyjnymi Active Directory", new AdUsersView { DataContext = _adUsers });
+        await _adUsers.LoadIfNeededAsync();
+        StatusMessage = _adUsers.StatusText;
     }
 
     [RelayCommand]
