@@ -198,6 +198,7 @@ public sealed class PowerShellRunner
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 RedirectStandardInput = standardInput is not null,
+                StandardInputEncoding = new UTF8Encoding(false),
                 StandardOutputEncoding = new UTF8Encoding(false),
                 StandardErrorEncoding = new UTF8Encoding(false)
             };
