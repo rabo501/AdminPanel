@@ -43,7 +43,15 @@ try {
                     EmailAddress = [string]$_.mail
                     Department = [string]$_.Department
                     Title = [string]$_.Title
-                    Description = [string]$_.Description,
+                    Description = [string]$_.Description
+                    Office = [string]$_.physicalDeliveryOfficeName
+                    OfficePhone = [string]$_.telephoneNumber
+                    Company = [string]$_.Company
+                    StreetAddress = [string]$_.StreetAddress
+                    City = [string]$_.City
+                    State = [string]$_.State
+                    PostalCode = [string]$_.PostalCode
+                    Country = [string]$_.Country
                     Enabled = [bool]$_.Enabled
                     LockedOut = [bool]$_.LockedOut
                     PasswordExpired = [bool]$_.PasswordExpired
