@@ -1,0 +1,77 @@
+using AdminPanel.Models;
+using Microsoft.Data.Sqlite;
+
+namespace AdminPanel.Services;
+
+/// <summary>Trwały rejestr okien serwisowych w lokalnej bazie AdminPanel.</summary>
+public sealed class MaintenanceWindowService
+{
+    private readonly DatabaseInitializer _database;
+    public MaintenanceWindowService(DatabaseInitializer database) => _database = database;
+
+    private SqliteConnection CreateConnection() => new(new SqliteConnectionStringBuilder
+    {
+        DataSource = _database.DatabasePath,
+        Mode = SqliteOpenMode.ReadWriteCreate,
+        Cache = SqliteCacheMode.Shared
+    }.ToString());
+
+    public async Task<IReadOnlyList<MaintenanceWindow>> GetAllAsync(CancellationToken ct = default)
+    {
+        await using var connection = CreateConnection();
+        await connection.OpenAsync(ct);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Id, Name, StartLocal, DurationMinutes, Recurrence, Scope, Notes, IsEnabled FROM MaintenanceWindows ORDER BY StartLocal;";
+        var items = new List<MaintenanceWindow>();
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        while (await reader.ReadAsync(ct))
+            items.Add(new MaintenanceWindow
+            {
+                Id = reader.GetInt64(0),
+                Name = reader.GetString(1),
+                StartLocal = DateTime.Parse(reader.GetString(2), System.Globalization.CultureInfo.InvariantCulture),
+                DurationMinutes = reader.GetInt32(3),
+                Recurrence = reader.GetString(4),
+                Scope = reader.GetString(5),
+                Notes = reader.GetString(6),
+                IsEnabled = reader.GetInt32(7) == 1
+            });
+        return items;
+    }
+
+    public async Task SaveAsync(MaintenanceWindow item, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(item.Name);
+        if (item.DurationMinutes is < 15 or > 1440)
+            throw new ArgumentOutOfRangeException(nameof(item.DurationMinutes), "Czas okna musi wynosić od 15 do 1440 minut.");
+        if (item.Recurrence is not ("Jednorazowo" or "Codziennie" or "Co tydzień"))
+            throw new ArgumentException("Nieprawidłowy typ powtarzania.");
+
+        await using var connection = CreateConnection();
+        await connection.OpenAsync(ct);
+        await using var command = connection.CreateCommand();
+        command.CommandText = item.Id == 0
+            ? "INSERT INTO MaintenanceWindows (Name, StartLocal, DurationMinutes, Recurrence, Scope, Notes, IsEnabled, CreatedUtc) VALUES ($name,$start,$duration,$recurrence,$scope,$notes,$enabled,$created);"
+            : "UPDATE MaintenanceWindows SET Name=$name, StartLocal=$start, DurationMinutes=$duration, Recurrence=$recurrence, Scope=$scope, Notes=$notes, IsEnabled=$enabled WHERE Id=$id;";
+        command.Parameters.AddWithValue("$name", item.Name.Trim());
+        command.Parameters.AddWithValue("$start", item.StartLocal.ToString("O"));
+        command.Parameters.AddWithValue("$duration", item.DurationMinutes);
+        command.Parameters.AddWithValue("$recurrence", item.Recurrence);
+        command.Parameters.AddWithValue("$scope", item.Scope);
+        command.Parameters.AddWithValue("$notes", item.Notes ?? string.Empty);
+        command.Parameters.AddWithValue("$enabled", item.IsEnabled ? 1 : 0);
+        if (item.Id == 0) command.Parameters.AddWithValue("$created", DateTime.UtcNow.ToString("O"));
+        else command.Parameters.AddWithValue("$id", item.Id);
+        await command.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task DeleteAsync(long id, CancellationToken ct = default)
+    {
+        await using var connection = CreateConnection();
+        await connection.OpenAsync(ct);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM MaintenanceWindows WHERE Id=$id;";
+        command.Parameters.AddWithValue("$id", id);
+        await command.ExecuteNonQueryAsync(ct);
+    }
+}
