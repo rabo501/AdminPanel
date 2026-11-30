@@ -20,7 +20,8 @@ public sealed class PowerShellRunner
     public async Task<PowerShellResult> RunScriptFileAsync(
         string scriptPath,
         IEnumerable<string>? arguments = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? standardInput = null)
     {
         var scriptName = Path.GetFileName(scriptPath);
         PowerShellResult result;
@@ -40,7 +41,8 @@ public sealed class PowerShellRunner
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
-                RedirectStandardError = true
+                RedirectStandardError = true,
+                RedirectStandardInput = standardInput is not null
             };
 
             startInfo.ArgumentList.Add("-NoLogo");
@@ -61,6 +63,12 @@ public sealed class PowerShellRunner
             var stopwatch = Stopwatch.StartNew();
 
             process.Start();
+            if (standardInput is not null)
+            {
+                await process.StandardInput.WriteAsync(standardInput.AsMemory(), cancellationToken);
+                await process.StandardInput.FlushAsync(cancellationToken);
+                process.StandardInput.Close();
+            }
             var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
             var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
 
