@@ -1,0 +1,73 @@
+using AdminPanel.Models;
+
+namespace AdminPanel.Services;
+
+/// <summary>
+/// Zbiera aktualny obraz infrastruktury na potrzeby pulpitu. Skanowanie jest
+/// uruchamiane jawnie przez administratora, nie w tle przy każdym odświeżeniu widoku.
+/// </summary>
+public sealed class DashboardService
+{
+    private readonly ActiveDirectoryService _activeDirectory;
+    private readonly WorkstationInventoryService _inventory;
+    private readonly WindowsUpdateService _updates;
+    private readonly AuditLogService _audit;
+
+    public DashboardService(
+        ActiveDirectoryService activeDirectory,
+        WorkstationInventoryService inventory,
+        WindowsUpdateService updates,
+        AuditLogService audit)
+    {
+        _activeDirectory = activeDirectory;
+        _inventory = inventory;
+        _updates = updates;
+        _audit = audit;
+    }
+
+    public async Task<DashboardSnapshot> RefreshAsync(CancellationToken cancellationToken = default)
+    {
+        var directory = await _activeDirectory.GetComputersAsync(cancellationToken);
+        var targets = directory.Computers
+            .Where(x => x.Enabled && !string.IsNullOrWhiteSpace(x.DnsHostName))
+            .Select(x => x.DnsHostName)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        var inventoryTask = _inventory.ScanAsync(targets, cancellationToken: cancellationToken);
+        var updatesTask = _updates.ScanAsync(targets, cancellationToken: cancellationToken);
+        await Task.WhenAll(inventoryTask, updatesTask);
+
+        var inventory = await inventoryTask;
+        var updates = await updatesTask;
+        var recent = await _audit.GetRecentAsync(10, cancellationToken);
+
+        return new DashboardSnapshot(
+            directory.Domain,
+            directory.Computers.Count,
+            directory.Computers.Count(x => x.Enabled),
+            inventory.Count(x => x.Status == "Online"),
+            inventory.Count(x => x.Status != "Online"),
+            updates.Count(x => x.Status == "Online" && x.UpdateCount > 0),
+            updates.Sum(x => x.UpdateCount),
+            inventory.Count(x => x.Status == "Online" && x.RebootPending),
+            inventory,
+            updates,
+            recent,
+            DateTime.Now);
+    }
+}
+
+public sealed record DashboardSnapshot(
+    string Domain,
+    int TotalComputers,
+    int EnabledComputers,
+    int OnlineComputers,
+    int OfflineComputers,
+    int ComputersWithUpdates,
+    int AvailableUpdates,
+    int RebootPendingComputers,
+    IReadOnlyList<WorkstationInventory> Inventory,
+    IReadOnlyList<WindowsUpdateScanResult> Updates,
+    IReadOnlyList<AuditEntry> RecentOperations,
+    DateTime RefreshedAt);
