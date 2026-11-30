@@ -1,0 +1,85 @@
+[CmdletBinding()]
+param(
+    [string]$DomainController,
+    [string]$SearchBase
+)
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+try {
+    Import-Module ActiveDirectory -ErrorAction Stop
+
+    $common = @{}
+    if (-not [string]::IsNullOrWhiteSpace($DomainController)) {
+        $common.Server = $DomainController
+    }
+
+    $domain = Get-ADDomain @common -ErrorAction Stop
+
+    $userParameters = @{
+        Filter = '*'
+        Properties = @(
+            'UserPrincipalName', 'mail', 'Department', 'Title', 'Description',
+            'LockedOut', 'PasswordExpired', 'PasswordLastSet', 'LastLogonDate',
+            'AccountExpirationDate', 'WhenCreated', 'MemberOf'
+        )
+        ResultPageSize = 500
+        ResultSetSize = $null
+        ErrorAction = 'Stop'
+    }
+    if ($common.ContainsKey('Server')) { $userParameters.Server = $common.Server }
+    if (-not [string]::IsNullOrWhiteSpace($SearchBase)) { $userParameters.SearchBase = $SearchBase }
+
+    $users = @(
+        Get-ADUser @userParameters |
+            Sort-Object Name |
+            ForEach-Object {
+                [PSCustomObject]@{
+                    Name = [string]$_.Name
+                    SamAccountName = [string]$_.SamAccountName
+                    UserPrincipalName = [string]$_.UserPrincipalName
+                    DistinguishedName = [string]$_.DistinguishedName
+                    EmailAddress = [string]$_.mail
+                    Department = [string]$_.Department
+                    Title = [string]$_.Title
+                    Description = [string]$_.Description
+                    Enabled = [bool]$_.Enabled
+                    LockedOut = [bool]$_.LockedOut
+                    PasswordExpired = [bool]$_.PasswordExpired
+                    PasswordLastSet = if ($_.PasswordLastSet) { $_.PasswordLastSet.ToString('o') } else { '' }
+                    LastLogonDate = if ($_.LastLogonDate) { $_.LastLogonDate.ToString('o') } else { '' }
+                    AccountExpirationDate = if ($_.AccountExpirationDate) { $_.AccountExpirationDate.ToString('o') } else { '' }
+                    WhenCreated = if ($_.WhenCreated) { $_.WhenCreated.ToString('o') } else { '' }
+                    Groups = @($_.MemberOf | ForEach-Object {
+                        if ($_ -match '^CN=([^,]+)') { $Matches[1] } else { $_ }
+                    })
+                }
+            }
+    )
+
+    $ouParameters = @{ Filter = '*'; ErrorAction = 'Stop' }
+    if ($common.ContainsKey('Server')) { $ouParameters.Server = $common.Server }
+    if (-not [string]::IsNullOrWhiteSpace($SearchBase)) { $ouParameters.SearchBase = $SearchBase }
+    $ous = @(
+        Get-ADOrganizationalUnit @ouParameters |
+            Sort-Object Name |
+            ForEach-Object {
+                [PSCustomObject]@{
+                    Name = [string]$_.Name
+                    DistinguishedName = [string]$_.DistinguishedName
+                }
+            }
+    )
+
+    [PSCustomObject]@{
+        Domain = [string]$domain.DNSRoot
+        DomainController = [string]$domain.PDCEmulator
+        Users = $users
+        OrganizationalUnits = $ous
+    } | ConvertTo-Json -Depth 7 -Compress
+}
+catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 1
+}
