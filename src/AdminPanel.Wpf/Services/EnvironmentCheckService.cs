@@ -38,6 +38,7 @@ public sealed class EnvironmentCheckService
         try
         {
             var script = """
+                [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
                 $ErrorActionPreference = 'Stop'
                 $ad = 'BRAK'
                 try { Import-Module ActiveDirectory -ErrorAction Stop; $ad = 'OK' } catch { $ad = 'BRAK: ' + $_.Exception.Message }
@@ -45,7 +46,8 @@ public sealed class EnvironmentCheckService
                 try { $svc = Get-Service -Name WinRM -ErrorAction Stop; $winrm = 'OK: ' + $svc.Status } catch { $winrm = 'BRAK: ' + $_.Exception.Message }
                 $domain = 'NIE'
                 try { $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop; if ($cs.PartOfDomain) { $domain = 'TAK: ' + $cs.Domain } } catch { $domain = 'BŁĄD: ' + $_.Exception.Message }
-                [pscustomobject]@{ PowerShellVersion=$PSVersionTable.PSVersion.ToString(); ADModule=$ad; WinRM=$winrm; Domain=$domain } | ConvertTo-Json -Compress
+                $cim = if (Get-Command Get-CimInstance -ErrorAction SilentlyContinue) { 'OK' } else { 'BRAK' }
+                [pscustomobject]@{ PowerShellVersion=$PSVersionTable.PSVersion.ToString(); ADModule=$ad; WinRM=$winrm; Domain=$domain; Cim=$cim } | ConvertTo-Json -Compress
                 """;
             var start = new ProcessStartInfo
             {
@@ -80,11 +82,14 @@ public sealed class EnvironmentCheckService
             var ad = Read("ADModule");
             var winrm = Read("WinRM");
             var domain = Read("Domain");
+            var cim = Read("Cim");
 
             items.Add(new("Wersja PowerShell", version.StartsWith("5.1", StringComparison.Ordinal) ? "OK" : "Niezgodna",
                 $"Wykryto Windows PowerShell {version}. Moduły administracyjne AdminPanel wymagają wersji 5.1.", true));
             items.Add(new("RSAT – moduł ActiveDirectory", ad.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Brak",
                 ad.StartsWith("OK", StringComparison.Ordinal) ? "Moduł ActiveDirectory został zaimportowany." : ad, true));
+            items.Add(new("CIM / Get-CimInstance", cim == "OK" ? "OK" : "Brak",
+                cim == "OK" ? "Polecenie CIM jest dostępne lokalnie." : "Brak modułu CimCmdlets wymaganego przez inwentaryzację stacji.", true));
             items.Add(new("WinRM", winrm.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Ostrzeżenie",
                 winrm.StartsWith("OK", StringComparison.Ordinal)
                     ? $"Usługa WinRM jest zainstalowana (stan: {winrm[4..]}). Do zdalnych operacji wymagany jest również poprawnie skonfigurowany WinRM na stacjach docelowych."
