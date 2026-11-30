@@ -15,7 +15,7 @@
                 <TextBlock Text="Sprzęt, system, dostępność oraz użytkownik interaktywny – odczyt przez CIM/WinRM." FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                <Button Content="Wczytaj z AD" Command="{Binding LoadFromAdCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}" Padding="12,8" Margin="0,0,8,0"/>
+                <Button Content="Wczytaj z AD" Command="{Binding LoadFromAdCommand}" Padding="12,8" Margin="0,0,8,0"/>
                 <Button Content="Skanuj zaznaczone" Command="{Binding ScanSelectedCommand}" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}}" Padding="14,8" Background="#1D4ED8" Foreground="White"/>
             </StackPanel>
         </DockPanel>
