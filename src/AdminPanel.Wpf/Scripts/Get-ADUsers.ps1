@@ -21,7 +21,7 @@ try {
         Filter = '*'
         Properties = @(
             'UserPrincipalName', 'mail', 'Department', 'Title', 'Description',
-            'LockedOut', 'PasswordExpired', 'PasswordLastSet', 'LastLogonDate',
+            'LockedOut', 'PasswordExpired', 'PasswordNeverExpires', 'PasswordLastSet', 'LastLogonDate',
             'AccountExpirationDate', 'WhenCreated', 'MemberOf'
         )
         ResultPageSize = 500
@@ -47,6 +47,7 @@ try {
                     Enabled = [bool]$_.Enabled
                     LockedOut = [bool]$_.LockedOut
                     PasswordExpired = [bool]$_.PasswordExpired
+                    PasswordNeverExpires = [bool]$_.PasswordNeverExpires
                     PasswordLastSet = if ($_.PasswordLastSet) { $_.PasswordLastSet.ToString('o') } else { '' }
                     LastLogonDate = if ($_.LastLogonDate) { $_.LastLogonDate.ToString('o') } else { '' }
                     AccountExpirationDate = if ($_.AccountExpirationDate) { $_.AccountExpirationDate.ToString('o') } else { '' }
