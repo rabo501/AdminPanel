@@ -42,6 +42,8 @@ public sealed class WindowsUpdateInstallResult
     public string ComputerName { get; init; } = string.Empty;
     public string Status { get; init; } = "Nieznany";
     public bool RebootRequired { get; init; }
+    public string DownloadStatus { get; init; } = "Nie rozpoczęto";
+    public string InstallStatus { get; init; } = "Nie rozpoczęto";
     public string Message { get; init; } = string.Empty;
     public List<WindowsUpdateInstallItemResult> Items { get; init; } = [];
 }
