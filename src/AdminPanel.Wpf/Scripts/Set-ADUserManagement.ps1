@@ -49,14 +49,47 @@ try {
             $message = "Konto przeniesiono do OU: $($ou.Name)."
         }
         'SetProperties' {
-            $allowed = @('DisplayName','GivenName','Surname','EmailAddress','Department','Title','Description','Office','OfficePhone','Company','StreetAddress','City','State','PostalCode','Country')
-            $set = @{}
-            foreach ($key in $allowed) {
-                if ($payload.ContainsKey($key)) { $set[$key] = [string]$payload[$key] }
+            # Używamy jawnego mapowania na atrybuty LDAP zamiast splattingu
+            # parametrów Set-ADUser. Zapobiega to przypadkowemu wyborowi innego
+            # zestawu parametrów (np. operacji związanych z hasłem).
+            $attributeMap = @{
+                DisplayName = 'displayName'
+                GivenName = 'givenName'
+                Surname = 'sn'
+                EmailAddress = 'mail'
+                Department = 'department'
+                Title = 'title'
+                Description = 'description'
+                Office = 'physicalDeliveryOfficeName'
+                OfficePhone = 'telephoneNumber'
+                Company = 'company'
+                StreetAddress = 'streetAddress'
+                City = 'l'
+                State = 'st'
+                PostalCode = 'postalCode'
+                Country = 'c'
             }
-            if ($set.Count -eq 0) { throw 'Nie przekazano żadnych obsługiwanych atrybutów.' }
-            Set-ADUser -Identity $user @set @common -ErrorAction Stop
-            $message = 'Zaktualizowano atrybuty użytkownika.'
+            $replace = @{}
+            $clear = [System.Collections.Generic.List[string]]::new()
+            foreach ($key in $attributeMap.Keys) {
+                if ($payload.ContainsKey($key)) {
+                    $value = [string]$payload[$key]
+                    if ([string]::IsNullOrWhiteSpace($value)) {
+                        $clear.Add($attributeMap[$key])
+                    } else {
+                        $replace[$attributeMap[$key]] = $value
+                    }
+                }
+            }
+            if ($replace.Count -eq 0 -and $clear.Count -eq 0) {
+                throw 'Nie przekazano żadnych obsługiwanych atrybutów.'
+            }
+            $setParameters = @{ Identity = $user; ErrorAction = 'Stop' }
+            if ($replace.Count -gt 0) { $setParameters.Replace = $replace }
+            if ($clear.Count -gt 0) { $setParameters.Clear = $clear.ToArray() }
+            if ($common.ContainsKey('Server')) { $setParameters.Server = $common.Server }
+            Set-ADUser @setParameters
+            $message = 'Zaktualizowano wyłącznie przekazane atrybuty użytkownika.'
         }
         'AddToGroup' {
             if ([string]::IsNullOrWhiteSpace([string]$payload.Group)) { throw 'Nie wskazano grupy.' }
