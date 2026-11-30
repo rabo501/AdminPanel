@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param([Parameter(Mandatory)][string]$Identity,[string]$DomainController)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
