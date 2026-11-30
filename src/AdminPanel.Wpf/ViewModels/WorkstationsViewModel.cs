@@ -18,6 +18,9 @@ public partial class WorkstationsViewModel : ObservableObject
     [ObservableProperty] private int workstationCount;
     [ObservableProperty] private int onlineCount;
     [ObservableProperty] private int unavailableCount;
+    [ObservableProperty] private int scanProgress;
+    [ObservableProperty] private string scanProgressText = string.Empty;
+    [ObservableProperty] private bool isScanProgressVisible;
 
     public WorkstationsViewModel(ActiveDirectoryService activeDirectory, WorkstationInventoryService inventoryService)
     {
@@ -30,6 +33,7 @@ public partial class WorkstationsViewModel : ObservableObject
     {
         if (IsBusy) return;
         IsBusy = true;
+        IsScanProgressVisible = false;
         StatusText = "Pobieranie listy komputerów z Active Directory…";
         try
         {
@@ -72,11 +76,21 @@ public partial class WorkstationsViewModel : ObservableObject
         }
 
         IsBusy = true;
-        var completed = 0;
+        ScanProgress = 0;
+        IsScanProgressVisible = true;
+        ScanProgressText = $"0 / {selected.Length}";
         StatusText = $"Rozpoczynanie inwentaryzacji {selected.Length} stacji…";
         try
         {
-            var progress = new Progress<string>(message => StatusText = $"{message} ({++completed}/{selected.Length})");
+            var progress = new Progress<WorkstationScanProgress>(update =>
+            {
+                ScanProgress = update.Total == 0 ? 0 : (int)Math.Round(update.Completed * 100.0 / update.Total);
+                ScanProgressText = $"{update.Completed} / {update.Total} ({ScanProgress}%)";
+                StatusText = update.Phase == "Skanowanie"
+                    ? $"Skanowanie: {update.ComputerName} — aktywne zadania: {update.ActiveCount}/{update.MaxConcurrency}. Zakończono {update.Completed} z {update.Total}."
+                    : $"Zakończono: {update.ComputerName}. Postęp {update.Completed} z {update.Total}.";
+            });
+
             var results = await _inventoryService.ScanAsync(selected, progress);
             var byName = results.ToDictionary(x => x.ComputerName, StringComparer.OrdinalIgnoreCase);
             foreach (var workstation in Workstations)
@@ -88,9 +102,14 @@ public partial class WorkstationsViewModel : ObservableObject
 
             OnlineCount = results.Count(x => x.Status == "Online");
             UnavailableCount = results.Count - OnlineCount;
+            ScanProgress = 100;
+            ScanProgressText = $"{selected.Length} / {selected.Length} (100%)";
             StatusText = $"Zakończono skanowanie: {OnlineCount} dostępnych, {UnavailableCount} niedostępnych lub z błędem.";
         }
-        catch (Exception ex) { StatusText = $"Inwentaryzacja nie powiodła się: {ex.Message}"; }
+        catch (Exception ex)
+        {
+            StatusText = $"Inwentaryzacja nie powiodła się: {ex.Message}";
+        }
         finally { IsBusy = false; }
     }
 
