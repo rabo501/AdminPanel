@@ -12,6 +12,8 @@ public partial class DashboardViewModel : ObservableObject
 
     public ObservableCollection<AuditEntry> RecentOperations { get; } = [];
     public ObservableCollection<WorkstationInventory> RebootPendingList { get; } = [];
+    public ObservableCollection<UpcomingMaintenanceWindow> UpcomingWindows { get; } = [];
+    private DashboardSnapshot? _lastSnapshot;
 
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private string welcomeText = "Przegląd infrastruktury IT";
@@ -41,6 +43,7 @@ public partial class DashboardViewModel : ObservableObject
         try
         {
             var snapshot = await _dashboardService.RefreshAsync();
+            _lastSnapshot = snapshot;
             DomainText = $"Domena: {snapshot.Domain}";
             TotalComputers = snapshot.TotalComputers;
             EnabledComputers = snapshot.EnabledComputers;
@@ -52,6 +55,8 @@ public partial class DashboardViewModel : ObservableObject
             RebootPendingList.Clear();
             foreach (var item in snapshot.Inventory.Where(x => x.Status == "Online" && x.RebootPending))
                 RebootPendingList.Add(item);
+            UpcomingWindows.Clear();
+            foreach (var window in snapshot.UpcomingWindows) UpcomingWindows.Add(window);
             RecentOperations.Clear();
             foreach (var entry in snapshot.RecentOperations)
                 RecentOperations.Add(entry);
@@ -70,4 +75,52 @@ public partial class DashboardViewModel : ObservableObject
             IsBusy = false;
         }
     }
+
+    [RelayCommand]
+    private async Task ExportReportAsync()
+    {
+        if (_lastSnapshot is null)
+        {
+            StatusText = "Najpierw odśwież pulpit, aby przygotować raport.";
+            return;
+        }
+
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Zapisz raport stanu infrastruktury",
+            Filter = "Raport CSV (*.csv)|*.csv",
+            FileName = $"AdminPanel_Raport_{DateTime.Now:yyyyMMdd_HHmm}.csv",
+            DefaultExt = ".csv",
+            AddExtension = true
+        };
+        if (dialog.ShowDialog() != true) return;
+
+        static string Csv(string? value) => "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
+        var snapshot = _lastSnapshot;
+        var lines = new List<string>
+        {
+            "Sekcja;Komputer/operacja;Status;Szczegóły",
+            $"Podsumowanie;Komputery w AD;{snapshot.TotalComputers};Aktywne konta: {snapshot.EnabledComputers}",
+            $"Podsumowanie;Dostępne stacje;{snapshot.OnlineComputers};Niedostępne: {snapshot.OfflineComputers}",
+            $"Podsumowanie;Stacje z aktualizacjami;{snapshot.ComputersWithUpdates};Liczba aktualizacji: {snapshot.AvailableUpdates}",
+            $"Podsumowanie;Oczekujące restarty;{snapshot.RebootPendingComputers};Restart nie został wykonany",
+            "Inwentaryzacja;Komputer;Status;System;Build;Restart wymagany"
+        };
+        foreach (var pc in snapshot.Inventory)
+            lines.Add(string.Join(";", Csv("Inwentaryzacja"), Csv(pc.ComputerName), Csv(pc.Status),
+                Csv(pc.OperatingSystem), Csv(pc.BuildNumber), Csv(pc.RebootPending ? "Tak" : "Nie")));
+        lines.Add("Windows Update;Komputer;Status;Liczba aktualizacji;Ostrzeżenie/Błąd");
+        foreach (var item in snapshot.Updates)
+            lines.Add(string.Join(";", Csv("Windows Update"), Csv(item.ComputerName), Csv(item.Status),
+                item.UpdateCount.ToString(System.Globalization.CultureInfo.InvariantCulture), Csv(item.ErrorMessage + " " + item.WarningMessage)));
+        lines.Add("Audyt;Operacja;Status;Cel;Szczegóły");
+        foreach (var entry in snapshot.RecentOperations)
+            lines.Add(string.Join(";", Csv(entry.TimestampUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")),
+                Csv(entry.Action), Csv(entry.Status), Csv(entry.Target), Csv(entry.Details)));
+
+        await System.IO.File.WriteAllTextAsync(dialog.FileName, "\uFEFF" + string.Join(Environment.NewLine, lines),
+            System.Text.Encoding.UTF8);
+        StatusText = $"Raport zapisano: {dialog.FileName}";
+    }
+
 }
