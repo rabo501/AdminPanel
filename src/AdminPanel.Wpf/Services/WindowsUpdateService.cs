@@ -366,6 +366,12 @@ public sealed class WindowsUpdateService
                         ? "Zadanie oczekujące anulowano na żądanie administratora; instalacja nie została rozpoczęta."
                         : "Zadanie pominięto, ponieważ wcześniejsza stacja zgłosiła błąd; instalacja nie została rozpoczęta."
                 };
+                await _audit.WriteAsync(
+                    "Pominięcie instalacji Windows Update",
+                    job.ComputerName,
+                    "Anulowano",
+                    result.Message,
+                    CancellationToken.None);
             }
             finally
             {
