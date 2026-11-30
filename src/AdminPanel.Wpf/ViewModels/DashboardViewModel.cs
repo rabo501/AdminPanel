@@ -17,10 +17,11 @@ public partial class DashboardViewModel : ObservableObject
     private DashboardSnapshot? _lastSnapshot;
 
     [ObservableProperty] private bool isBusy;
+    [ObservableProperty] private bool hasCachedData;
     [ObservableProperty] private string welcomeText = "Przegląd infrastruktury IT";
     [ObservableProperty] private string domainText = "Domena: nieodczytana";
-    [ObservableProperty] private string statusText = "Odśwież dane, aby pobrać aktualny stan stacji i aktualizacji.";
-    [ObservableProperty] private string refreshedAtText = "Brak aktualnych danych";
+    [ObservableProperty] private string statusText = "Wczytywanie zapisanego stanu pulpitu…";
+    [ObservableProperty] private string refreshedAtText = "Brak zapisanych danych";
     [ObservableProperty] private int totalComputers;
     [ObservableProperty] private int enabledComputers;
     [ObservableProperty] private int onlineComputers;
@@ -37,14 +38,50 @@ public partial class DashboardViewModel : ObservableObject
         _taskQueue = taskQueue;
     }
 
+    /// <summary>
+    /// Wczytuje ostatni zapisany snapshot wyłącznie z lokalnej bazy.
+    /// Ta metoda nie wykonuje żadnych połączeń z komputerami ani z AD.
+    /// </summary>
+    public async Task LoadCachedAsync(CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var snapshot = await _dashboardService.GetCachedSnapshotAsync(cancellationToken);
+            if (snapshot is null)
+            {
+                _lastSnapshot = null;
+                HasCachedData = false;
+                DomainText = "Domena: brak zapisanych danych";
+                RefreshedAtText = "Nie wykonano jeszcze odświeżenia";
+                StatusText = "Brak zapisanego stanu infrastruktury. Użyj przycisku „Odśwież stan infrastruktury”, aby pobrać dane.";
+                ScanProgress = 0;
+                ScanProgressText = "Oczekiwanie na ręczne odświeżenie";
+                return;
+            }
+
+            ApplySnapshot(snapshot);
+            HasCachedData = true;
+            StatusText = "Wyświetlany jest ostatni zapisany stan infrastruktury. Dane nie są odświeżane automatycznie.";
+            ScanProgress = 100;
+            ScanProgressText = "Dane wczytane z lokalnej bazy";
+        }
+        catch (Exception ex)
+        {
+            HasCachedData = false;
+            StatusText = $"Nie udało się wczytać zapisanego stanu pulpitu: {ex.Message}";
+            ScanProgress = 0;
+            ScanProgressText = "Błąd odczytu pamięci podręcznej";
+        }
+    }
+
     [RelayCommand]
     private async Task RefreshAsync()
     {
         if (IsBusy) return;
         IsBusy = true;
         ScanProgress = 0;
-        ScanProgressText = "Pobieranie danych domeny i skanowanie stacji…";
-        StatusText = "Trwa odświeżanie pulpitu. Dla około 50 komputerów może to potrwać kilka minut.";
+        ScanProgressText = "Przygotowanie skanowania…";
+        StatusText = "Trwa ręczne odświeżanie. Dla około 50 komputerów może to potrwać kilka minut.";
         try
         {
             DashboardSnapshot? snapshot = null;
@@ -56,30 +93,22 @@ public partial class DashboardViewModel : ObservableObject
                 {
                     await _taskQueue.UpdateProgressAsync(taskId, 5, "Pobieranie danych domeny.");
                     snapshot = await _dashboardService.RefreshAsync(cancellationToken);
-                    await _taskQueue.UpdateProgressAsync(taskId, 100, "Zakończono odświeżanie pulpitu.");
+                    await _taskQueue.UpdateProgressAsync(taskId, 100, "Dane pulpitu zapisano w lokalnej bazie.");
                 });
-            if (snapshot is null) throw new InvalidOperationException("Nie otrzymano danych pulpitu.");
-            _lastSnapshot = snapshot;
-            DomainText = $"Domena: {snapshot.Domain}";
-            TotalComputers = snapshot.TotalComputers;
-            EnabledComputers = snapshot.EnabledComputers;
-            OnlineComputers = snapshot.OnlineComputers;
-            OfflineComputers = snapshot.OfflineComputers;
-            ComputersWithUpdates = snapshot.ComputersWithUpdates;
-            AvailableUpdates = snapshot.AvailableUpdates;
-            RebootPendingComputers = snapshot.RebootPendingComputers;
-            RebootPendingList.Clear();
-            foreach (var item in snapshot.Inventory.Where(x => x.Status == "Online" && x.RebootPending))
-                RebootPendingList.Add(item);
-            UpcomingWindows.Clear();
-            foreach (var window in snapshot.UpcomingWindows) UpcomingWindows.Add(window);
-            RecentOperations.Clear();
-            foreach (var entry in snapshot.RecentOperations)
-                RecentOperations.Add(entry);
-            RefreshedAtText = $"Ostatnia aktualizacja: {snapshot.RefreshedAt:yyyy-MM-dd HH:mm:ss}";
+
+            if (snapshot is null)
+                throw new InvalidOperationException("Nie otrzymano danych pulpitu.");
+
+            ApplySnapshot(snapshot);
+            HasCachedData = true;
             ScanProgress = 100;
             ScanProgressText = $"Zebrano dane z {snapshot.OnlineComputers} dostępnych stacji";
-            StatusText = $"Domena {snapshot.Domain}: {snapshot.OnlineComputers} dostępnych, {snapshot.OfflineComputers} niedostępnych; {snapshot.ComputersWithUpdates} stacji wymaga aktualizacji; {snapshot.RebootPendingComputers} oczekuje na restart.";
+            StatusText = $"Dane zapisano: domena {snapshot.Domain}; {snapshot.OnlineComputers} dostępnych, {snapshot.OfflineComputers} niedostępnych; {snapshot.ComputersWithUpdates} stacji wymaga aktualizacji; {snapshot.RebootPendingComputers} oczekuje na restart.";
+        }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Odświeżanie pulpitu anulowano.";
+            ScanProgressText = "Operacja anulowana";
         }
         catch (Exception ex)
         {
@@ -92,12 +121,39 @@ public partial class DashboardViewModel : ObservableObject
         }
     }
 
+    private void ApplySnapshot(DashboardSnapshot snapshot)
+    {
+        _lastSnapshot = snapshot;
+        DomainText = $"Domena: {snapshot.Domain}";
+        TotalComputers = snapshot.TotalComputers;
+        EnabledComputers = snapshot.EnabledComputers;
+        OnlineComputers = snapshot.OnlineComputers;
+        OfflineComputers = snapshot.OfflineComputers;
+        ComputersWithUpdates = snapshot.ComputersWithUpdates;
+        AvailableUpdates = snapshot.AvailableUpdates;
+        RebootPendingComputers = snapshot.RebootPendingComputers;
+
+        RebootPendingList.Clear();
+        foreach (var item in snapshot.Inventory.Where(x => x.Status == "Online" && x.RebootPending))
+            RebootPendingList.Add(item);
+
+        UpcomingWindows.Clear();
+        foreach (var window in snapshot.UpcomingWindows)
+            UpcomingWindows.Add(window);
+
+        RecentOperations.Clear();
+        foreach (var entry in snapshot.RecentOperations)
+            RecentOperations.Add(entry);
+
+        RefreshedAtText = $"Ostatnia aktualizacja danych: {snapshot.RefreshedAt:yyyy-MM-dd HH:mm:ss}";
+    }
+
     [RelayCommand]
     private async Task ExportReportAsync()
     {
         if (_lastSnapshot is null)
         {
-            StatusText = "Najpierw odśwież pulpit, aby przygotować raport.";
+            StatusText = "Brak zapisanych danych. Najpierw wykonaj ręczne odświeżenie pulpitu.";
             return;
         }
 
@@ -145,5 +201,4 @@ public partial class DashboardViewModel : ObservableObject
             StatusText = $"Nie udało się zapisać raportu: {ex.Message}";
         }
     }
-
 }
