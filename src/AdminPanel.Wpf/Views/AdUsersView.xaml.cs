@@ -83,7 +83,7 @@ public partial class AdUsersView : UserControl
         builder.AppendLine(string.Join(",", new[]
         {
             "Data raportu", "Domena", "Nazwa", "Login", "UPN", "E-mail", "Dział", "Stanowisko",
-            "Opis", "Biuro", "Telefon", "Firma", "OU", "Stan konta", "Zablokowane",
+            "Opis", "Biuro", "Telefon", "Firma", "Ulica", "Miasto", "Województwo", "Kod pocztowy", "Kraj", "OU", "Stan konta", "Zablokowane",
             "Hasło wygasło", "Hasło nigdy nie wygasa", "Ostatnie logowanie",
             "Ostatnie ustawienie hasła", "Wygaśnięcie konta", "Utworzono", "Grupy"
         }.Select(Csv)));
@@ -94,7 +94,8 @@ public partial class AdUsersView : UserControl
             {
                 reportDate, viewModel.DomainName, user.Name, user.SamAccountName, user.UserPrincipalName,
                 user.EmailAddress, user.Department, user.Title, user.Description, user.Office, user.OfficePhone,
-                user.Company, user.OrganizationalUnit, user.AccountStatus, user.LockedOut.ToString(),
+                user.Company, user.StreetAddress, user.City, user.State, user.PostalCode, user.Country,
+                user.OrganizationalUnit, user.AccountStatus, user.LockedOut.ToString(),
                 user.PasswordExpired.ToString(), user.PasswordNeverExpires.ToString(), user.LastLogonDateDisplay,
                 user.PasswordLastSetDisplay, user.AccountExpirationDateDisplay, user.WhenCreatedDisplay,
                 string.Join("; ", user.Groups)
