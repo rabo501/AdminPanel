@@ -11,6 +11,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
 {
     private readonly ActiveDirectoryService _activeDirectory;
     private readonly WindowsUpdateService _updateService;
+    private readonly TaskQueueService _taskQueue;
     private CancellationTokenSource? _installQueueCancellation;
 
     public ObservableCollection<WindowsUpdateTarget> Computers { get; } = [];
@@ -30,10 +31,12 @@ public partial class WindowsUpdatesViewModel : ObservableObject
 
     public WindowsUpdatesViewModel(
         ActiveDirectoryService activeDirectory,
-        WindowsUpdateService updateService)
+        WindowsUpdateService updateService,
+        TaskQueueService taskQueue)
     {
         _activeDirectory = activeDirectory;
         _updateService = updateService;
+        _taskQueue = taskQueue;
     }
 
     [RelayCommand]
@@ -113,6 +116,8 @@ public partial class WindowsUpdatesViewModel : ObservableObject
 
         try
         {
+            IReadOnlyList<WindowsUpdateScanResult> results = [];
+            long queueTaskId = 0;
             var progress = new Progress<WindowsUpdateScanProgress>(update =>
             {
                 ScanProgress = update.Total == 0
@@ -149,11 +154,23 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                 {
                     StatusText = $"Sprawdzanie Windows Update: {update.ComputerName}. Aktywne zadania: {update.ActiveCount}; limit równoległości: {update.MaxConcurrency}; wykonano {update.Completed} z {update.Total}.";
                 }
+
+                if (queueTaskId > 0)
+                    _ = _taskQueue.UpdateProgressAsync(queueTaskId,
+                        update.Total == 0 ? 0 : (int)Math.Round(update.Completed * 100.0 / update.Total),
+                        $"{update.ComputerName}: {update.Phase}; wykonano {update.Completed}/{update.Total}.");
             });
 
-            var results = await _updateService.ScanAsync(
-                selected.Select(x => string.IsNullOrWhiteSpace(x.DnsHostName) ? x.Name : x.DnsHostName),
-                progress);
+            var scanTargets = selected.Select(x => string.IsNullOrWhiteSpace(x.DnsHostName) ? x.Name : x.DnsHostName).ToArray();
+            await _taskQueue.EnqueueAndWaitAsync(
+                "Skanowanie Windows Update",
+                $"Skanowanie {scanTargets.Length} stacji",
+                string.Join(", ", scanTargets),
+                async (taskId, cancellationToken) =>
+                {
+                    queueTaskId = taskId;
+                    results = await _updateService.ScanAsync(scanTargets, progress, cancellationToken);
+                });
 
             ScannedComputerCount = results.Count;
             UpdatesFound = results.Sum(x => x.UpdateCount);
@@ -256,6 +273,8 @@ public partial class WindowsUpdatesViewModel : ObservableObject
 
         try
         {
+            IReadOnlyList<WindowsUpdateInstallResult> results = [];
+            long queueTaskId = 0;
             var progress = new Progress<WindowsUpdateInstallProgress>(item =>
             {
                 ScanProgress = item.Total <= 0
@@ -263,12 +282,22 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                     : (int)Math.Round(item.Completed * 100.0 / item.Total);
                 ScanProgressText = $"Wykonano {item.Completed} z {item.Total} · aktywne {item.ActiveCount} · limit {item.MaxConcurrency}";
                 StatusText = $"{item.ComputerName}: {item.Message}";
+                if (queueTaskId > 0)
+                    _ = _taskQueue.UpdateProgressAsync(queueTaskId,
+                        item.Total <= 0 ? 0 : (int)Math.Round(item.Completed * 100.0 / item.Total),
+                        $"{item.ComputerName}: {item.Message}");
             });
 
-            var results = await _updateService.InstallSelectedBatchAsync(
-                requests,
-                progress,
-                _installQueueCancellation.Token);
+            await _taskQueue.EnqueueAndWaitAsync(
+                "Instalacja Windows Update",
+                $"Instalacja na {requests.Count} stacjach",
+                string.Join(", ", requests.Select(x => x.ComputerName)),
+                async (taskId, _) =>
+                {
+                    queueTaskId = taskId;
+                    results = await _updateService.InstallSelectedBatchAsync(
+                        requests, progress, _installQueueCancellation.Token);
+                });
 
             foreach (var result in results)
             {
@@ -305,7 +334,17 @@ public partial class WindowsUpdatesViewModel : ObservableObject
 
             if (refreshTargets.Length > 0)
             {
-                var refreshed = await _updateService.ScanAsync(refreshTargets);
+                IReadOnlyList<WindowsUpdateScanResult> refreshed = [];
+                await _taskQueue.EnqueueAndWaitAsync(
+                    "Skan kontrolny Windows Update",
+                    $"Weryfikacja po instalacji na {refreshTargets.Length} stacjach",
+                    string.Join(", ", refreshTargets),
+                    async (taskId, cancellationToken) =>
+                    {
+                        await _taskQueue.UpdateProgressAsync(taskId, 5, "Ponowne sprawdzanie stacji po instalacji.");
+                        refreshed = await _updateService.ScanAsync(refreshTargets, cancellationToken: cancellationToken);
+                        await _taskQueue.UpdateProgressAsync(taskId, 100, "Zakończono weryfikację po instalacji.");
+                    });
                 foreach (var scan in refreshed)
                 {
                     var target = selectedComputers.FirstOrDefault(x =>
