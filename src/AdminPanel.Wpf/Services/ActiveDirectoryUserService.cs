@@ -1,6 +1,8 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security;
+using System.Text;
+using System.Security.Cryptography;
 using System.Text.Json;
 using AdminPanel.Models;
 using Microsoft.Extensions.Configuration;
@@ -119,8 +121,16 @@ public sealed class ActiveDirectoryUserService
             {
                 passwordPointer = Marshal.SecureStringToGlobalAllocUnicode(newPassword!);
                 var plainPassword = Marshal.PtrToStringUni(passwordPointer) ?? string.Empty;
-                standardInput = JsonSerializer.Serialize(new { Password = plainPassword });
-                plainPassword = string.Empty;
+                var passwordBytes = Encoding.UTF8.GetBytes(plainPassword);
+                try
+                {
+                    standardInput = JsonSerializer.Serialize(new { PasswordBase64 = Convert.ToBase64String(passwordBytes) });
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(passwordBytes);
+                    plainPassword = string.Empty;
+                }
             }
             finally
             {
