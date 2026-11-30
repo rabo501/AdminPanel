@@ -32,8 +32,10 @@ public partial class App : Application
                     services.AddSingleton<PowerShellRunner>();
                     services.AddSingleton<DatabaseInitializer>();
                     services.AddSingleton<AuditLogService>();
+                    services.AddSingleton<ActiveDirectoryService>();
                     services.AddSingleton<MainViewModel>();
                     services.AddSingleton<DashboardViewModel>();
+                    services.AddSingleton<AdComputersViewModel>();
                     services.AddSingleton<AuditLogViewModel>();
                     services.AddSingleton<MainWindow>();
                 })
