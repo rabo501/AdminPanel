@@ -1,0 +1,68 @@
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidateNotNullOrEmpty()]
+    [string]$ComputerName
+)
+
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+try {
+    $os = Get-CimInstance -ComputerName $ComputerName -ClassName Win32_OperatingSystem -ErrorAction Stop
+    $computer = Get-CimInstance -ComputerName $ComputerName -ClassName Win32_ComputerSystem -ErrorAction Stop
+    $processor = Get-CimInstance -ComputerName $ComputerName -ClassName Win32_Processor -ErrorAction Stop |
+        Select-Object -First 1
+    $disks = @(Get-CimInstance -ComputerName $ComputerName -ClassName Win32_LogicalDisk -Filter "DriveType = 3" -ErrorAction Stop |
+        ForEach-Object {
+            [pscustomobject]@{
+                Drive = $_.DeviceID
+                SizeGb = if ($_.Size) { [math]::Round($_.Size / 1GB, 1) } else { 0 }
+                FreeGb = if ($_.FreeSpace) { [math]::Round($_.FreeSpace / 1GB, 1) } else { 0 }
+            }
+        })
+
+    $ipAddresses = @(
+        Get-CimInstance -ComputerName $ComputerName -ClassName Win32_NetworkAdapterConfiguration -Filter "IPEnabled = TRUE" -ErrorAction Stop |
+        ForEach-Object { $_.IPAddress } |
+        Where-Object { $_ -match '^\d{1,3}(\.\d{1,3}){3}$' } |
+        Sort-Object -Unique
+    )
+
+    $result = [pscustomobject]@{
+        ComputerName = $ComputerName
+        Status = 'Online'
+        OperatingSystem = [string]$os.Caption
+        Version = [string]$os.Version
+        BuildNumber = [string]$os.BuildNumber
+        LastBootUpTime = if ($os.LastBootUpTime) { $os.LastBootUpTime.ToString('yyyy-MM-dd HH:mm:ss') } else { '' }
+        Manufacturer = [string]$computer.Manufacturer
+        Model = [string]$computer.Model
+        TotalMemoryGb = [math]::Round(([double]$computer.TotalPhysicalMemory / 1GB), 1)
+        Processor = [string]$processor.Name
+        LogicalProcessors = [int]$computer.NumberOfLogicalProcessors
+        IpAddresses = ($ipAddresses -join ', ')
+        DiskSummary = (($disks | ForEach-Object { "$($_.Drive) $($_.FreeGb)/$($_.SizeGb) GB wolne" }) -join '; ')
+        ErrorMessage = ''
+    }
+}
+catch {
+    $result = [pscustomobject]@{
+        ComputerName = $ComputerName
+        Status = 'Niedostępny'
+        OperatingSystem = ''
+        Version = ''
+        BuildNumber = ''
+        LastBootUpTime = ''
+        Manufacturer = ''
+        Model = ''
+        TotalMemoryGb = 0
+        Processor = ''
+        LogicalProcessors = 0
+        IpAddresses = ''
+        DiskSummary = ''
+        ErrorMessage = $_.Exception.Message
+    }
+}
+
+$result | ConvertTo-Json -Depth 5 -Compress
