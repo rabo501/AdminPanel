@@ -37,6 +37,7 @@ public partial class PowerShellConsoleWindow : Window
             return;
 
         RunButton.IsEnabled = false;
+        CancelButton.IsEnabled = true;
         ExecutionStatus.Text = "Wykonywanie…";
         OutputBox.Clear();
         _executionCancellation = new CancellationTokenSource(TimeSpan.FromMinutes(15));
@@ -66,8 +67,11 @@ public partial class PowerShellConsoleWindow : Window
             _executionCancellation?.Dispose();
             _executionCancellation = null;
             RunButton.IsEnabled = true;
+            CancelButton.IsEnabled = false;
         }
     }
+
+    private void Cancel_Click(object sender, RoutedEventArgs e) => _executionCancellation?.Cancel();
 
     private void Open_Click(object sender, RoutedEventArgs e)
     {
