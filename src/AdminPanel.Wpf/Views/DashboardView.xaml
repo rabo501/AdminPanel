@@ -59,20 +59,22 @@
                     </DataGrid>
                 </GroupBox>
                 <GroupBox Grid.Column="1" Header="Najbliższe okna serwisowe" Padding="8" Margin="8,0,0,0">
-                    <ItemsControl ItemsSource="{Binding UpcomingWindows}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="4,7">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#1E293B"/>
-                                        <TextBlock Text="{Binding StartLocal, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Foreground="#1D4ED8" FontSize="11"/>
-                                        <TextBlock Text="{Binding Scope}" Foreground="#64748B" FontSize="10"/>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="Brak zaplanowanych okien lub nie odświeżono danych." Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    <StackPanel>
+                        <ItemsControl ItemsSource="{Binding UpcomingWindows}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border BorderBrush="#E2E8F0" BorderThickness="0,0,0,1" Padding="4,7">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="#1E293B"/>
+                                            <TextBlock Text="{Binding StartLocal, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Foreground="#1D4ED8" FontSize="11"/>
+                                            <TextBlock Text="{Binding Scope}" Foreground="#64748B" FontSize="10"/>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="Brak zaplanowanych okien lub nie odświeżono danych." Foreground="#94A3B8" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    </StackPanel>
                 </GroupBox>
             </Grid>
 
