@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.IO;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -5,6 +6,14 @@ using AdminPanel.Models;
 using Microsoft.Extensions.Configuration;
 
 namespace AdminPanel.Services;
+
+public sealed record WorkstationScanProgress(
+    int Completed,
+    int Total,
+    string ComputerName,
+    string Phase,
+    int ActiveCount,
+    int MaxConcurrency);
 
 /// <summary>
 /// Odczytowa inwentaryzacja stacji przez CIM/WinRM w bieżącym kontekście Windows.
@@ -33,7 +42,7 @@ public sealed class WorkstationInventoryService
 
     public async Task<IReadOnlyList<WorkstationInventory>> ScanAsync(
         IEnumerable<string> computerNames,
-        IProgress<string>? progress = null,
+        IProgress<WorkstationScanProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
         var names = computerNames
@@ -51,12 +60,19 @@ public sealed class WorkstationInventoryService
 
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-WorkstationInventory.ps1");
         using var semaphore = new SemaphoreSlim(_maxConcurrency, _maxConcurrency);
+        var active = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+        var completed = 0;
+
         var tasks = names.Select(async name =>
         {
             await semaphore.WaitAsync(cancellationToken);
+            active.TryAdd(name, 0);
+            progress?.Report(new WorkstationScanProgress(
+                Volatile.Read(ref completed), names.Length, name, "Skanowanie",
+                active.Count, _maxConcurrency));
+
             try
             {
-                progress?.Report($"Skanowanie: {name}");
                 var result = await _powerShell.RunScriptFileAsync(
                     scriptPath,
                     ["-ComputerName", name],
@@ -101,6 +117,11 @@ public sealed class WorkstationInventoryService
             }
             finally
             {
+                active.TryRemove(name, out _);
+                var finished = Interlocked.Increment(ref completed);
+                progress?.Report(new WorkstationScanProgress(
+                    finished, names.Length, name, "Zakończono",
+                    active.Count, _maxConcurrency));
                 semaphore.Release();
             }
         }).ToArray();
