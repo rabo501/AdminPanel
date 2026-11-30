@@ -110,6 +110,8 @@
 
                         <TextBlock Text="Reset hasła" FontWeight="SemiBold" Foreground="#334155" Margin="0,8,0,5"/>
                         <PasswordBox x:Name="NewPasswordBox" Height="34" Padding="8,5" VerticalContentAlignment="Center"/>
+                        <TextBlock Text="Powtórz nowe hasło" FontSize="11" Foreground="#64748B" Margin="0,6,0,4"/>
+                        <PasswordBox x:Name="NewPasswordConfirmationBox" Height="34" Padding="8,5" VerticalContentAlignment="Center"/>
                         <Button Content="Zresetuj hasło"
                                 Click="ResetPassword_Click" Margin="0,7,0,12" Padding="10,8"/>
 
