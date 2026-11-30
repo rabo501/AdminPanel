@@ -42,6 +42,19 @@ try {
     $totalMemoryGb = [math]::Round(([double]$computer.TotalPhysicalMemory / 1GB), 1)
     $freeMemoryGb = [math]::Round(([double]$os.FreePhysicalMemory * 1KB / 1GB), 1)
 
+    # Sprawdzenie oczekujacego restartu na komputerze docelowym.
+    $rebootPending = [bool](Invoke-Command -ComputerName $ComputerName -ErrorAction Stop -ScriptBlock {
+        $paths = @(
+            'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending',
+            'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired'
+        )
+        foreach ($path in $paths) {
+            if (Test-Path -LiteralPath $path) { return $true }
+        }
+        $sessionManager = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue
+        return ($null -ne $sessionManager.PendingFileRenameOperations)
+    })
+
     $result = [pscustomobject]@{
         ComputerName = $ComputerName
         Status = 'Online'
@@ -51,6 +64,7 @@ try {
         LastBootUpTime = if ($lastBoot) { $lastBoot.ToString('yyyy-MM-dd HH:mm:ss') } else { '' }
         Uptime = $uptime
         CurrentUser = [string]$computer.UserName
+        RebootPending = $rebootPending
         Manufacturer = [string]$computer.Manufacturer
         Model = [string]$computer.Model
         TotalMemoryGb = $totalMemoryGb
@@ -72,6 +86,7 @@ catch {
         LastBootUpTime = ''
         Uptime = ''
         CurrentUser = ''
+        RebootPending = $false
         Manufacturer = ''
         Model = ''
         TotalMemoryGb = 0
