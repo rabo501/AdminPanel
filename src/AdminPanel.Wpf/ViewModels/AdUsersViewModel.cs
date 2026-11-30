@@ -198,7 +198,7 @@ public partial class AdUsersViewModel : ObservableObject
         StatusText = "Tworzenie konta w Active Directory…";
         try
         {
-            await _service.CreateUserAsync(NewUserName, NewUserSam, NewUserUpn,
+            var creationMessage = await _service.CreateUserAsync(NewUserName, NewUserSam, NewUserUpn,
                 SelectedOrganizationalUnit.DistinguishedName, NewUserEmail, NewUserDepartment,
                 NewUserTitle, TemplateSamAccountName, CopyTemplateGroups);
             var createdSam = NewUserSam.Trim();
@@ -207,7 +207,7 @@ public partial class AdUsersViewModel : ObservableObject
             TemplateGroupsSummary = string.Empty;
             CopyTemplateGroups = false;
             await RefreshAfterActionAsync(createdSam);
-            StatusText = $"Utworzono konto {createdSam} jako wyłączone. Ustaw hasło i włącz konto po weryfikacji.";
+            StatusText = creationMessage + " Ustaw hasło i włącz konto po weryfikacji.";
         }
         catch (Exception ex)
         {
