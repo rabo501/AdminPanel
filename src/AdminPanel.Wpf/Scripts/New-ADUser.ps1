@@ -1,0 +1,86 @@
+﻿[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][string]$DomainController
+)
+
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+try {
+    Import-Module ActiveDirectory -ErrorAction Stop
+    $common = @{}
+    if (-not [string]::IsNullOrWhiteSpace($DomainController)) { $common.Server = $DomainController }
+
+    $inputText = if ([Console]::IsInputRedirected) { [Console]::In.ReadToEnd() } else { '' }
+    if ([string]::IsNullOrWhiteSpace($inputText)) { throw 'Brak danych nowego konta.' }
+    $payload = $inputText | ConvertFrom-Json -ErrorAction Stop
+
+    $sam = [string]$payload.SamAccountName
+    $name = [string]$payload.Name
+    $path = [string]$payload.Path
+    if ($sam -notmatch '^[a-zA-Z0-9._-]{1,20}$') { throw 'Login musi mieć 1–20 znaków: litery, cyfry, kropka, podkreślenie lub łącznik.' }
+    if ([string]::IsNullOrWhiteSpace($name)) { throw 'Nazwa użytkownika jest wymagana.' }
+    if ([string]::IsNullOrWhiteSpace($path)) { throw 'Wybierz docelową jednostkę OU.' }
+
+    $existing = Get-ADUser -Filter "SamAccountName -eq '$($sam.Replace("'","''"))'" @common
+    if ($existing) { throw "Konto o loginie $sam już istnieje." }
+    $ou = Get-ADOrganizationalUnit -Identity $path @common -ErrorAction Stop
+
+    $attributes = @{}
+    $template = $null
+    if (-not [string]::IsNullOrWhiteSpace([string]$payload.TemplateIdentity)) {
+        $template = Get-ADUser -Identity ([string]$payload.TemplateIdentity) -Properties Department,Title,Description,physicalDeliveryOfficeName,telephoneNumber,Company @common -ErrorAction Stop
+        $attributes.Department = $template.Department
+        $attributes.Title = $template.Title
+        $attributes.Description = $template.Description
+        $attributes.Office = $template.physicalDeliveryOfficeName
+        $attributes.OfficePhone = $template.telephoneNumber
+        $attributes.Company = $template.Company
+    }
+
+    foreach ($key in @('Department','Title','Description','Office','OfficePhone','Company','EmailAddress')) {
+        $property = $payload.PSObject.Properties[$key]
+        if ($property -and -not [string]::IsNullOrWhiteSpace([string]$property.Value)) { $attributes[$key] = [string]$property.Value }
+    }
+
+    $newParameters = @{
+        Name = $name
+        SamAccountName = $sam
+        Path = $ou.DistinguishedName
+        Enabled = $false
+        OtherAttributes = @{}
+        ErrorAction = 'Stop'
+    }
+    if (-not [string]::IsNullOrWhiteSpace([string]$payload.UserPrincipalName)) { $newParameters.UserPrincipalName = [string]$payload.UserPrincipalName }
+    if ($attributes.EmailAddress) { $newParameters.EmailAddress = $attributes.EmailAddress }
+    foreach ($mapping in @{
+        Department='department'; Title='title'; Description='description'; Office='physicalDeliveryOfficeName';
+        OfficePhone='telephoneNumber'; Company='company'
+    }.GetEnumerator()) {
+        if ($attributes.ContainsKey($mapping.Key) -and -not [string]::IsNullOrWhiteSpace([string]$attributes[$mapping.Key])) {
+            $newParameters.OtherAttributes[$mapping.Value] = [string]$attributes[$mapping.Key]
+        }
+    }
+    if ($common.ContainsKey('Server')) { $newParameters.Server = $common.Server }
+
+    New-ADUser @newParameters
+    $copiedGroups = 0
+    if ($template -and [bool]$payload.CopyGroups) {
+        $groups = @(Get-ADPrincipalGroupMembership -Identity $template @common | Where-Object { $_.GroupScope -ne 'DomainLocal' -or $_.Name -ne 'Domain Users' })
+        foreach ($group in $groups) {
+            Add-ADGroupMember -Identity $group -Members $sam -Confirm:$false @common -ErrorAction Stop
+            $copiedGroups++
+        }
+    }
+
+    [PSCustomObject]@{
+        Success = $true
+        Identity = $sam
+        Message = "Utworzono wyłączone konto $sam w OU $($ou.Name). Nie ustawiono hasła. Skopiowane grupy: $copiedGroups."
+    } | ConvertTo-Json -Compress
+}
+catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 1
+}
