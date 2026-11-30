@@ -7,7 +7,12 @@ namespace AdminPanel.Services;
 public sealed class MaintenanceWindowService
 {
     private readonly DatabaseInitializer _database;
-    public MaintenanceWindowService(DatabaseInitializer database) => _database = database;
+    private readonly AuditLogService _audit;
+    public MaintenanceWindowService(DatabaseInitializer database, AuditLogService audit)
+    {
+        _database = database;
+        _audit = audit;
+    }
 
     private SqliteConnection CreateConnection() => new(new SqliteConnectionStringBuilder
     {
@@ -63,6 +68,12 @@ public sealed class MaintenanceWindowService
         if (item.Id == 0) command.Parameters.AddWithValue("$created", DateTime.UtcNow.ToString("O"));
         else command.Parameters.AddWithValue("$id", item.Id);
         await command.ExecuteNonQueryAsync(ct);
+        await _audit.WriteAsync(
+            item.Id == 0 ? "Utworzenie okna serwisowego" : "Zmiana okna serwisowego",
+            item.Name,
+            "Zapisano",
+            $"Początek: {item.StartLocal:O}; czas: {item.DurationMinutes} min; powtarzanie: {item.Recurrence}; zakres: {item.Scope}; aktywne: {item.IsEnabled}.",
+            CancellationToken.None);
     }
 
     public async Task DeleteAsync(long id, CancellationToken ct = default)
@@ -73,5 +84,6 @@ public sealed class MaintenanceWindowService
         command.CommandText = "DELETE FROM MaintenanceWindows WHERE Id=$id;";
         command.Parameters.AddWithValue("$id", id);
         await command.ExecuteNonQueryAsync(ct);
+        await _audit.WriteAsync("Usunięcie okna serwisowego", id.ToString(), "Usunięto", "Usunięto definicję okna serwisowego.", CancellationToken.None);
     }
 }
