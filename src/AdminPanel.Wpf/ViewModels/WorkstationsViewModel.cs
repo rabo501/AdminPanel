@@ -10,6 +10,7 @@ public partial class WorkstationsViewModel : ObservableObject
 {
     private readonly ActiveDirectoryService _activeDirectory;
     private readonly WorkstationInventoryService _inventoryService;
+    private readonly TaskQueueService _taskQueue;
 
     public ObservableCollection<WorkstationTarget> Workstations { get; } = [];
 
@@ -22,10 +23,11 @@ public partial class WorkstationsViewModel : ObservableObject
     [ObservableProperty] private string scanProgressText = string.Empty;
     [ObservableProperty] private bool isScanProgressVisible;
 
-    public WorkstationsViewModel(ActiveDirectoryService activeDirectory, WorkstationInventoryService inventoryService)
+    public WorkstationsViewModel(ActiveDirectoryService activeDirectory, WorkstationInventoryService inventoryService, TaskQueueService taskQueue)
     {
         _activeDirectory = activeDirectory;
         _inventoryService = inventoryService;
+        _taskQueue = taskQueue;
     }
 
     [RelayCommand]
@@ -82,6 +84,8 @@ public partial class WorkstationsViewModel : ObservableObject
         StatusText = $"Rozpoczynanie inwentaryzacji {selected.Length} stacji…";
         try
         {
+            IReadOnlyList<WorkstationInventory> results = [];
+            long queueTaskId = 0;
             var progress = new Progress<WorkstationScanProgress>(update =>
             {
                 ScanProgress = update.Total == 0 ? 0 : (int)Math.Round(update.Completed * 100.0 / update.Total);
@@ -89,9 +93,21 @@ public partial class WorkstationsViewModel : ObservableObject
                 StatusText = update.Phase == "Skanowanie"
                     ? $"Skanowanie: {update.ComputerName} — aktywne zadania: {update.ActiveCount}/{update.MaxConcurrency}. Zakończono {update.Completed} z {update.Total}."
                     : $"Zakończono: {update.ComputerName}. Postęp {update.Completed} z {update.Total}.";
+                if (queueTaskId > 0)
+                    _ = _taskQueue.UpdateProgressAsync(queueTaskId,
+                        update.Total == 0 ? 0 : (int)Math.Round(update.Completed * 100.0 / update.Total),
+                        $"{update.ComputerName}: {update.Phase}; wykonano {update.Completed}/{update.Total}.");
             });
 
-            var results = await _inventoryService.ScanAsync(selected, progress);
+            await _taskQueue.EnqueueAndWaitAsync(
+                "Inwentaryzacja stacji",
+                $"Inwentaryzacja {selected.Length} stacji",
+                string.Join(", ", selected),
+                async (taskId, cancellationToken) =>
+                {
+                    queueTaskId = taskId;
+                    results = await _inventoryService.ScanAsync(selected, progress, cancellationToken);
+                });
             var byName = results.ToDictionary(x => x.ComputerName, StringComparer.OrdinalIgnoreCase);
             foreach (var workstation in Workstations)
             {
