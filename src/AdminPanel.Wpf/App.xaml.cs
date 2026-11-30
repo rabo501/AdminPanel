@@ -33,9 +33,11 @@ public partial class App : Application
                     services.AddSingleton<DatabaseInitializer>();
                     services.AddSingleton<AuditLogService>();
                     services.AddSingleton<ActiveDirectoryService>();
+                    services.AddSingleton<WorkstationInventoryService>();
                     services.AddSingleton<MainViewModel>();
                     services.AddSingleton<DashboardViewModel>();
                     services.AddSingleton<AdComputersViewModel>();
+                    services.AddSingleton<WorkstationsViewModel>();
                     services.AddSingleton<AuditLogViewModel>();
                     services.AddSingleton<MainWindow>();
                 })
@@ -73,14 +75,8 @@ public partial class App : Application
     {
         if (_host is not null)
         {
-            try
-            {
-                await _host.StopAsync();
-            }
-            finally
-            {
-                _host.Dispose();
-            }
+            try { await _host.StopAsync(); }
+            finally { _host.Dispose(); }
         }
     }
 }
