@@ -21,7 +21,27 @@ public sealed class AdUser
     public string WhenCreated { get; init; } = string.Empty;
     public List<string> Groups { get; init; } = [];
 
-    public string AccountStatus => !Enabled ? "Wyłączone" : LockedOut ? "Zablokowane" : "Aktywne";
+    public string AccountStatus => !Enabled
+        ? (LockedOut ? "Wyłączone / zablokowane" : "Wyłączone")
+        : LockedOut ? "Zablokowane" : "Aktywne";
+    public string PasswordLastSetDisplay => FormatDate(PasswordLastSet, "Nieustawione");
+    public string LastLogonDateDisplay => FormatDate(LastLogonDate, "Brak danych");
+    public string AccountExpirationDateDisplay => FormatDate(AccountExpirationDate, "Bezterminowo");
+    public string WhenCreatedDisplay => FormatDate(WhenCreated, "Brak danych");
+
+    private static string FormatDate(string value, string emptyText)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return emptyText;
+
+        return DateTimeOffset.TryParse(
+            value,
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeLocal,
+            out var parsed)
+            ? parsed.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
+            : value;
+    }
     public string OrganizationalUnit
     {
         get
