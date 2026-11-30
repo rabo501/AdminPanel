@@ -115,6 +115,49 @@
                         <Button Content="Zresetuj hasło"
                                 Click="ResetPassword_Click" Margin="0,7,0,12" Padding="10,8"/>
 
+                        <Separator Margin="0,10,0,10"/>
+                        <TextBlock Text="EDYCJA DANYCH UŻYTKOWNIKA" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
+                        <TextBlock Text="Nazwa wyświetlana" FontSize="11" Foreground="#64748B"/>
+                        <TextBox Text="{Binding EditDisplayName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,5" Padding="6"/>
+                        <TextBlock Text="E-mail" FontSize="11" Foreground="#64748B"/>
+                        <TextBox Text="{Binding EditEmail, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,5" Padding="6"/>
+                        <TextBlock Text="Dział / stanowisko" FontSize="11" Foreground="#64748B"/>
+                        <Grid Margin="0,2,0,5"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding EditDepartment, UpdateSourceTrigger=PropertyChanged}" Padding="6" Margin="0,0,3,0"/>
+                            <TextBox Grid.Column="1" Text="{Binding EditTitle, UpdateSourceTrigger=PropertyChanged}" Padding="6" Margin="3,0,0,0"/>
+                        </Grid>
+                        <TextBlock Text="Opis" FontSize="11" Foreground="#64748B"/>
+                        <TextBox Text="{Binding EditDescription, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,5" Padding="6"/>
+                        <TextBlock Text="Biuro / telefon / firma" FontSize="11" Foreground="#64748B"/>
+                        <Grid Margin="0,2,0,6"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding EditOffice, UpdateSourceTrigger=PropertyChanged}" Padding="6" Margin="0,0,3,0" ToolTip="Biuro"/>
+                            <TextBox Grid.Column="1" Text="{Binding EditPhone, UpdateSourceTrigger=PropertyChanged}" Padding="6" Margin="3,0" ToolTip="Telefon"/>
+                            <TextBox Grid.Column="2" Text="{Binding EditCompany, UpdateSourceTrigger=PropertyChanged}" Padding="6" Margin="3,0,0,0" ToolTip="Firma"/>
+                        </Grid>
+                        <Button Content="Zapisz dane użytkownika" Command="{Binding SavePropertiesCommand}" Margin="0,0,0,10" Padding="10,8"/>
+
+                        <Separator Margin="0,4,0,10"/>
+                        <TextBlock Text="CZŁONKOSTWO W GRUPACH" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,6"/>
+                        <TextBox Text="{Binding GroupName, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,0,0,6" ToolTip="Nazwa grupy lub Distinguished Name"/>
+                        <WrapPanel>
+                            <Button Content="Dodaj do grupy" Command="{Binding AddToGroupCommand}" Margin="0,0,6,6" Padding="9,7"/>
+                            <Button Content="Usuń z grupy" Command="{Binding RemoveFromGroupCommand}" Margin="0,0,6,6" Padding="9,7"/>
+                        </WrapPanel>
+
+                        <Separator Margin="0,4,0,10"/>
+                        <TextBlock Text="HASŁO I WAŻNOŚĆ KONTA" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,6"/>
+                        <WrapPanel>
+                            <Button Content="Wymuś zmianę hasła" Command="{Binding RequirePasswordChangeCommand}" Margin="0,0,6,6" Padding="9,7"/>
+                            <Button Content="Hasło bezterminowe" Command="{Binding SetPasswordNeverExpiresCommand}" Margin="0,0,6,6" Padding="9,7"/>
+                            <Button Content="Hasło wygasa" Command="{Binding SetPasswordExpiresCommand}" Margin="0,0,6,6" Padding="9,7"/>
+                        </WrapPanel>
+                        <TextBlock Text="Wygaśnięcie konta (RRRR-MM-DD)" FontSize="11" Foreground="#64748B" Margin="0,5,0,3"/>
+                        <TextBox Text="{Binding ExpirationDateText, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,0,0,6"/>
+                        <WrapPanel>
+                            <Button Content="Ustaw datę" Command="{Binding SetExpirationCommand}" Margin="0,0,6,6" Padding="9,7"/>
+                            <Button Content="Bez daty wygaśnięcia" Command="{Binding ClearExpirationCommand}" Margin="0,0,6,6" Padding="9,7"/>
+                        </WrapPanel>
+
                         <TextBlock Text="Przenieś do jednostki OU" FontWeight="SemiBold" Foreground="#334155" Margin="0,2,0,5"/>
                         <ComboBox ItemsSource="{Binding OrganizationalUnits}" SelectedItem="{Binding SelectedOrganizationalUnit}"
                                   DisplayMemberPath="DisplayName" Height="34" Padding="6" />
