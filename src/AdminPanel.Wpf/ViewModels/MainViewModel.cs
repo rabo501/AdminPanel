@@ -2,6 +2,7 @@ using System.Security.Principal;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using AdminPanel.Views;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace AdminPanel.ViewModels;
 
@@ -15,6 +16,7 @@ public partial class MainViewModel : ObservableObject
     private readonly AuditLogViewModel _auditLog;
     private readonly MaintenanceWindowsViewModel _maintenanceWindows;
     private readonly TaskQueueViewModel _taskQueue;
+    private readonly IServiceProvider _services;
 
     [ObservableProperty] private object currentView = null!;
     [ObservableProperty] private string pageTitle = "Pulpit główny";
@@ -30,7 +32,7 @@ public partial class MainViewModel : ObservableObject
         WorkstationsViewModel workstations,
         WindowsUpdatesViewModel windowsUpdates,
         AuditLogViewModel auditLog,
-        MaintenanceWindowsViewModel maintenanceWindows, TaskQueueViewModel taskQueue)
+        MaintenanceWindowsViewModel maintenanceWindows, TaskQueueViewModel taskQueue, IServiceProvider services)
     {
         _dashboard = dashboard;
         _adComputers = adComputers;
@@ -40,6 +42,7 @@ public partial class MainViewModel : ObservableObject
         _auditLog = auditLog;
         _maintenanceWindows = maintenanceWindows;
         _taskQueue = taskQueue;
+        _services = services;
         CurrentView = new DashboardView { DataContext = _dashboard };
     }
 
@@ -107,6 +110,15 @@ public partial class MainViewModel : ObservableObject
         await _taskQueue.RefreshCommand.ExecuteAsync(null);
         StatusMessage = _taskQueue.StatusText;
     }
+    [RelayCommand]
+    private void OpenPowerShellConsole()
+    {
+        var window = _services.GetRequiredService<PowerShellConsoleWindow>();
+        window.Owner = Application.Current.MainWindow;
+        window.Show();
+        window.Activate();
+    }
+
     [RelayCommand] private void NavigateLogs() => Navigate("Historia i logi", "Rejestr działań administratora i wyników operacji", new AuditLogView { DataContext = _auditLog });
     [RelayCommand] private void NavigateSettings() => Navigate("Konfiguracja", "Ustawienia połączeń, limitów i zachowania aplikacji", new PlaceholderView("Konfiguracja", "Ustawienia domeny i limitów równoległych zadań zostaną dodane w kolejnych etapach."));
 }
