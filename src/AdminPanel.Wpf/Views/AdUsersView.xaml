@@ -81,7 +81,8 @@
                         <TextBlock Text="{Binding SelectedUser.UserPrincipalName, TargetNullValue=—}" TextWrapping="Wrap" Margin="0,3,0,10"/>
                         <TextBlock Text="Stan hasła" FontWeight="SemiBold" Foreground="#334155"/>
                         <TextBlock Text="{Binding SelectedUser.PasswordLastSet, TargetNullValue=Nieustawione}" Margin="0,3,0,2"/>
-                        <TextBlock Text="{Binding SelectedUser.PasswordExpired, StringFormat='Hasło wygasło: {0}'}" Margin="0,0,0,10"/>
+                        <TextBlock Text="{Binding SelectedUser.PasswordExpired, StringFormat='Hasło wygasło: {0}'}" Margin="0,0,0,2"/>
+                        <TextBlock Text="{Binding SelectedUser.PasswordNeverExpires, StringFormat='Hasło nigdy nie wygasa: {0}'}" Margin="0,0,0,10"/>
                         <TextBlock Text="Ostatnie logowanie" FontWeight="SemiBold" Foreground="#334155"/>
                         <TextBlock Text="{Binding SelectedUser.LastLogonDate, TargetNullValue=Brak danych}" Margin="0,3,0,10"/>
                         <TextBlock Text="Wygaśnięcie konta" FontWeight="SemiBold" Foreground="#334155"/>
