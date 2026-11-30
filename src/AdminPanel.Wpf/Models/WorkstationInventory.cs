@@ -8,9 +8,13 @@ public sealed class WorkstationInventory
     public string Version { get; init; } = string.Empty;
     public string BuildNumber { get; init; } = string.Empty;
     public string LastBootUpTime { get; init; } = string.Empty;
+    public string Uptime { get; init; } = string.Empty;
+    public string CurrentUser { get; init; } = string.Empty;
+    public string SessionStatus => string.IsNullOrWhiteSpace(CurrentUser) ? "Brak użytkownika" : "Zalogowany";
     public string Manufacturer { get; init; } = string.Empty;
     public string Model { get; init; } = string.Empty;
     public double TotalMemoryGb { get; init; }
+    public double FreeMemoryGb { get; init; }
     public string Processor { get; init; } = string.Empty;
     public int LogicalProcessors { get; init; }
     public string IpAddresses { get; init; } = string.Empty;
