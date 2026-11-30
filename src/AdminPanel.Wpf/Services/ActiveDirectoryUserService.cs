@@ -30,6 +30,37 @@ public sealed class ActiveDirectoryUserService
     }
 
 
+
+    public async Task<IReadOnlyList<AdGroup>> SearchGroupsAsync(string searchText, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(searchText);
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADGroups.ps1");
+        var arguments = new List<string> { "-SearchText", searchText.Trim() };
+        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        if (!string.IsNullOrWhiteSpace(domainController))
+        {
+            arguments.Add("-DomainController");
+            arguments.Add(domainController);
+        }
+
+        var result = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken);
+        if (!result.Success)
+        {
+            var message = string.IsNullOrWhiteSpace(result.StandardError)
+                ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
+                : result.StandardError.Trim();
+            await _audit.WriteAsync("Wyszukiwanie grup Active Directory", searchText, "Błąd", message);
+            throw new InvalidOperationException(message);
+        }
+
+        var response = JsonSerializer.Deserialize<AdGroupSearchResult>(
+            result.StandardOutput, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        var groups = response?.Groups ?? [];
+        await _audit.WriteAsync("Wyszukiwanie grup Active Directory", searchText, "Sukces",
+            $"Znaleziono {groups.Count} grup (limit 200).");
+        return groups;
+    }
+
     public async Task CreateUserAsync(
         string name,
         string samAccountName,
