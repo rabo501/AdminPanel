@@ -12,7 +12,11 @@ public sealed class AuditLogView : UserControl
     {
         var root = new DockPanel { Margin = new Thickness(4, 8, 4, 4) };
 
-        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 12) };
+        var header = new DockPanel
+        {
+            LastChildFill = false,
+            Margin = new Thickness(0, 0, 0, 12)
+        };
         var title = new TextBlock
         {
             Text = "Historia operacji",
