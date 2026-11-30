@@ -74,6 +74,12 @@ public sealed class DatabaseInitializer
             CREATE INDEX IF NOT EXISTS IX_MaintenanceWindows_StartLocal
                 ON MaintenanceWindows(StartLocal);
 
+            CREATE TABLE IF NOT EXISTS DashboardSnapshotCache (
+                Id INTEGER PRIMARY KEY CHECK (Id = 1),
+                Payload TEXT NOT NULL,
+                RefreshedAtUtc TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS TaskQueueItems (
                 Id INTEGER PRIMARY KEY AUTOINCREMENT,
                 TaskType TEXT NOT NULL,
