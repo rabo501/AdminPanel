@@ -33,16 +33,28 @@ try {
         Sort-Object -Unique
     )
 
+    $lastBoot = $os.LastBootUpTime
+    $uptime = if ($lastBoot) {
+        $elapsed = New-TimeSpan -Start $lastBoot -End (Get-Date)
+        "$($elapsed.Days)d $($elapsed.Hours)h $($elapsed.Minutes)min"
+    } else { '' }
+
+    $totalMemoryGb = [math]::Round(([double]$computer.TotalPhysicalMemory / 1GB), 1)
+    $freeMemoryGb = [math]::Round(([double]$os.FreePhysicalMemory * 1KB / 1GB), 1)
+
     $result = [pscustomobject]@{
         ComputerName = $ComputerName
         Status = 'Online'
         OperatingSystem = [string]$os.Caption
         Version = [string]$os.Version
         BuildNumber = [string]$os.BuildNumber
-        LastBootUpTime = if ($os.LastBootUpTime) { $os.LastBootUpTime.ToString('yyyy-MM-dd HH:mm:ss') } else { '' }
+        LastBootUpTime = if ($lastBoot) { $lastBoot.ToString('yyyy-MM-dd HH:mm:ss') } else { '' }
+        Uptime = $uptime
+        CurrentUser = [string]$computer.UserName
         Manufacturer = [string]$computer.Manufacturer
         Model = [string]$computer.Model
-        TotalMemoryGb = [math]::Round(([double]$computer.TotalPhysicalMemory / 1GB), 1)
+        TotalMemoryGb = $totalMemoryGb
+        FreeMemoryGb = $freeMemoryGb
         Processor = [string]$processor.Name
         LogicalProcessors = [int]$computer.NumberOfLogicalProcessors
         IpAddresses = ($ipAddresses -join ', ')
@@ -58,9 +70,12 @@ catch {
         Version = ''
         BuildNumber = ''
         LastBootUpTime = ''
+        Uptime = ''
+        CurrentUser = ''
         Manufacturer = ''
         Model = ''
         TotalMemoryGb = 0
+        FreeMemoryGb = 0
         Processor = ''
         LogicalProcessors = 0
         IpAddresses = ''
