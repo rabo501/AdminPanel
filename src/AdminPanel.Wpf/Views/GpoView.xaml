@@ -8,13 +8,17 @@
                 <TextBlock Text="Zasady grupy (GPO)" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
                 <TextBlock Text="Odczyt listy zasad, ich statusu, wersji oraz powiązań z domeną i jednostkami OU. Moduł nie modyfikuje GPO." FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
             </StackPanel>
-            <Button DockPanel.Dock="Right" Content="Odśwież GPO" Command="{Binding RefreshCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Raport ustawień wybranej GPO" Command="{Binding ExportSelectedReportCommand}" Padding="12,8" Margin="0,0,8,0"/>
+                <Button Content="Odśwież GPO" Command="{Binding RefreshCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White"/>
+            </StackPanel>
         </DockPanel>
         <DockPanel Grid.Row="1" Margin="0,0,0,8">
             <TextBlock Text="{Binding DomainText}" Foreground="#475569" VerticalAlignment="Center"/>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <TextBlock Text="Zasady: " Foreground="#64748B"/><TextBlock Text="{Binding GpoCount}" FontWeight="Bold" Margin="0,0,14,0"/>
-                <TextBlock Text="Powiązania: " Foreground="#64748B"/><TextBlock Text="{Binding LinkCount}" FontWeight="Bold"/>
+                <TextBlock Text="Powiązania: " Foreground="#64748B"/><TextBlock Text="{Binding LinkCount}" FontWeight="Bold" Margin="0,0,14,0"/>
+                <TextBlock Text="Bez powiązania: " Foreground="#64748B"/><TextBlock Text="{Binding UnlinkedGpoCount}" FontWeight="Bold" Foreground="#B45309"/>
             </StackPanel>
         </DockPanel>
         <DataGrid Grid.Row="2" ItemsSource="{Binding Gpos}" SelectedItem="{Binding SelectedGpo}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC">
