@@ -20,6 +20,8 @@ public partial class MainViewModel : ObservableObject
     private readonly TaskQueueViewModel _taskQueue;
     private readonly ApplicationSettingsViewModel _settings;
     private readonly EnvironmentCheckViewModel _environmentCheck;
+    private readonly DirectorySecurityViewModel _directorySecurity;
+    private readonly LapsViewModel _laps;
     private readonly IServiceProvider _services;
 
     [ObservableProperty] private object currentView = null!;
@@ -41,6 +43,8 @@ public partial class MainViewModel : ObservableObject
         TaskQueueViewModel taskQueue,
         ApplicationSettingsViewModel settings,
         EnvironmentCheckViewModel environmentCheck,
+        DirectorySecurityViewModel directorySecurity,
+        LapsViewModel laps,
         IServiceProvider services)
     {
         _dashboard = dashboard;
@@ -54,6 +58,8 @@ public partial class MainViewModel : ObservableObject
         _taskQueue = taskQueue;
         _settings = settings;
         _environmentCheck = environmentCheck;
+        _directorySecurity = directorySecurity;
+        _laps = laps;
         _services = services;
         CurrentView = new DashboardView { DataContext = _dashboard };
     }
@@ -153,6 +159,24 @@ public partial class MainViewModel : ObservableObject
 
     [RelayCommand]
     private void NavigateSettings() => Navigate("Konfiguracja", "Ustawienia domeny, jednostek OU, progów alertowych i narzędzi", new ApplicationSettingsView { DataContext = _settings });
+
+    [RelayCommand]
+    private async Task NavigateSecurityAuditAsync()
+    {
+        Navigate("Audyt bezpieczeństwa AD", "Kontrola kont uprzywilejowanych, haseł, Kerberos i nieaktywnych obiektów", new DirectorySecurityView { DataContext = _directorySecurity });
+        if (_directorySecurity.Findings.Count == 0)
+            await _directorySecurity.RunAuditCommand.ExecuteAsync(null);
+        StatusMessage = _directorySecurity.StatusText;
+    }
+
+    [RelayCommand]
+    private async Task NavigateLapsAsync()
+    {
+        Navigate("Windows LAPS", "Stan rotacji haseł administratora lokalnego i kontrolowany odczyt", new LapsView { DataContext = _laps });
+        if (_laps.Computers.Count == 0)
+            await _laps.RefreshCommand.ExecuteAsync(null);
+        StatusMessage = _laps.StatusText;
+    }
 
     [RelayCommand]
     private async Task NavigateEnvironmentCheckAsync()
