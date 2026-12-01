@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet('Enable', 'Disable', 'Move', 'ResetAccount', 'Delete', 'GetRecoveryKeys')]
