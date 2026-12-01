@@ -522,9 +522,7 @@ public partial class WorkstationsViewModel : ObservableObject
         }
         return RunQuickActionOnTargetsAsync(
             "SendMessage",
-            $"Czy wysłać następujący komunikat do zalogowanych użytkowników?
-
-„{RemoteMessageText.Trim()}”",
+            $"Czy wysłać następujący komunikat do zalogowanych użytkowników?\n\n„{RemoteMessageText.Trim()}”",
             true,
             60,
             RemoteMessageText.Trim());
@@ -551,10 +549,7 @@ public partial class WorkstationsViewModel : ObservableObject
         var args = PackageInstallArgs.Trim();
         return RunQuickActionOnTargetsAsync(
             "InstallPackage",
-            $"Czy uruchomić cichą instalację paczki na wybranych stacjach?
-
-Pakiet: {pkg}
-Parametry: {(string.IsNullOrWhiteSpace(args) ? "(domyślne)" : args)}",
+            $"Czy uruchomić cichą instalację paczki na wybranych stacjach?\n\nPakiet: {pkg}\nParametry: {(string.IsNullOrWhiteSpace(args) ? "(domyślne)" : args)}",
             true,
             60,
             args,

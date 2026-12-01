@@ -394,10 +394,7 @@ public partial class ServersViewModel : ObservableObject
         var host = SelectedServer.TargetHost;
         var file = SelectedSmbFile;
         var confirm = MessageBox.Show(
-            $"Czy zamknąć otwarty uchwyt SMB?
-
-Plik: {file.Path}
-Użytkownik: {file.ClientUserName} ({file.ClientComputerName})",
+            $"Czy zamknąć otwarty uchwyt SMB?\n\nPlik: {file.Path}\nUżytkownik: {file.ClientUserName} ({file.ClientComputerName})",
             "Zamknięcie pliku SMB",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning,
