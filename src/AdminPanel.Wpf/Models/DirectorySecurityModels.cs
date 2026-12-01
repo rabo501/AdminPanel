@@ -30,6 +30,7 @@ public sealed class LapsComputerStatus
     public DateTime? ExpirationParsed => DateTime.TryParse(ExpirationDate,
         System.Globalization.CultureInfo.InvariantCulture,
         System.Globalization.DateTimeStyles.AssumeLocal, out var value) ? value : null;
+    public string ExpirationDateDisplay => ExpirationParsed?.ToLocalTime().ToString("dd.MM.yyyy HH:mm") ?? "Brak danych";
     public string Status { get; init; } = string.Empty;
     public string Account { get; init; } = string.Empty;
 }
@@ -40,4 +41,6 @@ public sealed class LapsPasswordResult
     public string Account { get; init; } = string.Empty;
     public string Password { get; init; } = string.Empty;
     public string ExpirationDate { get; init; } = string.Empty;
+    public string ExpirationDateDisplay => DateTime.TryParse(ExpirationDate, System.Globalization.CultureInfo.InvariantCulture,
+        System.Globalization.DateTimeStyles.AssumeLocal, out var value) ? value.ToLocalTime().ToString("dd.MM.yyyy HH:mm") : "Brak danych";
 }
