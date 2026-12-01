@@ -1,0 +1,37 @@
+<UserControl x:Class="AdminPanel.Views.WindowsUpdateComplianceView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="Zgodność aktualizacji Windows" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
+                <TextBlock Text="Raport łączy skan WUA z informacją o oczekującym restarcie. Po restarcie uruchom ponowną weryfikację." FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <CheckBox Content="Uwzględnij serwery" IsChecked="{Binding IncludeServers}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <Button Content="Weryfikuj zgodność" Command="{Binding RefreshCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White" Margin="0,0,8,0"/>
+                <Button Content="Eksport CSV" Command="{Binding ExportCsvCommand}" Padding="12,8"/>
+            </StackPanel>
+        </DockPanel>
+        <WrapPanel Grid.Row="1" Margin="0,0,0,10">
+            <Border Background="White" CornerRadius="7" Padding="12,7" Margin="0,0,8,0"><StackPanel><TextBlock Text="ZGODNE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding CompliantCount}" FontSize="18" FontWeight="Bold" Foreground="#15803D"/></StackPanel></Border>
+            <Border Background="White" CornerRadius="7" Padding="12,7" Margin="0,0,8,0"><StackPanel><TextBlock Text="SPRAWDZONE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ScannedCount}" FontSize="18" FontWeight="Bold"/></StackPanel></Border>
+            <Border Background="White" CornerRadius="7" Padding="12,7" Margin="0,0,8,0"><StackPanel><TextBlock Text="OCZEKUJĄCE AKTUALIZACJE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding UpdatesCount}" FontSize="18" FontWeight="Bold" Foreground="#B45309"/></StackPanel></Border>
+            <Border Background="White" CornerRadius="7" Padding="12,7"><StackPanel><TextBlock Text="WYMAGAJĄ RESTARTU" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding RebootCount}" FontSize="18" FontWeight="Bold" Foreground="#B91C1C"/></StackPanel></Border>
+        </WrapPanel>
+        <DataGrid Grid.Row="2" ItemsSource="{Binding Computers}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Komputer" Binding="{Binding ComputerName}" Width="1.2*"/>
+                <DataGridTextColumn Header="Wynik skanu" Binding="{Binding ScanStatus}" Width="100"/>
+                <DataGridTextColumn Header="Aktualizacje oczekujące" Binding="{Binding PendingUpdates}" Width="130"/>
+                <DataGridCheckBoxColumn Header="Restart wymagany" Binding="{Binding RebootPending}" Width="110"/>
+                <DataGridTextColumn Header="Ostatni skan" Binding="{Binding ScannedAt}" Width="1.2*"/>
+                <DataGridTextColumn Header="Informacja / błąd" Binding="{Binding Details}" Width="2.2*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <Border Grid.Row="3" Background="#EFF6FF" CornerRadius="6" Padding="9" Margin="0,8,0,0">
+            <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap"/>
+        </Border>
+    </Grid>
+</UserControl>
