@@ -83,7 +83,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task NavigateAdAsync()
     {
-        Navigate("Active Directory – komputery", "Zarządzanie kontami komputerów domenowych, OU oraz odczyt BitLocker / LAPS", new AdComputersView { DataContext = _adComputers });
+        Navigate("Active Directory – komputery", "Zarządzanie kontami komputerów domenowych, OU oraz odczyt kluczy BitLocker", new AdComputersView { DataContext = _adComputers });
         await _adComputers.RefreshDataAsync();
         StatusMessage = _adComputers.StatusText;
     }
