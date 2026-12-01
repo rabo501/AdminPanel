@@ -26,7 +26,7 @@
      <Button Content="Pokaż hasło LAPS" Command="{Binding RevealPasswordCommand}" Padding="12,9" Background="#B45309"/>
      <TextBlock Text="{Binding RevealedPassword.Account, StringFormat='Konto: {0}'}" Margin="0,12,0,4" FontWeight="SemiBold"/>
      <TextBox Text="{Binding RevealedPassword.Password, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="14" Padding="8" TextWrapping="Wrap" MinHeight="44"/>
-     <TextBlock Text="{Binding RevealedPassword.ExpirationDate, StringFormat='Rotacja: {0}'}" Margin="0,6,0,0" Foreground="#64748B"/>
+     <TextBlock Text="{Binding RevealedPassword.ExpirationDateDisplay, StringFormat='Rotacja: {0}'}" Margin="0,6,0,0" Foreground="#64748B"/>
      <Button Content="Wyczyść sekret" Command="{Binding ClearSecretCommand}" Margin="0,10,0,0" Padding="10,7"/>
     </StackPanel>
    </Border>
