@@ -13,7 +13,7 @@
     <DataGrid.Columns>
      <DataGridTextColumn Header="Komputer" Binding="{Binding ComputerName}" Width="1.2*"/>
      <DataGridTextColumn Header="Typ" Binding="{Binding LapsType}" Width="*"/>
-     <DataGridTextColumn Header="Wygaśnięcie" Binding="{Binding ExpirationDate, StringFormat={}{0:dd.MM.yyyy HH:mm}}" Width="*"/>
+     <DataGridTextColumn Header="Wygaśnięcie" Binding="{Binding ExpirationDateDisplay}" Width="*"/>
      <DataGridTextColumn Header="Stan" Binding="{Binding Status}" Width="*"/>
     </DataGrid.Columns>
    </DataGrid>
