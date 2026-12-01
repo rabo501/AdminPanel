@@ -44,6 +44,8 @@ public partial class App : Application
                     services.AddSingleton<DirectorySecurityService>();
                     services.AddSingleton<ActiveDirectoryUserService>();
                     services.AddSingleton<WorkstationInventoryService>();
+                    services.AddSingleton<WorkstationMonitoringService>();
+                    services.AddSingleton<GpoInventoryService>();
                     services.AddSingleton<WorkstationActionService>();
                     services.AddSingleton<ServerManagementService>();
                     services.AddSingleton<WindowsUpdateService>();
@@ -61,6 +63,9 @@ public partial class App : Application
                     services.AddSingleton<LapsViewModel>();
                     services.AddSingleton<AdUsersViewModel>();
                     services.AddSingleton<WorkstationsViewModel>();
+                    services.AddSingleton<MonitoringViewModel>();
+                    services.AddSingleton<GpoViewModel>();
+                    services.AddSingleton<WindowsUpdateComplianceViewModel>();
                     services.AddSingleton<ServersViewModel>();
                     services.AddSingleton<WindowsUpdatesViewModel>();
                     services.AddSingleton<AuditLogViewModel>();
