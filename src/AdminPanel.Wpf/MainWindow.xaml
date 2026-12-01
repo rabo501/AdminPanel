@@ -19,6 +19,7 @@
                     <TextBlock Text="Zarządzanie infrastrukturą IT" Foreground="#AAB8CC" FontSize="11" Margin="0,5,0,0"/>
                 </StackPanel>
 
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
                     <TextBlock Text="OBSZAR ROBOCZY" Foreground="#8291A8" FontSize="10" FontWeight="Bold" Margin="22,0,0,10"/>
                     <Button Content="  Pulpit główny" Command="{Binding NavigateDashboardCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="#263852"/>
@@ -41,6 +42,7 @@
                     <Button Content="  Konfiguracja" Command="{Binding NavigateSettingsCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Stan środowiska" Command="{Binding NavigateEnvironmentCheckCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                 </StackPanel>
+                </ScrollViewer>
 
                 <Border DockPanel.Dock="Bottom" Margin="18" Padding="12" Background="#223149" CornerRadius="8">
                     <StackPanel>
