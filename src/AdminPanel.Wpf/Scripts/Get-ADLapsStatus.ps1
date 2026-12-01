@@ -19,6 +19,8 @@ try {
     # Odczytujemy je oddzielnie, aby brak jednego rozszerzenia schematu nie blokował całego raportu.
     $windowsExpiration = @{}
     $legacyExpiration = @{}
+    $modernReadOk = $false
+    $legacyReadOk = $false
     $modernParams = @{ Filter = '*'; Properties = @('msLAPS-PasswordExpirationTime'); ErrorAction = 'Stop' }
     $legacyParams = @{ Filter = '*'; Properties = @('ms-Mcs-AdmPwdExpirationTime'); ErrorAction = 'Stop' }
     if ($baseParams.ContainsKey('Server')) {
@@ -30,6 +32,7 @@ try {
         $legacyParams.SearchBase = $baseParams.SearchBase
     }
     try {
+        $modernReadOk = $true
         foreach ($item in @(Get-ADComputer @modernParams)) {
             if ($item.'msLAPS-PasswordExpirationTime') {
                 $windowsExpiration[$item.DistinguishedName] = [int64]$item.'msLAPS-PasswordExpirationTime'
@@ -37,6 +40,7 @@ try {
         }
     } catch { }
     try {
+        $legacyReadOk = $true
         foreach ($item in @(Get-ADComputer @legacyParams)) {
             if ($item.'ms-Mcs-AdmPwdExpirationTime') {
                 $legacyExpiration[$item.DistinguishedName] = [int64]$item.'ms-Mcs-AdmPwdExpirationTime'
@@ -46,7 +50,7 @@ try {
 
     $now = Get-Date
     $items = @($baseComputers | ForEach-Object {
-        $type = 'Brak danych LAPS'
+        $type = if (-not $modernReadOk -and -not $legacyReadOk) { 'Błąd odczytu schematu/uprawnień' } else { 'Brak danych LAPS' }
         $expiration = $null
         $dn = [string]$_.DistinguishedName
         if ($windowsExpiration.ContainsKey($dn)) {
@@ -56,7 +60,7 @@ try {
             $type = 'Legacy LAPS'
             $expiration = [DateTime]::FromFileTime($legacyExpiration[$dn])
         }
-        $status = if (-not $expiration) { 'Brak danych' } elseif ($expiration -le $now) { 'Wygasło' } elseif ($expiration -le $now.AddDays(7)) { 'Wkrótce wygasa' } else { 'Aktualne' }
+        $status = if (-not $modernReadOk -and -not $legacyReadOk) { 'Nie można odczytać' } elseif (-not $expiration) { 'Brak danych' } elseif ($expiration -le $now) { 'Wygasło' } elseif ($expiration -le $now.AddDays(7)) { 'Wkrótce wygasa' } else { 'Aktualne' }
         [pscustomobject]@{
             ComputerName = [string]$_.Name
             DistinguishedName = $dn
