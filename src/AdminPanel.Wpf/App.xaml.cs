@@ -41,6 +41,7 @@ public partial class App : Application
                     services.AddSingleton<PowerShellSnippetService>();
                     services.AddSingleton<UserTemplateService>();
                     services.AddSingleton<ActiveDirectoryService>();
+                    services.AddSingleton<DirectorySecurityService>();
                     services.AddSingleton<ActiveDirectoryUserService>();
                     services.AddSingleton<WorkstationInventoryService>();
                     services.AddSingleton<WorkstationActionService>();
@@ -56,6 +57,8 @@ public partial class App : Application
                     services.AddSingleton<MainViewModel>();
                     services.AddSingleton<DashboardViewModel>();
                     services.AddSingleton<AdComputersViewModel>();
+                    services.AddSingleton<DirectorySecurityViewModel>();
+                    services.AddSingleton<LapsViewModel>();
                     services.AddSingleton<AdUsersViewModel>();
                     services.AddSingleton<WorkstationsViewModel>();
                     services.AddSingleton<ServersViewModel>();
