@@ -265,7 +265,7 @@ public partial class WorkstationsViewModel : ObservableObject
     private Task ShutdownSelectedAsync() => RunQuickActionOnTargetsAsync("Shutdown", "Czy wyłączyć wybrane stacje (opóźnienie 60s)?", true, 60);
 
     [RelayCommand]
-    private Task GpUpdateSelectedAsync() => RunQuickActionOnTargetsAsync("GpUpdate", "Czy wymusić gpupdate /force na wybranych stacjach?", false);
+    private Task GpUpdateSelectedAsync() => RunQuickActionOnTargetsAsync("GpUpdate", "Czy wymusić gpupdate /force na wybranych stacjach?", true);
 
     [RelayCommand]
     private Task ClearCacheSelectedAsync() => RunQuickActionOnTargetsAsync("ClearTempCache", "Czy wyczyścić Windows\\Temp oraz cache Windows Update na wybranych stacjach?", true);
