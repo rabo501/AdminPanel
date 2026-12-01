@@ -13,6 +13,9 @@ public partial class MainViewModel : ObservableObject
     private readonly AdComputersViewModel _adComputers;
     private readonly AdUsersViewModel _adUsers;
     private readonly WorkstationsViewModel _workstations;
+    private readonly MonitoringViewModel _monitoring;
+    private readonly GpoViewModel _gpo;
+    private readonly WindowsUpdateComplianceViewModel _updateCompliance;
     private readonly ServersViewModel _servers;
     private readonly WindowsUpdatesViewModel _windowsUpdates;
     private readonly AuditLogViewModel _auditLog;
@@ -36,6 +39,9 @@ public partial class MainViewModel : ObservableObject
         AdComputersViewModel adComputers,
         AdUsersViewModel adUsers,
         WorkstationsViewModel workstations,
+        MonitoringViewModel monitoring,
+        GpoViewModel gpo,
+        WindowsUpdateComplianceViewModel updateCompliance,
         ServersViewModel servers,
         WindowsUpdatesViewModel windowsUpdates,
         AuditLogViewModel auditLog,
@@ -51,6 +57,9 @@ public partial class MainViewModel : ObservableObject
         _adComputers = adComputers;
         _adUsers = adUsers;
         _workstations = workstations;
+        _monitoring = monitoring;
+        _gpo = gpo;
+        _updateCompliance = updateCompliance;
         _servers = servers;
         _windowsUpdates = windowsUpdates;
         _auditLog = auditLog;
@@ -119,6 +128,34 @@ public partial class MainViewModel : ObservableObject
         if (_windowsUpdates.Computers.Count == 0)
             await _windowsUpdates.LoadFromAdCommand.ExecuteAsync(null);
         StatusMessage = _windowsUpdates.StatusText;
+    }
+
+
+    [RelayCommand]
+    private async Task NavigateMonitoringAsync()
+    {
+        Navigate("Monitoring infrastruktury", "Bieżący odczyt zasobów, dysków, usług i zdarzeń stacji roboczych", new MonitoringView { DataContext = _monitoring });
+        if (_monitoring.Results.Count == 0)
+            await _monitoring.RefreshCommand.ExecuteAsync(null);
+        StatusMessage = _monitoring.StatusText;
+    }
+
+    [RelayCommand]
+    private async Task NavigateGpoAsync()
+    {
+        Navigate("Zasady grupy (GPO)", "Odczyt zasad domenowych i ich powiązań z jednostkami OU", new GpoView { DataContext = _gpo });
+        if (_gpo.Gpos.Count == 0)
+            await _gpo.RefreshCommand.ExecuteAsync(null);
+        StatusMessage = _gpo.StatusText;
+    }
+
+    [RelayCommand]
+    private async Task NavigateUpdateComplianceAsync()
+    {
+        Navigate("Zgodność Windows Update", "Raport aktualizacji oczekujących i wymaganych restartów", new WindowsUpdateComplianceView { DataContext = _updateCompliance });
+        if (_updateCompliance.Computers.Count == 0)
+            await _updateCompliance.RefreshCommand.ExecuteAsync(null);
+        StatusMessage = _updateCompliance.StatusText;
     }
 
     [RelayCommand]
