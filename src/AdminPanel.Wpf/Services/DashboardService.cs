@@ -180,3 +180,5 @@ public sealed record DashboardSnapshot(
     int ExpiredPasswordsCount = 0,
     int ExpiringCertificatesCount = 0,
     IReadOnlyList<ExpiryAlertItem>? ExpiryAlerts = null);
+
+public sealed record UpcomingMaintenanceWindow(string Name, DateTime StartLocal, int DurationMinutes, string Scope);
