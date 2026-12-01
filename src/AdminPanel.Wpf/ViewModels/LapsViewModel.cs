@@ -81,7 +81,7 @@ public partial class LapsViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void ClearSecret()
+    public void ClearSecret()
     {
         _secretTimeout?.Cancel();
         _secretTimeout?.Dispose();
