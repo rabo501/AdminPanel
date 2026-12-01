@@ -142,7 +142,7 @@ public sealed class ActiveDirectoryService
             var err = string.IsNullOrWhiteSpace(result.StandardError)
                 ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
                 : result.StandardError.Trim();
-            await _audit.WriteAsync("Odczyt kluczy BitLocker/LAPS", computerName, "Błąd", err, CancellationToken.None);
+            await _audit.WriteAsync("Odczyt kluczy odzyskiwania BitLocker", computerName, "Błąd", err, CancellationToken.None);
             throw new InvalidOperationException(err);
         }
 
@@ -153,7 +153,7 @@ public sealed class ActiveDirectoryService
             "Odczyt kluczy BitLocker/LAPS",
             computerName,
             "Sukces",
-            $"{info.BitLockerSummary}; LAPS: {(string.IsNullOrWhiteSpace(info.LapsPassword) ? "brak" : "odczytano")}.",
+            info.BitLockerSummary,
             CancellationToken.None);
 
         return info;
