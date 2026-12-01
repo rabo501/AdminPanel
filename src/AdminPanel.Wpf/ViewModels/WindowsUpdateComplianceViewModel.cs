@@ -55,21 +55,24 @@ public partial class WindowsUpdateComplianceViewModel : ObservableObject
             foreach (var scan in updateResults.OrderBy(x => x.ComputerName, StringComparer.OrdinalIgnoreCase))
             {
                 inventory.TryGetValue(scan.ComputerName, out var pc);
-                var isCurrent = scan.Status == "Online" && scan.UpdateCount == 0 && pc?.RebootPending != true;
+                var rebootCheckSucceeded = pc?.Status == "Online";
+                var isCurrent = scan.Status == "Online" && rebootCheckSucceeded && scan.UpdateCount == 0 && pc?.RebootPending != true;
                 Computers.Add(new WindowsUpdateComplianceItem
                 {
                     ComputerName = scan.ComputerName,
                     ScanStatus = scan.Status,
                     PendingUpdates = scan.UpdateCount,
+                    RebootCheckSucceeded = rebootCheckSucceeded,
                     RebootPending = pc?.RebootPending == true,
                     ScannedAt = scan.ScannedAt,
                     Details = !string.IsNullOrWhiteSpace(scan.ErrorMessage) ? scan.ErrorMessage :
                         !string.IsNullOrWhiteSpace(scan.WarningMessage) ? scan.WarningMessage :
+                        !rebootCheckSucceeded ? "Nie udało się potwierdzić stanu restartu." :
                         isCurrent ? "Aktualny – brak oczekujących aktualizacji i restartu." : string.Empty
                 });
             }
-            ScannedCount = Computers.Count(x => x.ScanStatus == "Online");
-            CompliantCount = Computers.Count(x => x.ScanStatus == "Online" && x.PendingUpdates == 0 && !x.RebootPending);
+            ScannedCount = Computers.Count(x => x.ScanStatus == "Online" && x.RebootCheckSucceeded);
+            CompliantCount = Computers.Count(x => x.ScanStatus == "Online" && x.RebootCheckSucceeded && x.PendingUpdates == 0 && !x.RebootPending);
             UpdatesCount = Computers.Sum(x => x.PendingUpdates);
             RebootCount = Computers.Count(x => x.RebootPending);
             StatusText = $"Raport zgodności: {CompliantCount}/{ScannedCount} komputerów zgodnych; {UpdatesCount} oczekujących aktualizacji; {RebootCount} wymagających restartu. Dane są aktualną migawką – ponów skan po restarcie, aby potwierdzić zgodność.";
@@ -90,10 +93,10 @@ public partial class WindowsUpdateComplianceViewModel : ObservableObject
         };
         if (dialog.ShowDialog() != true) return;
         static string Csv(string? value) => "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
-        var lines = new List<string> { "Komputer;Status skanu;Oczekujące aktualizacje;Wymagany restart;Czas skanu;Szczegóły" };
+        var lines = new List<string> { "Komputer;Status skanu;Oczekujące aktualizacje;Weryfikacja restartu;Wymagany restart;Czas skanu;Szczegóły" };
         lines.AddRange(Computers.Select(x => string.Join(";", Csv(x.ComputerName), Csv(x.ScanStatus),
-            x.PendingUpdates.ToString(System.Globalization.CultureInfo.InvariantCulture), Csv(x.RebootPending ? "Tak" : "Nie"),
-            Csv(x.ScannedAt), Csv(x.Details))));
+            x.PendingUpdates.ToString(System.Globalization.CultureInfo.InvariantCulture), Csv(x.RebootCheckSucceeded ? "Sprawdzono" : "Niepotwierdzono"),
+            Csv(x.RebootPending ? "Tak" : "Nie"), Csv(x.ScannedAt), Csv(x.Details))));
         try
         {
             await File.WriteAllTextAsync(dialog.FileName, "\uFEFF" + string.Join(Environment.NewLine, lines), System.Text.Encoding.UTF8);
