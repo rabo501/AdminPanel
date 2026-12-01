@@ -41,7 +41,7 @@ try {
 
     $missing = @()
     foreach ($name in $expected) {
-        if ($currentMap.ContainsKey($name) -and $currentMap[$name] -ne 'Running') {
+        if (-not $currentMap.ContainsKey($name) -or $currentMap[$name] -ne 'Running') {
             $missing += $name
         }
     }
