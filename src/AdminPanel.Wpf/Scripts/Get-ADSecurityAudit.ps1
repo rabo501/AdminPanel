@@ -18,7 +18,7 @@ try {
     $cutoff = $now.AddDays(-[Math]::Max(14, $InactiveDays))
     $findings = New-Object System.Collections.Generic.List[object]
 
-    $userParams = @{ Filter = '*'; Properties = @('Enabled','LastLogonDate','PasswordNeverExpires','PasswordNotRequired','DoesNotRequirePreAuth','adminCount','PasswordLastSet'); ErrorAction = 'Stop' }
+    $userParams = @{ Filter = '*'; Properties = @('Enabled','LastLogonDate','PasswordNeverExpires','PasswordNotRequired','DoesNotRequirePreAuth','adminCount','PasswordLastSet','TrustedForDelegation','TrustedToAuthForDelegation','msDS-AllowedToDelegateTo'); ErrorAction = 'Stop' }
     if ($common.ContainsKey('Server')) { $userParams.Server = $common.Server }
     if (-not [string]::IsNullOrWhiteSpace($SearchBase)) { $userParams.SearchBase = $SearchBase }
     $users = @(Get-ADUser @userParams)
@@ -38,16 +38,28 @@ try {
         if ($u.DoesNotRequirePreAuth) {
             $findings.Add([pscustomobject]@{ Severity='Wysoki'; Category='Kerberos'; Target=$u.SamAccountName; Description='Konto nie wymaga preautoryzacji Kerberos (AS-REP Roasting).'; Recommendation='Usuń wyjątek, jeśli nie jest wymagany przez aplikację.' })
         }
+        if ($u.TrustedForDelegation -or $u.TrustedToAuthForDelegation) {
+            $findings.Add([pscustomobject]@{ Severity='Krytyczny'; Category='Delegowanie Kerberos'; Target=$u.SamAccountName; Description='Konto użytkownika ma włączone delegowanie Kerberos bez ograniczeń lub delegowanie protokołu.'; Recommendation='Zweryfikuj wymagania aplikacji; preferuj delegowanie ograniczone lub zasoby zarządzane.' })
+        }
+        if (@($u.'msDS-AllowedToDelegateTo').Count -gt 0) {
+            $findings.Add([pscustomobject]@{ Severity='Wysoki'; Category='Delegowanie Kerberos'; Target=$u.SamAccountName; Description='Konto ma skonfigurowane cele delegowania Kerberos.'; Recommendation='Zweryfikuj listę SPN i ogranicz ją do niezbędnych usług.' })
+        }
         if ([int]$u.adminCount -eq 1) {
             $findings.Add([pscustomobject]@{ Severity='Informacja'; Category='Uprawnienia uprzywilejowane'; Target=$u.SamAccountName; Description='adminCount=1 wskazuje na bieżące lub historyczne członkostwo w chronionej grupie.'; Recommendation='Zweryfikuj rzeczywiste członkostwo i delegacje; adminCount sam w sobie nie potwierdza aktywnych uprawnień.' })
         }
     }
 
-    $computerParams = @{ Filter = '*'; Properties = @('Enabled','LastLogonDate','OperatingSystem'); ErrorAction = 'Stop' }
+    $computerParams = @{ Filter = '*'; Properties = @('Enabled','LastLogonDate','OperatingSystem','TrustedForDelegation','TrustedToAuthForDelegation','msDS-AllowedToDelegateTo'); ErrorAction = 'Stop' }
     if ($common.ContainsKey('Server')) { $computerParams.Server = $common.Server }
     if (-not [string]::IsNullOrWhiteSpace($SearchBase)) { $computerParams.SearchBase = $SearchBase }
     foreach ($c in @(Get-ADComputer @computerParams)) {
         if (-not $c.Enabled) { continue }
+        if ($c.TrustedForDelegation -or $c.TrustedToAuthForDelegation) {
+            $findings.Add([pscustomobject]@{ Severity='Krytyczny'; Category='Delegowanie Kerberos'; Target=$c.Name; Description='Konto komputera ma włączone delegowanie Kerberos bez ograniczeń lub delegowanie protokołu.'; Recommendation='Zweryfikuj usługę i ogranicz delegowanie do wymaganych zasobów.' })
+        }
+        if (@($c.'msDS-AllowedToDelegateTo').Count -gt 0) {
+            $findings.Add([pscustomobject]@{ Severity='Wysoki'; Category='Delegowanie Kerberos'; Target=$c.Name; Description='Konto komputera ma skonfigurowane cele delegowania Kerberos.'; Recommendation='Zweryfikuj listę SPN i usuń niepotrzebne wpisy delegowania.' })
+        }
         if (-not $c.LastLogonDate -or $c.LastLogonDate -lt $cutoff) {
             $last = if ($c.LastLogonDate) { $c.LastLogonDate.ToString('yyyy-MM-dd') } else { 'nigdy/brak danych' }
             $findings.Add([pscustomobject]@{ Severity='Średni'; Category='Nieaktywne konto komputera'; Target=$c.Name; Description="Aktywne konto komputera nie logowało się od co najmniej $InactiveDays dni (ostatnie logowanie: $last)."; Recommendation='Zweryfikuj urządzenie przed wyłączeniem lub usunięciem obiektu.' })
