@@ -10,29 +10,56 @@ $ProgressPreference = 'SilentlyContinue'
 
 try {
     Import-Module ActiveDirectory -ErrorAction Stop
-    $params = @{
-        Filter = '*'
-        Properties = @('Enabled','DNSHostName','msLAPS-PasswordExpirationTime','ms-Mcs-AdmPwdExpirationTime')
-        ErrorAction = 'Stop'
+    $baseParams = @{ Filter = '*'; Properties = @('Enabled','DistinguishedName'); ErrorAction = 'Stop' }
+    if (-not [string]::IsNullOrWhiteSpace($DomainController)) { $baseParams.Server = $DomainController }
+    if (-not [string]::IsNullOrWhiteSpace($SearchBase)) { $baseParams.SearchBase = $SearchBase }
+    $baseComputers = @(Get-ADComputer @baseParams | Where-Object Enabled)
+
+    # Atrybuty Windows LAPS i legacy LAPS mogą nie istnieć równocześnie w schemacie.
+    # Odczytujemy je oddzielnie, aby brak jednego rozszerzenia schematu nie blokował całego raportu.
+    $windowsExpiration = @{}
+    $legacyExpiration = @{}
+    $modernParams = @{ Filter = '*'; Properties = @('msLAPS-PasswordExpirationTime'); ErrorAction = 'Stop' }
+    $legacyParams = @{ Filter = '*'; Properties = @('ms-Mcs-AdmPwdExpirationTime'); ErrorAction = 'Stop' }
+    if ($baseParams.ContainsKey('Server')) {
+        $modernParams.Server = $baseParams.Server
+        $legacyParams.Server = $baseParams.Server
     }
-    if (-not [string]::IsNullOrWhiteSpace($DomainController)) { $params.Server = $DomainController }
-    if (-not [string]::IsNullOrWhiteSpace($SearchBase)) { $params.SearchBase = $SearchBase }
+    if ($baseParams.ContainsKey('SearchBase')) {
+        $modernParams.SearchBase = $baseParams.SearchBase
+        $legacyParams.SearchBase = $baseParams.SearchBase
+    }
+    try {
+        foreach ($item in @(Get-ADComputer @modernParams)) {
+            if ($item.'msLAPS-PasswordExpirationTime') {
+                $windowsExpiration[$item.DistinguishedName] = [int64]$item.'msLAPS-PasswordExpirationTime'
+            }
+        }
+    } catch { }
+    try {
+        foreach ($item in @(Get-ADComputer @legacyParams)) {
+            if ($item.'ms-Mcs-AdmPwdExpirationTime') {
+                $legacyExpiration[$item.DistinguishedName] = [int64]$item.'ms-Mcs-AdmPwdExpirationTime'
+            }
+        }
+    } catch { }
 
     $now = Get-Date
-    $items = @(Get-ADComputer @params | Where-Object Enabled | ForEach-Object {
+    $items = @($baseComputers | ForEach-Object {
         $type = 'Brak danych LAPS'
         $expiration = $null
-        if ($_.'msLAPS-PasswordExpirationTime') {
+        $dn = [string]$_.DistinguishedName
+        if ($windowsExpiration.ContainsKey($dn)) {
             $type = 'Windows LAPS'
-            $expiration = [DateTime]::FromFileTime([int64]$_.'msLAPS-PasswordExpirationTime')
-        } elseif ($_.'ms-Mcs-AdmPwdExpirationTime') {
+            $expiration = [DateTime]::FromFileTime($windowsExpiration[$dn])
+        } elseif ($legacyExpiration.ContainsKey($dn)) {
             $type = 'Legacy LAPS'
-            $expiration = [DateTime]::FromFileTime([int64]$_.'ms-Mcs-AdmPwdExpirationTime')
+            $expiration = [DateTime]::FromFileTime($legacyExpiration[$dn])
         }
         $status = if (-not $expiration) { 'Brak danych' } elseif ($expiration -le $now) { 'Wygasło' } elseif ($expiration -le $now.AddDays(7)) { 'Wkrótce wygasa' } else { 'Aktualne' }
         [pscustomobject]@{
             ComputerName = [string]$_.Name
-            DistinguishedName = [string]$_.DistinguishedName
+            DistinguishedName = $dn
             LapsType = $type
             ExpirationDate = if ($expiration) { $expiration.ToString('o') } else { '' }
             Status = $status
