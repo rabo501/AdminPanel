@@ -6,6 +6,8 @@ using Microsoft.Extensions.Configuration;
 
 namespace AdminPanel.Services;
 
+public sealed record WorkstationMonitoringProgress(int Completed, int Total, string ComputerName, int ActiveCount, int MaxConcurrency);
+
 /// <summary>Odczytowy monitoring zasobów, dysków, wybranych usług i zdarzeń stacji.</summary>
 public sealed class WorkstationMonitoringService
 {
@@ -23,15 +25,19 @@ public sealed class WorkstationMonitoringService
         _diskThreshold = int.TryParse(configuration["Alerts:DiskWarningThresholdPercent"], out var threshold) ? Math.Clamp(threshold, 5, 50) : 15;
     }
 
-    public async Task<IReadOnlyList<WorkstationMonitoringResult>> ScanAsync(IEnumerable<string> computerNames, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<WorkstationMonitoringResult>> ScanAsync(IEnumerable<string> computerNames, IProgress<WorkstationMonitoringProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         var names = computerNames.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (names.Length == 0) return [];
         using var semaphore = new SemaphoreSlim(_maxConcurrency, _maxConcurrency);
+        var active = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+        var completed = 0;
         var tasks = names.Select(async host =>
         {
             await semaphore.WaitAsync(cancellationToken);
+            active.TryAdd(host, 0);
+            progress?.Report(new WorkstationMonitoringProgress(Volatile.Read(ref completed), names.Length, host, active.Count, _maxConcurrency));
             try
             {
                 var path = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-WorkstationMonitoring.ps1");
@@ -45,7 +51,13 @@ public sealed class WorkstationMonitoringService
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { return new WorkstationMonitoringResult { ComputerName = host, Status = "Błąd", ErrorMessage = ex.Message }; }
-            finally { semaphore.Release(); }
+            finally
+            {
+                active.TryRemove(host, out _);
+                var finished = Interlocked.Increment(ref completed);
+                progress?.Report(new WorkstationMonitoringProgress(finished, names.Length, host, active.Count, _maxConcurrency));
+                semaphore.Release();
+            }
         }).ToArray();
 
         var results = await Task.WhenAll(tasks);
