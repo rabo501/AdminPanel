@@ -14,6 +14,7 @@ public sealed class WorkstationMonitoringResult
     public List<ServiceMonitoringInfo> Services { get; init; } = [];
     public int CriticalEvents24h { get; init; }
     public string ErrorMessage { get; init; } = string.Empty;
+    public bool HasWarning => !Success || CpuLoadPercent >= 90 || MemoryUsedPercent >= 90 || CriticalEvents24h > 0 || Disks.Any(x => x.IsWarning) || Services.Any(x => x.IsWarning);
     public string DiskSummary => string.Join("; ", Disks.Select(x => $"{x.DeviceId}: {x.FreePercent:N0}% wolne"));
 }
 
