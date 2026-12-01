@@ -2,10 +2,6 @@ using AdminPanel.Models;
 
 namespace AdminPanel.Services;
 
-/// <summary>
-/// Zbiera aktualny obraz infrastruktury na potrzeby pulpitu. Skanowanie jest
-/// uruchamiane jawnie przez administratora, nie w tle przy każdym odświeżeniu widoku.
-/// </summary>
 public sealed class DashboardService
 {
     private readonly ActiveDirectoryService _activeDirectory;
@@ -37,24 +33,33 @@ public sealed class DashboardService
     public async Task<DashboardSnapshot> RefreshAsync(CancellationToken cancellationToken = default)
     {
         var directory = await _activeDirectory.GetComputersAsync(cancellationToken);
-        var targets = directory.Computers
+        var enabledComputers = directory.Computers
             .Where(x => x.Enabled && !string.IsNullOrWhiteSpace(x.DnsHostName))
+            .ToArray();
+
+        var serverHosts = new HashSet<string>(
+            enabledComputers.Where(x => x.IsServer).Select(x => x.DnsHostName),
+            StringComparer.OrdinalIgnoreCase);
+
+        var targets = enabledComputers
             .Select(x => x.DnsHostName)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        // Skanowania wykonujemy kolejno, aby łączna liczba zdalnych sesji
-        // nie przekraczała skonfigurowanego limitu równoległości.
         var inventory = await _inventory.ScanAsync(targets, cancellationToken: cancellationToken);
         var updates = await _updates.ScanAsync(targets, cancellationToken: cancellationToken);
         var recent = await _audit.GetRecentAsync(10, cancellationToken);
         var windows = await _maintenance.GetAllAsync(cancellationToken);
+
         var upcoming = windows.Select(x => new { Window = x, Next = x.NextOccurrence })
             .Where(x => x.Next.HasValue)
             .OrderBy(x => x.Next)
             .Take(5)
             .Select(x => new UpcomingMaintenanceWindow(x.Window.Name, x.Next!.Value, x.Window.DurationMinutes, x.Window.Scope))
             .ToArray();
+
+        var totalServers = directory.Computers.Count(x => x.IsServer);
+        var onlineServers = inventory.Count(x => x.Status == "Online" && serverHosts.Contains(x.ComputerName));
 
         var snapshot = new DashboardSnapshot(
             directory.Domain,
@@ -69,7 +74,9 @@ public sealed class DashboardService
             updates,
             recent,
             upcoming,
-            DateTime.Now);
+            DateTime.Now,
+            totalServers,
+            onlineServers);
 
         await _cache.SaveAsync(snapshot, cancellationToken);
         return snapshot;
@@ -89,6 +96,8 @@ public sealed record DashboardSnapshot(
     IReadOnlyList<WindowsUpdateScanResult> Updates,
     IReadOnlyList<AuditEntry> RecentOperations,
     IReadOnlyList<UpcomingMaintenanceWindow> UpcomingWindows,
-    DateTime RefreshedAt);
+    DateTime RefreshedAt,
+    int TotalServers = 0,
+    int OnlineServers = 0);
 
 public sealed record UpcomingMaintenanceWindow(string Name, DateTime StartLocal, int DurationMinutes, string Scope);

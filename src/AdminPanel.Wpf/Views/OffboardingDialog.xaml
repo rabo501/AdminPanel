@@ -1,0 +1,44 @@
+<Window x:Class="AdminPanel.Views.OffboardingDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Kreator offboardingu użytkownika AD"
+        Width="540" Height="470" MinWidth="460" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ResizeMode="NoResize"
+        Background="#F4F6FA">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock Text="Procedura offboardingu pracownika" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
+            <TextBlock x:Name="UserHeaderText" Foreground="#475569" FontSize="12" Margin="0,4,0,0"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="16">
+            <StackPanel>
+                <CheckBox x:Name="DisableAccountCheck" Content="Wyłącz konto w Active Directory" IsChecked="True" Margin="0,0,0,10"/>
+                <CheckBox x:Name="ScramblePasswordCheck" Content="Ustaw losowe złożone hasło (unieważnij bieżące hasło)" IsChecked="True" Margin="0,0,0,10"/>
+                <CheckBox x:Name="RemoveGroupsCheck" Content="Usuń ze wszystkich grup zabezpieczeń (poza grupą podstawową)" IsChecked="True" Margin="0,0,0,10"/>
+                <CheckBox x:Name="HideGalCheck" Content="Ukryj w globalnej liście adresowej Exchange (msExchHideFromAddressLists)" IsChecked="False" Margin="0,0,0,14"/>
+
+                <TextBlock Text="Przenieś konto do jednostki OU (opcjonalnie)" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,4"/>
+                <ComboBox x:Name="TargetOuCombo" IsEditable="True" Height="34" Padding="6" Margin="0,0,0,12"
+                          ToolTip="Wybierz lub wpisz Distinguished Name docelowego OU dla wyłączonych kont"/>
+
+                <TextBlock Text="Notatka audytowa w opisie konta (Description)" FontWeight="SemiBold" Foreground="#334155" Margin="0,0,0,4"/>
+                <TextBox x:Name="NoteBox" Height="34" VerticalContentAlignment="Center" Padding="8,4"/>
+
+                <TextBlock Text="Lista usuniętych grup zostanie zwrócona w wyniku operacji i zapisana w dzienniku audytu."
+                           FontSize="11" Foreground="#64748B" TextWrapping="Wrap" Margin="0,12,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <DockPanel Grid.Row="2" Margin="0,14,0,0" LastChildFill="False">
+            <Button Content="Anuluj" Click="Cancel_Click" DockPanel.Dock="Right" Padding="16,8" Margin="8,0,0,0" Background="#64748B"/>
+            <Button Content="Wykonaj offboarding" Click="Confirm_Click" DockPanel.Dock="Right" Padding="16,8" Background="#B91C1C"/>
+        </DockPanel>
+    </Grid>
+</Window>

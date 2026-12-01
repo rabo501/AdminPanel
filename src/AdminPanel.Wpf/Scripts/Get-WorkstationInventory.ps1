@@ -1,24 +1,22 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
     [string]$ComputerName
 )
 
-# PowerShell 5.1: jawne UTF-8 dla przekierowanych strumieni aplikacji.
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
+
 $cimSession = $null
-
 try {
-    # Jawna sesja WSMan: połączenie korzysta z bieżącego kontekstu Windows.
     $cimSession = New-CimSession -ComputerName $ComputerName -ErrorAction Stop
-
     $os = Get-CimInstance -CimSession $cimSession -ClassName Win32_OperatingSystem -ErrorAction Stop
     $computer = Get-CimInstance -CimSession $cimSession -ClassName Win32_ComputerSystem -ErrorAction Stop
     $processor = Get-CimInstance -CimSession $cimSession -ClassName Win32_Processor -ErrorAction Stop |
         Select-Object -First 1
+
     $disks = @(Get-CimInstance -CimSession $cimSession -ClassName Win32_LogicalDisk -Filter "DriveType = 3" -ErrorAction Stop |
         ForEach-Object {
             [pscustomobject]@{
@@ -28,10 +26,17 @@ try {
             }
         })
 
+    $netConfigs = @(Get-CimInstance -CimSession $cimSession -ClassName Win32_NetworkAdapterConfiguration -Filter "IPEnabled = TRUE" -ErrorAction Stop)
     $ipAddresses = @(
-        Get-CimInstance -CimSession $cimSession -ClassName Win32_NetworkAdapterConfiguration -Filter "IPEnabled = TRUE" -ErrorAction Stop |
+        $netConfigs |
         ForEach-Object { $_.IPAddress } |
         Where-Object { $_ -match '^\d{1,3}(\.\d{1,3}){3}$' } |
+        Sort-Object -Unique
+    )
+    $macAddresses = @(
+        $netConfigs |
+        ForEach-Object { $_.MACAddress } |
+        Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
         Sort-Object -Unique
     )
 
@@ -44,7 +49,16 @@ try {
     $totalMemoryGb = [math]::Round(([double]$computer.TotalPhysicalMemory / 1GB), 1)
     $freeMemoryGb = [math]::Round(([double]$os.FreePhysicalMemory * 1KB / 1GB), 1)
 
-    # Sprawdzenie oczekujacego restartu na komputerze docelowym.
+    $domainRole = switch ([int]$computer.DomainRole) {
+        0 { 'Samodzielna stacja' }
+        1 { 'Stacja domenowa' }
+        2 { 'Serwer samodzielny' }
+        3 { 'Serwer domenowy' }
+        4 { 'Kontroler domeny (BDC)' }
+        5 { 'Kontroler domeny (PDC)' }
+        default { 'Nieznana' }
+    }
+
     $rebootPending = [bool](Invoke-Command -ComputerName $ComputerName -ErrorAction Stop -ScriptBlock {
         $paths = @(
             'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending',
@@ -74,6 +88,8 @@ try {
         Processor = [string]$processor.Name
         LogicalProcessors = [int]$computer.NumberOfLogicalProcessors
         IpAddresses = ($ipAddresses -join ', ')
+        MacAddresses = ($macAddresses -join ', ')
+        DomainRole = $domainRole
         DiskSummary = (($disks | ForEach-Object { "$($_.Drive) $($_.FreeGb)/$($_.SizeGb) GB wolne" }) -join '; ')
         ErrorMessage = ''
     }
@@ -96,6 +112,8 @@ catch {
         Processor = ''
         LogicalProcessors = 0
         IpAddresses = ''
+        MacAddresses = ''
+        DomainRole = ''
         DiskSummary = ''
         ErrorMessage = $_.Exception.Message
     }

@@ -9,7 +9,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,16">
+        <DockPanel Grid.Row="0" Margin="0,0,0,14">
             <StackPanel>
                 <TextBlock Text="{Binding DomainName}" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
                 <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
@@ -24,6 +24,9 @@
         <Grid Grid.Row="1" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="180"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
@@ -31,32 +34,88 @@
             <TextBox Grid.Column="0" Height="36" VerticalContentAlignment="Center" Padding="10,4"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                      ToolTip="Szukaj po nazwie, DNS, systemie lub jednostce organizacyjnej"/>
-            <Border Grid.Column="1" Background="White" CornerRadius="7" Padding="12,7" Margin="10,0,0,0">
+            <ComboBox Grid.Column="1" Height="36" Margin="8,0,0,0" Padding="8,6"
+                      ItemsSource="{Binding CategoryFilters}"
+                      SelectedItem="{Binding SelectedCategoryFilter}"
+                      ToolTip="Filtruj kategorię komputerów"/>
+            <Border Grid.Column="2" Background="White" CornerRadius="7" Padding="12,7" Margin="10,0,0,0">
                 <StackPanel><TextBlock Text="WSZYSTKIE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ComputerCount}" FontSize="18" FontWeight="Bold"/></StackPanel>
             </Border>
-            <Border Grid.Column="2" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
+            <Border Grid.Column="3" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
                 <StackPanel><TextBlock Text="WŁĄCZONE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding EnabledCount}" FontSize="18" FontWeight="Bold" Foreground="#15803D"/></StackPanel>
             </Border>
-            <Border Grid.Column="3" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
+            <Border Grid.Column="4" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
                 <StackPanel><TextBlock Text="WYŁĄCZONE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding DisabledCount}" FontSize="18" FontWeight="Bold" Foreground="#B45309"/></StackPanel>
+            </Border>
+            <Border Grid.Column="5" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
+                <StackPanel><TextBlock Text="SERWERY" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ServerCount}" FontSize="18" FontWeight="Bold" Foreground="#1D4ED8"/></StackPanel>
+            </Border>
+            <Border Grid.Column="6" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
+                <StackPanel><TextBlock Text="NIEAKTYWNE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding StaleCount}" FontSize="18" FontWeight="Bold" Foreground="#B91C1C"/></StackPanel>
             </Border>
         </Grid>
 
-        <DataGrid Grid.Row="2" ItemsSource="{Binding FilteredComputers}" AutoGenerateColumns="False"
-                  IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
-                  HeadersVisibility="Column" GridLinesVisibility="Horizontal"
-                  Background="White" BorderBrush="#DCE2EA" RowHeaderWidth="0"
-                  AlternatingRowBackground="#F8FAFC" SelectionMode="Single">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Nazwa komputera" Binding="{Binding Name}" Width="1.1*"/>
-                <DataGridTextColumn Header="Nazwa DNS" Binding="{Binding DnsHostName}" Width="1.3*"/>
-                <DataGridTextColumn Header="System operacyjny" Binding="{Binding OperatingSystem}" Width="1.2*"/>
-                <DataGridTextColumn Header="Wersja" Binding="{Binding OperatingSystemVersion}" Width="0.8*"/>
-                <DataGridTextColumn Header="Ostatnie logowanie" Binding="{Binding LastLogonDate}" Width="1.1*"/>
-                <DataGridCheckBoxColumn Header="Konto aktywne" Binding="{Binding Enabled}" Width="Auto"/>
-                <DataGridTextColumn Header="Jednostka organizacyjna (DN)" Binding="{Binding DistinguishedName}" Width="2*"/>
-            </DataGrid.Columns>
-        </DataGrid>
+        <Grid Grid.Row="2">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="1.6*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="1*"/>
+            </Grid.ColumnDefinitions>
+
+            <DataGrid Grid.Column="0" ItemsSource="{Binding FilteredComputers}" SelectedItem="{Binding SelectedComputer}"
+                      AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                      Background="White" BorderBrush="#DCE2EA" RowHeaderWidth="0"
+                      AlternatingRowBackground="#F8FAFC" SelectionMode="Single">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Rola" Binding="{Binding RoleLabel}" Width="105"/>
+                    <DataGridTextColumn Header="Nazwa komputera" Binding="{Binding Name}" Width="1.1*"/>
+                    <DataGridTextColumn Header="Nazwa DNS" Binding="{Binding DnsHostName}" Width="1.3*"/>
+                    <DataGridTextColumn Header="System operacyjny" Binding="{Binding OperatingSystem}" Width="1.2*"/>
+                    <DataGridTextColumn Header="Ostatnie logowanie" Binding="{Binding LastLogonDateDisplay}" Width="1.0*"/>
+                    <DataGridCheckBoxColumn Header="Aktywne" Binding="{Binding Enabled}" Width="Auto"/>
+                    <DataGridTextColumn Header="Jednostka organizacyjna (DN)" Binding="{Binding OrganizationalUnit}" Width="1.8*"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <Border Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="16">
+                    <StackPanel>
+                        <TextBlock Text="ZARZĄDZANIE OBIEKTEM KOMPUTERA" FontSize="11" FontWeight="Bold" Foreground="#64748B"/>
+                        <TextBlock Text="{Binding SelectedComputer.Name, TargetNullValue='Nie wybrano komputera'}"
+                                   FontSize="19" FontWeight="SemiBold" Foreground="#182230" Margin="0,8,0,2"/>
+                        <TextBlock Text="{Binding SelectedComputer.RoleLabel}" Foreground="#2563EB" FontWeight="SemiBold" FontSize="12"/>
+                        <TextBlock Text="{Binding SelectedComputer.OperatingSystem}" Foreground="#64748B" FontSize="12" Margin="0,4,0,0"/>
+                        <TextBlock Text="{Binding SelectedComputer.LastLogonDateDisplay, StringFormat='Ostatnie logowanie: {0}'}" Foreground="#64748B" FontSize="11" Margin="0,4,0,0"/>
+                        <TextBlock Text="{Binding SelectedComputer.DistinguishedName}" Foreground="#475569" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
+
+                        <Separator Margin="0,12,0,12"/>
+                        <TextBlock Text="OPERACJE AD" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
+                        <WrapPanel>
+                            <Button Content="Włącz konto" Command="{Binding EnableComputerCommand}" Margin="0,0,6,6" Padding="10,7"/>
+                            <Button Content="Wyłącz konto" Command="{Binding DisableComputerCommand}" Margin="0,0,6,6" Padding="10,7" Background="#B45309"/>
+                            <Button Content="Usuń obiekt" Command="{Binding DeleteComputerCommand}" Margin="0,0,6,6" Padding="10,7" Background="#B91C1C"/>
+                        </WrapPanel>
+
+                        <TextBlock Text="Przenieś do jednostki OU (DN)" FontWeight="SemiBold" Foreground="#334155" Margin="0,8,0,4"/>
+                        <ComboBox ItemsSource="{Binding KnownOus}"
+                                  Text="{Binding TargetOu, UpdateSourceTrigger=PropertyChanged}"
+                                  IsEditable="True" Height="34" Padding="6"
+                                  ToolTip="Wybierz znane OU z listy lub wpisz pełny Distinguished Name docelowego OU"/>
+                        <Button Content="Przenieś komputer do OU" Command="{Binding MoveComputerCommand}" Margin="0,8,0,4" Padding="10,8"/>
+
+                        <Separator Margin="0,12,0,12"/>
+                        <TextBlock Text="ODZYSKIWANIE: BITLOCKER &amp; LAPS" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
+                        <Button Content="Pobierz BitLocker / LAPS" Command="{Binding LoadRecoveryKeysCommand}" Padding="10,8" Background="#0F766E" Margin="0,0,0,8"/>
+                        <TextBox Text="{Binding RecoverySummaryText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                                 TextWrapping="Wrap" MinHeight="120" MaxHeight="240" VerticalScrollBarVisibility="Auto"
+                                 FontFamily="Consolas" FontSize="12" Padding="8" Background="#F8FAFC" BorderBrush="#CBD5E1"/>
+                        <TextBlock Text="Każdy odczyt klucza BitLocker lub hasła LAPS jest rejestrowany w historii audytu."
+                                   FontSize="10" Foreground="#64748B" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+            </ScrollViewer>
+        </Grid>
 
         <Border Grid.Row="3" Background="#EFF6FF" CornerRadius="6" Padding="10" Margin="0,12,0,0">
             <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap"/>

@@ -4,12 +4,14 @@
              Startup="Application_Startup"
              Exit="Application_Exit">
     <Application.Resources>
+        <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter"/>
         <Color x:Key="AccentColor">#2563EB</Color>
         <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}"/>
         <SolidColorBrush x:Key="WindowBrush" Color="#F4F6FA"/>
         <SolidColorBrush x:Key="SidebarBrush" Color="#172235"/>
         <SolidColorBrush x:Key="TextBrush" Color="#182230"/>
         <SolidColorBrush x:Key="MutedBrush" Color="#64748B"/>
+
         <Style TargetType="Button">
             <Setter Property="Padding" Value="12,8"/>
             <Setter Property="Cursor" Value="Hand"/>

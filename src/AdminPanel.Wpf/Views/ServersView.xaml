@@ -1,0 +1,175 @@
+<UserControl x:Class="AdminPanel.Views.ServersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="1.1*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="1.0*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="Zarządzanie i kontrola zdrowia serwerów" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
+                <TextBlock Text="Monitorowanie wolnego miejsca na dyskach, zatrzymanych usług Auto, certyfikatów, zadań harmonogramu oraz kontrolowane restarty Pre/Post-Check." FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Wczytaj serwery z AD" Command="{Binding LoadFromAdCommand}" Padding="12,8" Margin="0,0,8,0"/>
+                <Button Content="Skanuj wybrane" Command="{Binding ScanSelectedCommand}" Padding="14,8" Background="#1D4ED8"/>
+            </StackPanel>
+        </DockPanel>
+
+        <Grid Grid.Row="1" Margin="0,0,0,10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                <WrapPanel>
+                    <Button Content="Zaznacz aktywne" Command="{Binding SelectAllCommand}" Padding="9,5" Margin="0,0,6,0" Background="#475569"/>
+                    <Button Content="Wyczyść" Command="{Binding ClearSelectionCommand}" Padding="9,5" Margin="0,0,12,0" Background="#64748B"/>
+                    <Button Content="Połącz RDP" Command="{Binding LaunchRdpCommand}" Padding="9,5" Margin="0,0,6,0" Background="#0F766E"/>
+                    <Button Content="gpupdate /force" Command="{Binding GpUpdateServerCommand}" Padding="9,5" Margin="0,0,12,0"/>
+                    <Button Content="Pre-Check usług" Command="{Binding RunPreCheckCommand}" Padding="9,5" Margin="0,0,6,0" Background="#0369A1"/>
+                    <Button Content="Post-Check usług" Command="{Binding RunPostCheckCommand}" Padding="9,5" Margin="0,0,6,0" Background="#15803D"/>
+                    <Button Content="Bezpieczny restart" Command="{Binding SafeRestartServerCommand}" Padding="10,5" Background="#C2410C"/>
+                </WrapPanel>
+
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border Background="White" CornerRadius="6" Padding="10,5" Margin="6,0,0,0">
+                        <StackPanel><TextBlock Text="SERWERY" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ServerCount}" FontSize="15" FontWeight="Bold"/></StackPanel>
+                    </Border>
+                    <Border Background="White" CornerRadius="6" Padding="10,5" Margin="6,0,0,0">
+                        <StackPanel><TextBlock Text="ONLINE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding OnlineCount}" FontSize="15" FontWeight="Bold" Foreground="#15803D"/></StackPanel>
+                    </Border>
+                    <Border Background="White" CornerRadius="6" Padding="10,5" Margin="6,0,0,0">
+                        <StackPanel><TextBlock Text="STOP AUTO" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding StoppedAutoServicesTotal}" FontSize="15" FontWeight="Bold" Foreground="#B91C1C"/></StackPanel>
+                    </Border>
+                    <Border Background="White" CornerRadius="6" Padding="10,5" Margin="6,0,0,0">
+                        <StackPanel><TextBlock Text="ALERTY DYSK" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding DiskAlertCount}" FontSize="15" FontWeight="Bold" Foreground="#B45309"/></StackPanel>
+                    </Border>
+                    <Border Background="White" CornerRadius="6" Padding="10,5" Margin="6,0,0,0">
+                        <StackPanel><TextBlock Text="CERTYFIKATY" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ExpiringCertsTotal}" FontSize="15" FontWeight="Bold" Foreground="#7C3AED"/></StackPanel>
+                    </Border>
+                </StackPanel>
+            </DockPanel>
+        </Grid>
+
+        <DataGrid Grid.Row="2" ItemsSource="{Binding Servers}" SelectedItem="{Binding SelectedServer}"
+                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="White" BorderBrush="#DCE2EA"
+                  RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC" SelectionMode="Extended" IsReadOnly="False">
+            <DataGrid.Columns>
+                <DataGridCheckBoxColumn Header="Skanuj" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="55"/>
+                <DataGridTextColumn Header="Serwer" Binding="{Binding Name}" IsReadOnly="True" Width="1.1*"/>
+                <DataGridTextColumn Header="Status" Binding="{Binding HealthStatus}" IsReadOnly="True" Width="95"/>
+                <DataGridTextColumn Header="System" Binding="{Binding Health.OperatingSystem}" IsReadOnly="True" Width="1.3*"/>
+                <DataGridTextColumn Header="Uptime" Binding="{Binding Health.Uptime}" IsReadOnly="True" Width="95"/>
+                <DataGridCheckBoxColumn Header="Restart?" Binding="{Binding Health.RebootPending}" IsReadOnly="True" Width="68"/>
+                <DataGridTextColumn Header="Stop Auto" Binding="{Binding StoppedAutoServicesCount}" IsReadOnly="True" Width="75"/>
+                <DataGridTextColumn Header="Alerty dysk" Binding="{Binding LowDiskAlertsCount}" IsReadOnly="True" Width="80"/>
+                <DataGridTextColumn Header="Certyf." Binding="{Binding ExpiringCertsCount}" IsReadOnly="True" Width="65"/>
+                <DataGridTextColumn Header="Błędne zadania" Binding="{Binding FailedTasksCount}" IsReadOnly="True" Width="95"/>
+                <DataGridTextColumn Header="Sesje SMB" Binding="{Binding Health.SmbSessionsCount}" IsReadOnly="True" Width="75"/>
+                <DataGridTextColumn Header="Role" Binding="{Binding Health.RolesSummary}" IsReadOnly="True" Width="1.3*"/>
+                <DataGridTextColumn Header="Ostatni skan" Binding="{Binding Health.ScannedAtDisplay}" IsReadOnly="True" Width="115"/>
+                <DataGridTextColumn Header="Błąd / uwaga" Binding="{Binding Health.ErrorMessage}" IsReadOnly="True" Width="1.4*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <GridSplitter Grid.Row="3" Height="6" HorizontalAlignment="Stretch" Background="Transparent"/>
+
+        <Border Grid.Row="4" Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="10">
+            <TabControl>
+                <TabItem Header="Usługi automatyczne i systemowe">
+                    <Grid Margin="4">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                            <CheckBox Content="Pokaż tylko zatrzymane usługi automatyczne" IsChecked="{Binding ShowOnlyStoppedAutoServices}"
+                                      VerticalAlignment="Center" Margin="0,0,14,0"/>
+                            <Button Content="Uruchom usługę" Command="{Binding StartServiceCommand}" Padding="10,5" Margin="0,0,6,0" Background="#15803D"/>
+                            <Button Content="Restartuj usługę" Command="{Binding RestartServiceCommand}" Padding="10,5"/>
+                        </StackPanel>
+                        <DataGrid Grid.Row="1" ItemsSource="{Binding FilteredServices}" SelectedItem="{Binding SelectedService}"
+                                  AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0" GridLinesVisibility="Horizontal">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Usługa" Binding="{Binding Name}" Width="1.1*"/>
+                                <DataGridTextColumn Header="Nazwa wyświetlana" Binding="{Binding DisplayName}" Width="1.7*"/>
+                                <DataGridTextColumn Header="Stan" Binding="{Binding State}" Width="95"/>
+                                <DataGridTextColumn Header="Tryb startu" Binding="{Binding StartMode}" Width="95"/>
+                                <DataGridTextColumn Header="Konto" Binding="{Binding StartName}" Width="1.2*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Grid>
+                </TabItem>
+                <TabItem Header="Wolumeny i dyski">
+                    <DataGrid ItemsSource="{Binding SelectedServer.Health.Disks}" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0" GridLinesVisibility="Horizontal" Margin="4">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Dysk" Binding="{Binding Drive}" Width="75"/>
+                            <DataGridTextColumn Header="Etykieta" Binding="{Binding VolumeName}" Width="1.2*"/>
+                            <DataGridTextColumn Header="Pojemność (GB)" Binding="{Binding SizeGb, StringFormat=N1}" Width="115"/>
+                            <DataGridTextColumn Header="Wolne (GB)" Binding="{Binding FreeGb, StringFormat=N1}" Width="105"/>
+                            <DataGridTextColumn Header="Wolne (%)" Binding="{Binding FreePercent, StringFormat=N1}" Width="95"/>
+                            <DataGridCheckBoxColumn Header="Alert progu" Binding="{Binding IsLow}" Width="90"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+                <TabItem Header="Wygasające certyfikaty">
+                    <DataGrid ItemsSource="{Binding SelectedServer.Health.ExpiringCertificates}" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0" GridLinesVisibility="Horizontal" Margin="4">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Podmiot (Subject)" Binding="{Binding Subject}" Width="1.8*"/>
+                            <DataGridTextColumn Header="Wystawca" Binding="{Binding Issuer}" Width="1.3*"/>
+                            <DataGridTextColumn Header="Ważny do" Binding="{Binding NotAfter}" Width="125"/>
+                            <DataGridTextColumn Header="Pozostało dni" Binding="{Binding DaysRemaining}" Width="100"/>
+                            <DataGridTextColumn Header="Odcisk palca" Binding="{Binding Thumbprint}" Width="1.4*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+                <TabItem Header="Błędne zadania harmonogramu">
+                    <DataGrid ItemsSource="{Binding SelectedServer.Health.FailedScheduledTasks}" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0" GridLinesVisibility="Horizontal" Margin="4">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Nazwa zadania" Binding="{Binding TaskName}" Width="1.5*"/>
+                            <DataGridTextColumn Header="Ścieżka" Binding="{Binding TaskPath}" Width="1.2*"/>
+                            <DataGridTextColumn Header="Stan" Binding="{Binding State}" Width="95"/>
+                            <DataGridTextColumn Header="Ostatnie uruchomienie" Binding="{Binding LastRunTime}" Width="135"/>
+                            <DataGridTextColumn Header="Kod wyniku" Binding="{Binding LastTaskResult}" Width="95"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+                <TabItem Header="Aktywne sesje RDP">
+                    <DataGrid ItemsSource="{Binding SelectedServer.Health.ActiveRdpSessions}" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0" GridLinesVisibility="Horizontal" Margin="4">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Użytkownik" Binding="{Binding UserName}" Width="1.3*"/>
+                            <DataGridTextColumn Header="Sesja" Binding="{Binding SessionName}" Width="1.0*"/>
+                            <DataGridTextColumn Header="ID" Binding="{Binding Id}" Width="65"/>
+                            <DataGridTextColumn Header="Stan" Binding="{Binding State}" Width="95"/>
+                            <DataGridTextColumn Header="Bezczynność" Binding="{Binding IdleTime}" Width="95"/>
+                            <DataGridTextColumn Header="Logowanie" Binding="{Binding LogonTime}" Width="135"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </TabItem>
+            </TabControl>
+        </Border>
+
+        <Border Grid.Row="5" Background="#EFF6FF" CornerRadius="6" Padding="10" Margin="0,8,0,0">
+            <StackPanel>
+                <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap"/>
+                <Grid Margin="0,8,0,0" Visibility="{Binding IsScanProgressVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <ProgressBar Grid.Column="0" Height="12" Minimum="0" Maximum="100"
+                                 Value="{Binding ScanProgress}" VerticalAlignment="Center"
+                                 Foreground="#2563EB" Background="#DBEAFE"/>
+                    <TextBlock Grid.Column="1" Text="{Binding ScanProgressText}" Margin="12,0,0,0"
+                               FontWeight="SemiBold" Foreground="#1E40AF" VerticalAlignment="Center"/>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

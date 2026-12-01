@@ -23,24 +23,32 @@
         <Grid Grid.Row="1" Margin="0,0,0,12">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="170"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
                 <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
+
             <TextBox Grid.Column="0" Height="36" VerticalContentAlignment="Center" Padding="10,4"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                      ToolTip="Szukaj po nazwie, loginie, adresie e-mail, dziale lub OU"/>
-            <Border Grid.Column="1" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
+
+            <ComboBox Grid.Column="1" Height="36" Margin="8,0,0,0" Padding="8,6"
+                      ItemsSource="{Binding QuickFilters}"
+                      SelectedItem="{Binding SelectedQuickFilter}"
+                      ToolTip="Szybki filtr kont użytkowników"/>
+
+            <Border Grid.Column="2" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
                 <StackPanel><TextBlock Text="WSZYSTKIE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding UserCount}" FontSize="18" FontWeight="Bold"/></StackPanel>
             </Border>
-            <Border Grid.Column="2" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
+            <Border Grid.Column="3" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
                 <StackPanel><TextBlock Text="AKTYWNE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding EnabledCount}" FontSize="18" FontWeight="Bold" Foreground="#15803D"/></StackPanel>
             </Border>
-            <Border Grid.Column="3" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
+            <Border Grid.Column="4" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
                 <StackPanel><TextBlock Text="WYŁĄCZONE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding DisabledCount}" FontSize="18" FontWeight="Bold" Foreground="#B45309"/></StackPanel>
             </Border>
-            <Border Grid.Column="4" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
+            <Border Grid.Column="5" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
                 <StackPanel><TextBlock Text="ZABLOKOWANE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding LockedCount}" FontSize="18" FontWeight="Bold" Foreground="#B91C1C"/></StackPanel>
             </Border>
         </Grid>
@@ -54,27 +62,28 @@
 
             <Grid Grid.Column="0">
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-            <WrapPanel Grid.Row="0" Margin="0,0,0,8">
-                <Button Content="Włącz zaznaczone" Click="BulkEnable_Click" Padding="10,7" Margin="0,0,6,0"/>
-                <Button Content="Wyłącz zaznaczone" Click="BulkDisable_Click" Padding="10,7" Margin="0,0,6,0" Background="#B91C1C"/>
-                <Button Content="Odblokuj zaznaczone" Click="BulkUnlock_Click" Padding="10,7"/>
-                <TextBlock Text="Zaznacz wiele wierszy z Ctrl / Shift" Foreground="#64748B" FontSize="10" VerticalAlignment="Center" Margin="10,0,0,0"/>
-            </WrapPanel>
-            <DataGrid Grid.Row="1" x:Name="UsersGrid" ItemsSource="{Binding FilteredUsers}" SelectedItem="{Binding SelectedUser}"
-                      AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
-                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="White"
-                      BorderBrush="#DCE2EA" RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC"
-                      SelectionMode="Extended" SelectionUnit="FullRow" EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True"
-                      VirtualizingPanel.VirtualizationMode="Recycling">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Użytkownik" Binding="{Binding Name}" Width="1.3*"/>
-                    <DataGridTextColumn Header="Login" Binding="{Binding SamAccountName}" Width="0.9*"/>
-                    <DataGridTextColumn Header="Dział" Binding="{Binding Department}" Width="0.8*"/>
-                    <DataGridTextColumn Header="E-mail" Binding="{Binding EmailAddress}" Width="1.2*"/>
-                    <DataGridTextColumn Header="Stan konta" Binding="{Binding AccountStatus}" Width="0.9*"/>
-                    <DataGridCheckBoxColumn Header="Hasło wygasło" Binding="{Binding PasswordExpired}" Width="Auto"/>
-                </DataGrid.Columns>
-            </DataGrid>
+                <WrapPanel Grid.Row="0" Margin="0,0,0,8">
+                    <Button Content="Włącz zaznaczone" Click="BulkEnable_Click" Padding="10,7" Margin="0,0,6,0"/>
+                    <Button Content="Wyłącz zaznaczone" Click="BulkDisable_Click" Padding="10,7" Margin="0,0,6,0" Background="#B91C1C"/>
+                    <Button Content="Odblokuj zaznaczone" Click="BulkUnlock_Click" Padding="10,7"/>
+                    <TextBlock Text="Zaznacz wiele wierszy z Ctrl / Shift" Foreground="#64748B" FontSize="10" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                </WrapPanel>
+
+                <DataGrid Grid.Row="1" x:Name="UsersGrid" ItemsSource="{Binding FilteredUsers}" SelectedItem="{Binding SelectedUser}"
+                          AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
+                          HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="White"
+                          BorderBrush="#DCE2EA" RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC"
+                          SelectionMode="Extended" SelectionUnit="FullRow" EnableRowVirtualization="True" VirtualizingPanel.IsVirtualizing="True"
+                          VirtualizingPanel.VirtualizationMode="Recycling">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Użytkownik" Binding="{Binding Name}" Width="1.3*"/>
+                        <DataGridTextColumn Header="Login" Binding="{Binding SamAccountName}" Width="0.9*"/>
+                        <DataGridTextColumn Header="Dział" Binding="{Binding Department}" Width="0.8*"/>
+                        <DataGridTextColumn Header="E-mail" Binding="{Binding EmailAddress}" Width="1.2*"/>
+                        <DataGridTextColumn Header="Stan konta" Binding="{Binding AccountStatus}" Width="0.9*"/>
+                        <DataGridCheckBoxColumn Header="Hasło wygasło" Binding="{Binding PasswordExpired}" Width="Auto"/>
+                    </DataGrid.Columns>
+                </DataGrid>
             </Grid>
 
             <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
@@ -84,49 +93,58 @@
                         <TextBlock Text="{Binding SelectedUser.Name, TargetNullValue='Nie wybrano użytkownika'}"
                                    FontSize="19" FontWeight="SemiBold" Foreground="#182230" Margin="0,8,0,2"/>
                         <TextBlock Text="{Binding SelectedUser.SamAccountName}" Foreground="#64748B" FontSize="12"/>
-                        <Separator Margin="0,14,0,12"/>
+                        <Separator Margin="0,12,0,12"/>
 
                         <TextBlock Text="Status konta" FontWeight="SemiBold" Foreground="#334155"/>
-                        <TextBlock Text="{Binding SelectedUser.AccountStatus}" Margin="0,3,0,10"/>
+                        <TextBlock Text="{Binding SelectedUser.AccountStatus}" Margin="0,3,0,8"/>
+
                         <TextBlock Text="Nazwa UPN" FontWeight="SemiBold" Foreground="#334155"/>
-                        <TextBlock Text="{Binding SelectedUser.UserPrincipalName, TargetNullValue=—}" TextWrapping="Wrap" Margin="0,3,0,10"/>
+                        <TextBlock Text="{Binding SelectedUser.UserPrincipalName, TargetNullValue=—}" TextWrapping="Wrap" Margin="0,3,0,8"/>
+
                         <TextBlock Text="Stan hasła" FontWeight="SemiBold" Foreground="#334155"/>
                         <TextBlock Text="{Binding SelectedUser.PasswordLastSetDisplay}" Margin="0,3,0,2"/>
                         <TextBlock Text="{Binding SelectedUser.PasswordExpired, StringFormat='Hasło wygasło: {0}'}" Margin="0,0,0,2"/>
-                        <TextBlock Text="{Binding SelectedUser.PasswordNeverExpires, StringFormat='Hasło nigdy nie wygasa: {0}'}" Margin="0,0,0,10"/>
-                        <TextBlock Text="Ostatnie logowanie" FontWeight="SemiBold" Foreground="#334155"/>
-                        <TextBlock Text="{Binding SelectedUser.LastLogonDateDisplay}" Margin="0,3,0,10"/>
-                        <TextBlock Text="Wygaśnięcie konta" FontWeight="SemiBold" Foreground="#334155"/>
-                        <TextBlock Text="{Binding SelectedUser.AccountExpirationDateDisplay}" Margin="0,3,0,10"/>
+                        <TextBlock Text="{Binding SelectedUser.PasswordNeverExpires, StringFormat='Hasło nigdy nie wygasa: {0}'}" Margin="0,0,0,8"/>
+
+                        <TextBlock Text="Ostatnie logowanie / wygaśnięcie" FontWeight="SemiBold" Foreground="#334155"/>
+                        <TextBlock Text="{Binding SelectedUser.LastLogonDateDisplay}" Margin="0,3,0,2"/>
+                        <TextBlock Text="{Binding SelectedUser.AccountExpirationDateDisplay, StringFormat='Wygasa: {0}'}" Margin="0,0,0,8"/>
+
                         <TextBlock Text="Dział / stanowisko" FontWeight="SemiBold" Foreground="#334155"/>
                         <TextBlock Text="{Binding SelectedUser.Department}" Margin="0,3,0,2"/>
-                        <TextBlock Text="{Binding SelectedUser.Title}" Margin="0,0,0,10"/>
+                        <TextBlock Text="{Binding SelectedUser.Title}" Margin="0,0,0,8"/>
+
                         <TextBlock Text="Jednostka organizacyjna (DN)" FontWeight="SemiBold" Foreground="#334155"/>
-                        <TextBlock Text="{Binding SelectedUser.OrganizationalUnit}" TextWrapping="Wrap" Margin="0,3,0,10"/>
+                        <TextBlock Text="{Binding SelectedUser.OrganizationalUnit}" TextWrapping="Wrap" Margin="0,3,0,8"/>
+
+                        <DockPanel Margin="0,2,0,6">
+                            <Button Content="Gdzie zalogowany?" Command="{Binding FindUserSessionsCommand}" Padding="10,6" Background="#0369A1"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding ActiveSessionLocationsText}" FontSize="11" Foreground="#0369A1" TextWrapping="Wrap" Margin="0,0,0,8"/>
+
                         <TextBlock Text="Grupy" FontWeight="SemiBold" Foreground="#334155"/>
-                        <ItemsControl ItemsSource="{Binding SelectedUser.Groups}" Margin="0,4,0,12">
+                        <ItemsControl ItemsSource="{Binding SelectedUser.Groups}" Margin="0,4,0,10">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate><TextBlock Text="{Binding}" FontSize="11" Foreground="#475569" Margin="0,1"/></DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <Separator Margin="0,4,0,12"/>
+                        <Separator Margin="0,4,0,10"/>
                         <TextBlock Text="OPERACJE NA KONCIE" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
                         <WrapPanel>
                             <Button Content="Odblokuj" Command="{Binding UnlockCommand}" Margin="0,0,6,6" Padding="10,7"/>
                             <Button Content="Włącz konto" Command="{Binding EnableCommand}" Margin="0,0,6,6" Padding="10,7"/>
-                            <Button Content="Wyłącz konto" Command="{Binding DisableCommand}" Margin="0,0,6,6" Padding="10,7"
-                                    Background="#B91C1C"/>
+                            <Button Content="Wyłącz konto" Command="{Binding DisableCommand}" Margin="0,0,6,6" Padding="10,7" Background="#B91C1C"/>
+                            <Button Content="Kreator offboardingu…" Click="OpenOffboarding_Click" Margin="0,0,6,6" Padding="10,7" Background="#991B1B"/>
                         </WrapPanel>
 
                         <TextBlock Text="Reset hasła" FontWeight="SemiBold" Foreground="#334155" Margin="0,8,0,5"/>
                         <PasswordBox x:Name="NewPasswordBox" Height="34" Padding="8,5" VerticalContentAlignment="Center"/>
                         <TextBlock Text="Powtórz nowe hasło" FontSize="11" Foreground="#64748B" Margin="0,6,0,4"/>
                         <PasswordBox x:Name="NewPasswordConfirmationBox" Height="34" Padding="8,5" VerticalContentAlignment="Center"/>
-                        <Button Content="Zresetuj hasło"
-                                Click="ResetPassword_Click" Margin="0,7,0,12" Padding="10,8"/>
+                        <Button Content="Zresetuj hasło" Click="ResetPassword_Click" Margin="0,7,0,10" Padding="10,8"/>
 
-                        <Separator Margin="0,10,0,10"/>
+                        <Separator Margin="0,6,0,10"/>
                         <TextBlock Text="EDYCJA DANYCH UŻYTKOWNIKA" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
                         <TextBlock Text="Nazwa wyświetlana" FontSize="11" Foreground="#64748B"/>
                         <TextBox Text="{Binding EditDisplayName, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,5" Padding="6"/>
@@ -181,10 +199,25 @@
 
                         <TextBlock Text="Przenieś do jednostki OU" FontWeight="SemiBold" Foreground="#334155" Margin="0,2,0,5"/>
                         <ComboBox ItemsSource="{Binding OrganizationalUnits}" SelectedItem="{Binding SelectedOrganizationalUnit}"
-                                  DisplayMemberPath="DisplayName" Height="34" Padding="6" />
+                                  DisplayMemberPath="DisplayName" Height="34" Padding="6"/>
                         <Button Content="Przenieś użytkownika" Command="{Binding MoveCommand}" Margin="0,7,0,4" Padding="10,8"/>
 
                         <Separator Margin="0,14,0,10"/>
+                        <TextBlock Text="SZABLONY ONBOARDINGU" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,6"/>
+                        <ComboBox ItemsSource="{Binding UserTemplates}" SelectedItem="{Binding SelectedUserTemplate}"
+                                  DisplayMemberPath="Name" Height="34" Padding="6" Margin="0,0,0,6"/>
+                        <WrapPanel Margin="0,0,0,8">
+                            <Button Content="Zastosuj szablon" Command="{Binding ApplySelectedTemplateCommand}" Padding="9,6" Margin="0,0,6,4" Background="#0F766E"/>
+                            <Button Content="Usuń szablon" Command="{Binding DeleteTemplateCommand}" Padding="9,6" Margin="0,0,6,4" Background="#64748B"/>
+                        </WrapPanel>
+                        <Grid Margin="0,0,0,6">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Text="{Binding NewTemplateName, UpdateSourceTrigger=PropertyChanged}" Padding="7"
+                                     ToolTip="Nazwa nowego szablonu zapisanego na bazie zaznaczonego użytkownika"/>
+                            <Button Grid.Column="1" Content="Zapisz z wybranego" Command="{Binding SaveTemplateFromSelectedCommand}" Padding="9,6" Margin="6,0,0,0" Background="#475569"/>
+                        </Grid>
+
+                        <Separator Margin="0,8,0,10"/>
                         <TextBlock Text="TWORZENIE NOWEGO KONTA" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
                         <TextBlock Text="Nazwa użytkownika" FontSize="11" Foreground="#64748B"/>
                         <TextBox Text="{Binding NewUserName, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,3,0,6"/>
@@ -196,7 +229,8 @@
                         <TextBox Text="{Binding NewUserEmail, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,3,0,4"/>
                         <TextBox Text="{Binding NewUserDepartment, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,2,0,4" ToolTip="Dział"/>
                         <TextBox Text="{Binding NewUserTitle, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,2,0,6" ToolTip="Stanowisko"/>
-                        <TextBlock Text="{Binding TemplateSamAccountName, StringFormat='Konto wzorcowe: {0}'}" Foreground="#475569" FontSize="11" Margin="0,4,0,6"/>
+                        <TextBlock Text="{Binding TemplateSamAccountName, StringFormat='Konto wzorcowe: {0}'}" Foreground="#475569" FontSize="11" Margin="0,4,0,2"/>
+                        <TextBlock Text="{Binding TemplateGroupsSummary, StringFormat='Grupy z szablonu: {0}'}" Foreground="#475569" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"/>
                         <WrapPanel>
                             <Button Content="Użyj zaznaczonego jako wzorca" Command="{Binding UseSelectedAsTemplateCommand}" Padding="9,7" Margin="0,0,6,6" Background="#475569"/>
                             <CheckBox Content="Kopiuj grupy z konta wzorcowego" IsChecked="{Binding CopyTemplateGroups}" VerticalAlignment="Center" Margin="0,0,0,6"/>

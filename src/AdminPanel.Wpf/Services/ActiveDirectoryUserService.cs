@@ -400,6 +400,73 @@ public sealed class ActiveDirectoryUserService
         _ => action
     };
 
+    public async Task<AdUserOffboardingResult> OffboardUserAsync(
+        AdUserOffboardingRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.SamAccountName);
+
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Invoke-ADUserOffboarding.ps1");
+        var arguments = new List<string> { "-Identity", request.SamAccountName.Trim() };
+        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        if (!string.IsNullOrWhiteSpace(domainController))
+        {
+            arguments.Add("-DomainController");
+            arguments.Add(domainController);
+        }
+
+        var payload = JsonSerializer.Serialize(new
+        {
+            request.DisableAccount,
+            request.ScramblePassword,
+            request.RemoveFromAllGroups,
+            request.HideFromAddressList,
+            request.TargetOu,
+            request.DescriptionNote
+        });
+
+        try
+        {
+            var result = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken, payload);
+            if (!result.Success)
+            {
+                var err = string.IsNullOrWhiteSpace(result.StandardError)
+                    ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
+                    : result.StandardError.Trim();
+                throw new InvalidOperationException(err);
+            }
+
+            var parsed = JsonSerializer.Deserialize<AdUserOffboardingResult>(
+                result.StandardOutput,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                ?? throw new InvalidOperationException("Nie udało się potwierdzić operacji offboardingu.");
+
+            var groupsInfo = parsed.RemovedGroups.Count > 0
+                ? $" Usunięto z grup: {string.Join(", ", parsed.RemovedGroups)}."
+                : string.Empty;
+
+            await _audit.WriteAsync(
+                "Active Directory – Offboarding użytkownika",
+                request.SamAccountName,
+                "Sukces",
+                parsed.Message + groupsInfo,
+                CancellationToken.None);
+
+            return parsed;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await _audit.WriteAsync(
+                "Active Directory – Offboarding użytkownika",
+                request.SamAccountName,
+                "Błąd",
+                ex.Message,
+                CancellationToken.None);
+            throw;
+        }
+    }
+
     private sealed class AdUserActionResponse
     {
         public bool Success { get; init; }

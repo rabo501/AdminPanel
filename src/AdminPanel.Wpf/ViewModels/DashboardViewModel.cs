@@ -14,6 +14,7 @@ public partial class DashboardViewModel : ObservableObject
     public ObservableCollection<AuditEntry> RecentOperations { get; } = [];
     public ObservableCollection<WorkstationInventory> RebootPendingList { get; } = [];
     public ObservableCollection<UpcomingMaintenanceWindow> UpcomingWindows { get; } = [];
+
     private DashboardSnapshot? _lastSnapshot;
 
     [ObservableProperty] private bool isBusy;
@@ -26,6 +27,8 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private int enabledComputers;
     [ObservableProperty] private int onlineComputers;
     [ObservableProperty] private int offlineComputers;
+    [ObservableProperty] private int totalServers;
+    [ObservableProperty] private int onlineServers;
     [ObservableProperty] private int computersWithUpdates;
     [ObservableProperty] private int availableUpdates;
     [ObservableProperty] private int rebootPendingComputers;
@@ -38,10 +41,6 @@ public partial class DashboardViewModel : ObservableObject
         _taskQueue = taskQueue;
     }
 
-    /// <summary>
-    /// Wczytuje ostatni zapisany snapshot wyłącznie z lokalnej bazy.
-    /// Ta metoda nie wykonuje żadnych połączeń z komputerami ani z AD.
-    /// </summary>
     public async Task LoadCachedAsync(CancellationToken cancellationToken = default)
     {
         try
@@ -82,13 +81,14 @@ public partial class DashboardViewModel : ObservableObject
         ScanProgress = 0;
         ScanProgressText = "Przygotowanie skanowania…";
         StatusText = "Trwa ręczne odświeżanie. Dla około 50 komputerów może to potrwać kilka minut.";
+
         try
         {
             DashboardSnapshot? snapshot = null;
             await _taskQueue.EnqueueAndWaitAsync(
                 "Odświeżenie pulpitu",
                 "Inwentaryzacja i skan aktualizacji infrastruktury",
-                "Wszystkie aktywne stacje",
+                "Wszystkie aktywne stacje i serwery",
                 async (taskId, cancellationToken) =>
                 {
                     await _taskQueue.UpdateProgressAsync(taskId, 5, "Pobieranie danych domeny.");
@@ -102,8 +102,8 @@ public partial class DashboardViewModel : ObservableObject
             ApplySnapshot(snapshot);
             HasCachedData = true;
             ScanProgress = 100;
-            ScanProgressText = $"Zebrano dane z {snapshot.OnlineComputers} dostępnych stacji";
-            StatusText = $"Dane zapisano: domena {snapshot.Domain}; {snapshot.OnlineComputers} dostępnych, {snapshot.OfflineComputers} niedostępnych; {snapshot.ComputersWithUpdates} stacji wymaga aktualizacji; {snapshot.RebootPendingComputers} oczekuje na restart.";
+            ScanProgressText = $"Zebrano dane z {snapshot.OnlineComputers} dostępnych komputerów";
+            StatusText = $"Dane zapisano: domena {snapshot.Domain}; {snapshot.OnlineComputers} dostępnych (w tym serwery: {snapshot.OnlineServers}/{snapshot.TotalServers}), {snapshot.OfflineComputers} niedostępnych; {snapshot.ComputersWithUpdates} wymaga aktualizacji; {snapshot.RebootPendingComputers} oczekuje na restart.";
         }
         catch (OperationCanceledException)
         {
@@ -129,6 +129,8 @@ public partial class DashboardViewModel : ObservableObject
         EnabledComputers = snapshot.EnabledComputers;
         OnlineComputers = snapshot.OnlineComputers;
         OfflineComputers = snapshot.OfflineComputers;
+        TotalServers = snapshot.TotalServers;
+        OnlineServers = snapshot.OnlineServers;
         ComputersWithUpdates = snapshot.ComputersWithUpdates;
         AvailableUpdates = snapshot.AvailableUpdates;
         RebootPendingComputers = snapshot.RebootPendingComputers;
@@ -168,23 +170,27 @@ public partial class DashboardViewModel : ObservableObject
         if (dialog.ShowDialog() != true) return;
 
         static string Csv(string? value) => "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
+
         var snapshot = _lastSnapshot;
         var lines = new List<string>
         {
             "Sekcja;Komputer/operacja;Status;Szczegóły",
-            $"Podsumowanie;Komputery w AD;{snapshot.TotalComputers};Aktywne konta: {snapshot.EnabledComputers}",
-            $"Podsumowanie;Dostępne stacje;{snapshot.OnlineComputers};Niedostępne: {snapshot.OfflineComputers}",
-            $"Podsumowanie;Stacje z aktualizacjami;{snapshot.ComputersWithUpdates};Liczba aktualizacji: {snapshot.AvailableUpdates}",
+            $"Podsumowanie;Komputery w AD;{snapshot.TotalComputers};Aktywne konta: {snapshot.EnabledComputers}; Serwery: {snapshot.TotalServers}",
+            $"Podsumowanie;Dostępne komputery;{snapshot.OnlineComputers};Niedostępne: {snapshot.OfflineComputers}; Serwery online: {snapshot.OnlineServers}/{snapshot.TotalServers}",
+            $"Podsumowanie;Komputery z aktualizacjami;{snapshot.ComputersWithUpdates};Liczba aktualizacji: {snapshot.AvailableUpdates}",
             $"Podsumowanie;Oczekujące restarty;{snapshot.RebootPendingComputers};Restart nie został wykonany",
             "Inwentaryzacja;Komputer;Status;System;Build;Restart wymagany"
         };
+
         foreach (var pc in snapshot.Inventory)
             lines.Add(string.Join(";", Csv("Inwentaryzacja"), Csv(pc.ComputerName), Csv(pc.Status),
                 Csv(pc.OperatingSystem), Csv(pc.BuildNumber), Csv(pc.RebootPending ? "Tak" : "Nie")));
+
         lines.Add("Windows Update;Komputer;Status;Liczba aktualizacji;Ostrzeżenie/Błąd");
         foreach (var item in snapshot.Updates)
             lines.Add(string.Join(";", Csv("Windows Update"), Csv(item.ComputerName), Csv(item.Status),
                 item.UpdateCount.ToString(System.Globalization.CultureInfo.InvariantCulture), Csv(item.ErrorMessage + " " + item.WarningMessage)));
+
         lines.Add("Audyt;Operacja;Status;Cel;Szczegóły");
         foreach (var entry in snapshot.RecentOperations)
             lines.Add(string.Join(";", Csv(entry.TimestampUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")),

@@ -13,12 +13,19 @@ namespace AdminPanel.ViewModels;
 public partial class AdUsersViewModel : ObservableObject
 {
     private readonly ActiveDirectoryUserService _service;
+    private readonly UserTemplateService _templateService;
+    private readonly HostInventoryCacheService _hostCache;
+    private readonly ApplicationSettingsService _settings;
     private bool _hasLoaded;
 
     public ObservableCollection<AdUser> Users { get; } = [];
     public ObservableCollection<AdOrganizationalUnit> OrganizationalUnits { get; } = [];
     public ObservableCollection<AdGroup> GroupSearchResults { get; } = [];
+    public ObservableCollection<UserTemplate> UserTemplates { get; } = [];
     public ICollectionView FilteredUsers { get; }
+
+    public IReadOnlyList<string> QuickFilters { get; } =
+        ["Wszyscy", "Zablokowani", "Wyłączeni", "Hasło wygasłe", "Hasło bezterminowe", "Nieaktywni"];
 
     [ObservableProperty] private AdUser? selectedUser;
     [ObservableProperty] private AdOrganizationalUnit? selectedOrganizationalUnit;
@@ -53,6 +60,12 @@ public partial class AdUsersViewModel : ObservableObject
     [ObservableProperty] private string templateGroupsSummary = string.Empty;
     [ObservableProperty] private string groupSearchText = string.Empty;
     [ObservableProperty] private AdGroup? selectedGroup;
+    [ObservableProperty] private string selectedQuickFilter = "Wszyscy";
+    [ObservableProperty] private UserTemplate? selectedUserTemplate;
+    [ObservableProperty] private string newTemplateName = string.Empty;
+    [ObservableProperty] private string activeSessionLocationsText = "Kliknij „Gdzie zalogowany?”, aby sprawdzić ostatnią znaną sesję użytkownika w pamięci podręcznej.";
+
+    public string DefaultDisabledUsersOu => _settings.DisabledUsersOu;
 
     partial void OnSelectedGroupChanged(AdGroup? value)
     {
@@ -76,18 +89,40 @@ public partial class AdUsersViewModel : ObservableObject
             ? date.ToString("yyyy-MM-dd") : string.Empty;
     }
 
-    public AdUsersViewModel(ActiveDirectoryUserService service)
+    public AdUsersViewModel(
+        ActiveDirectoryUserService service,
+        UserTemplateService templateService,
+        HostInventoryCacheService hostCache,
+        ApplicationSettingsService settings)
     {
         _service = service;
+        _templateService = templateService;
+        _hostCache = hostCache;
+        _settings = settings;
         FilteredUsers = CollectionViewSource.GetDefaultView(Users);
         FilteredUsers.Filter = FilterUser;
     }
 
     partial void OnSearchTextChanged(string value) => FilteredUsers.Refresh();
+    partial void OnSelectedQuickFilterChanged(string value) => FilteredUsers.Refresh();
 
     private bool FilterUser(object item)
     {
         if (item is not AdUser user) return false;
+
+        var inactiveDays = _settings.InactiveAccountDays;
+        var passesQuickFilter = SelectedQuickFilter switch
+        {
+            "Zablokowani" => user.LockedOut,
+            "Wyłączeni" => !user.Enabled,
+            "Hasło wygasłe" => user.PasswordExpired,
+            "Hasło bezterminowe" => user.PasswordNeverExpires,
+            "Nieaktywni" => user.Enabled && (string.IsNullOrWhiteSpace(user.LastLogonDate) ||
+                (DateTimeOffset.TryParse(user.LastLogonDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal, out var lastLogon) &&
+                 (DateTimeOffset.Now - lastLogon).TotalDays >= inactiveDays)),
+            _ => true
+        };
+        if (!passesQuickFilter) return false;
         if (string.IsNullOrWhiteSpace(SearchText)) return true;
 
         var term = SearchText.Trim();
@@ -105,8 +140,20 @@ public partial class AdUsersViewModel : ObservableObject
 
     public async Task LoadIfNeededAsync()
     {
+        await LoadTemplatesAsync();
         if (!_hasLoaded)
             await RefreshAsync();
+    }
+
+    private async Task LoadTemplatesAsync()
+    {
+        try
+        {
+            var templates = await _templateService.GetAllAsync();
+            UserTemplates.Clear();
+            foreach (var t in templates) UserTemplates.Add(t);
+        }
+        catch { }
     }
 
     [RelayCommand]
@@ -515,5 +562,115 @@ public partial class AdUsersViewModel : ObservableObject
         SelectedUser = Users.FirstOrDefault(x =>
             x.SamAccountName.Equals(samAccountName, StringComparison.OrdinalIgnoreCase));
         StatusText = $"Operacja wykonana. Odświeżono dane konta {samAccountName}.";
+    }
+
+    [RelayCommand]
+    private async Task SaveTemplateFromSelectedAsync()
+    {
+        if (SelectedUser is null)
+        {
+            StatusText = "Wybierz użytkownika, którego profil ma posłużyć jako szablon.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(NewTemplateName))
+        {
+            StatusText = "Podaj nazwę nowego szablonu onboardingu.";
+            return;
+        }
+
+        try
+        {
+            var tpl = new UserTemplate
+            {
+                Name = NewTemplateName.Trim(),
+                Department = SelectedUser.Department,
+                Title = SelectedUser.Title,
+                Office = SelectedUser.Office,
+                Company = SelectedUser.Company,
+                TargetOu = SelectedUser.OrganizationalUnit,
+                GroupsCsv = string.Join(";", SelectedUser.Groups),
+                Description = $"Szablon utworzony z konta {SelectedUser.SamAccountName}"
+            };
+            await _templateService.SaveAsync(tpl);
+            await LoadTemplatesAsync();
+            SelectedUserTemplate = UserTemplates.FirstOrDefault(x => x.Name.Equals(tpl.Name, StringComparison.OrdinalIgnoreCase));
+            NewTemplateName = string.Empty;
+            StatusText = $"Zapisano szablon onboardingu: {tpl.Name}.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Nie udało się zapisać szablonu: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private void ApplySelectedTemplate()
+    {
+        if (SelectedUserTemplate is null)
+        {
+            StatusText = "Wybierz szablon z listy.";
+            return;
+        }
+
+        NewUserDepartment = SelectedUserTemplate.Department;
+        NewUserTitle = SelectedUserTemplate.Title;
+        TemplateGroupsSummary = SelectedUserTemplate.GroupsCsv.Replace(";", ", ");
+        if (!string.IsNullOrWhiteSpace(SelectedUserTemplate.TargetOu))
+        {
+            SelectedOrganizationalUnit = OrganizationalUnits.FirstOrDefault(
+                x => x.DistinguishedName.Equals(SelectedUserTemplate.TargetOu, StringComparison.OrdinalIgnoreCase));
+        }
+        StatusText = $"Zastosowano szablon „{SelectedUserTemplate.Name}” w formularzu tworzenia użytkownika.";
+    }
+
+    [RelayCommand]
+    private async Task DeleteTemplateAsync()
+    {
+        if (SelectedUserTemplate is null) return;
+        var name = SelectedUserTemplate.Name;
+        await _templateService.DeleteAsync(SelectedUserTemplate.Id);
+        await LoadTemplatesAsync();
+        StatusText = $"Usunięto szablon „{name}”.";
+    }
+
+    [RelayCommand]
+    private async Task FindUserSessionsAsync()
+    {
+        if (SelectedUser is null) return;
+        try
+        {
+            var hosts = await _hostCache.FindHostsByUserAsync(SelectedUser.SamAccountName);
+            ActiveSessionLocationsText = hosts.Count == 0
+                ? $"Nie znaleziono ostatnio aktywnej sesji dla {SelectedUser.SamAccountName} w pamięci podręcznej (zeskanuj stacje/serwery, aby odświeżyć)."
+                : $"Ostatnio widziany na: {string.Join("; ", hosts)}";
+            StatusText = ActiveSessionLocationsText;
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Błąd wyszukiwania sesji użytkownika: {ex.Message}";
+        }
+    }
+
+    public async Task OffboardSelectedUserAsync(AdUserOffboardingRequest request)
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        LastErrorText = string.Empty;
+        StatusText = $"Wykonywanie offboardingu konta {request.SamAccountName}…";
+        try
+        {
+            var result = await _service.OffboardUserAsync(request);
+            await RefreshAfterActionAsync(request.SamAccountName);
+            StatusText = result.Message;
+        }
+        catch (Exception ex)
+        {
+            LastErrorText = $"Offboarding konta {request.SamAccountName}{Environment.NewLine}{ex}";
+            StatusText = "Offboarding nie powiodł się. Szczegóły znajdują się w panelu błędu.";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 }

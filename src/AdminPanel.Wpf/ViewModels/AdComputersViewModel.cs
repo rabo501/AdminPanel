@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Windows;
 using System.Windows.Data;
 using AdminPanel.Models;
 using AdminPanel.Services;
@@ -11,10 +12,18 @@ namespace AdminPanel.ViewModels;
 public partial class AdComputersViewModel : ObservableObject
 {
     private readonly ActiveDirectoryService _activeDirectory;
+    private readonly ApplicationSettingsService _settings;
 
     public ObservableCollection<AdComputer> Computers { get; } = [];
+    public ObservableCollection<string> KnownOus { get; } = [];
     public ICollectionView FilteredComputers { get; }
 
+    public IReadOnlyList<string> CategoryFilters { get; } =
+        ["Wszystkie", "Stacje robocze", "Serwery", "Nieaktywne", "Wyłączone"];
+
+    [ObservableProperty] private AdComputer? selectedComputer;
+    [ObservableProperty] private string selectedCategoryFilter = "Wszystkie";
+    [ObservableProperty] private string targetOu = string.Empty;
     [ObservableProperty] private string domainName = "Niepołączono";
     [ObservableProperty] private string domainController = string.Empty;
     [ObservableProperty] private string statusText = "Wybierz „Odśwież listę”, aby pobrać komputery z domeny.";
@@ -23,19 +32,44 @@ public partial class AdComputersViewModel : ObservableObject
     [ObservableProperty] private int computerCount;
     [ObservableProperty] private int enabledCount;
     [ObservableProperty] private int disabledCount;
+    [ObservableProperty] private int serverCount;
+    [ObservableProperty] private int staleCount;
+    [ObservableProperty] private ComputerRecoveryInfo? recoveryInfo;
+    [ObservableProperty] private string recoverySummaryText = "Wybierz komputer i kliknij „Pobierz BitLocker / LAPS”, aby odczytać dane odzyskiwania z AD (operacja jest logowana w audycie).";
 
-    public AdComputersViewModel(ActiveDirectoryService activeDirectory)
+    public AdComputersViewModel(ActiveDirectoryService activeDirectory, ApplicationSettingsService settings)
     {
         _activeDirectory = activeDirectory;
+        _settings = settings;
         FilteredComputers = CollectionViewSource.GetDefaultView(Computers);
         FilteredComputers.Filter = FilterComputer;
     }
 
     partial void OnSearchTextChanged(string value) => FilteredComputers.Refresh();
+    partial void OnSelectedCategoryFilterChanged(string value) => FilteredComputers.Refresh();
+    partial void OnSelectedComputerChanged(AdComputer? value)
+    {
+        RecoveryInfo = null;
+        RecoverySummaryText = value is null
+            ? "Wybierz komputer z listy."
+            : $"Wybrano: {value.Name} ({value.RoleLabel}). Kliknij „Pobierz BitLocker / LAPS”, aby odczytać klucze z AD.";
+    }
 
     private bool FilterComputer(object item)
     {
         if (item is not AdComputer computer)
+            return false;
+
+        var inactiveDays = _settings.InactiveAccountDays;
+        var passesCategory = SelectedCategoryFilter switch
+        {
+            "Stacje robocze" => !computer.IsServer,
+            "Serwery" => computer.IsServer,
+            "Nieaktywne" => computer.IsStale(inactiveDays),
+            "Wyłączone" => !computer.Enabled,
+            _ => true
+        };
+        if (!passesCategory)
             return false;
 
         if (string.IsNullOrWhiteSpace(SearchText))
@@ -56,6 +90,7 @@ public partial class AdComputersViewModel : ObservableObject
 
         IsBusy = true;
         StatusText = "Łączenie z Active Directory i pobieranie listy komputerów…";
+        var selectedName = SelectedComputer?.Name;
 
         try
         {
@@ -64,13 +99,31 @@ public partial class AdComputersViewModel : ObservableObject
             foreach (var computer in snapshot.Computers)
                 Computers.Add(computer);
 
+            KnownOus.Clear();
+            foreach (var ou in snapshot.Computers
+                         .Select(x => x.OrganizationalUnit)
+                         .Where(x => !string.IsNullOrWhiteSpace(x))
+                         .Distinct(StringComparer.OrdinalIgnoreCase)
+                         .OrderBy(x => x))
+            {
+                KnownOus.Add(ou);
+            }
+
             DomainName = snapshot.Domain;
             DomainController = snapshot.DomainController;
             ComputerCount = Computers.Count;
             EnabledCount = Computers.Count(x => x.Enabled);
             DisabledCount = ComputerCount - EnabledCount;
+            ServerCount = Computers.Count(x => x.IsServer);
+            StaleCount = Computers.Count(x => x.IsStale(_settings.InactiveAccountDays));
+
             FilteredComputers.Refresh();
-            StatusText = $"Pobrano {ComputerCount} obiektów komputerów.";
+            SelectedComputer = string.IsNullOrWhiteSpace(selectedName)
+                ? Computers.FirstOrDefault()
+                : Computers.FirstOrDefault(x => x.Name.Equals(selectedName, StringComparison.OrdinalIgnoreCase))
+                  ?? Computers.FirstOrDefault();
+
+            StatusText = $"Pobrano {ComputerCount} obiektów komputerów (serwery: {ServerCount}, nieaktywne >{_settings.InactiveAccountDays}d: {StaleCount}).";
         }
         catch (Exception ex)
         {
@@ -83,4 +136,108 @@ public partial class AdComputersViewModel : ObservableObject
     }
 
     public Task RefreshDataAsync() => RefreshAsync();
+
+    [RelayCommand]
+    private Task EnableComputerAsync() => RunComputerActionAsync("Enable", "Czy włączyć konto wybranego komputera w AD?");
+
+    [RelayCommand]
+    private Task DisableComputerAsync() => RunComputerActionAsync("Disable", "Czy wyłączyć konto wybranego komputera w AD?");
+
+    [RelayCommand]
+    private Task MoveComputerAsync()
+    {
+        if (string.IsNullOrWhiteSpace(TargetOu))
+        {
+            StatusText = "Wpisz lub wybierz docelowe OU (DN) przed przeniesieniem komputera.";
+            return Task.CompletedTask;
+        }
+        return RunComputerActionAsync("Move", $"Czy przenieść komputer do OU:\n{TargetOu}?", TargetOu);
+    }
+
+    [RelayCommand]
+    private Task DeleteComputerAsync() => RunComputerActionAsync(
+        "Delete",
+        "UWAGA: Czy na pewno TRWALE usunąć obiekt komputera z Active Directory? Operacja jest nieodwracalna.");
+
+    private async Task RunComputerActionAsync(string action, string confirmText, string? ou = null)
+    {
+        if (IsBusy || SelectedComputer is null)
+            return;
+
+        var confirm = MessageBox.Show(
+            $"{confirmText}\n\nKomputer: {SelectedComputer.Name}",
+            "Active Directory – komputery",
+            MessageBoxButton.YesNo,
+            action == "Delete" ? MessageBoxImage.Warning : MessageBoxImage.Question,
+            MessageBoxResult.No);
+
+        if (confirm != MessageBoxResult.Yes)
+            return;
+
+        IsBusy = true;
+        try
+        {
+            var msg = await _activeDirectory.ExecuteComputerActionAsync(action, SelectedComputer.Name, ou);
+            StatusText = msg;
+            await RefreshCoreAfterActionAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Błąd operacji AD ({action}): {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private async Task RefreshCoreAfterActionAsync()
+    {
+        var selectedName = SelectedComputer?.Name;
+        var snapshot = await _activeDirectory.GetComputersAsync();
+        Computers.Clear();
+        foreach (var computer in snapshot.Computers)
+            Computers.Add(computer);
+        ComputerCount = Computers.Count;
+        EnabledCount = Computers.Count(x => x.Enabled);
+        DisabledCount = ComputerCount - EnabledCount;
+        ServerCount = Computers.Count(x => x.IsServer);
+        StaleCount = Computers.Count(x => x.IsStale(_settings.InactiveAccountDays));
+        FilteredComputers.Refresh();
+        SelectedComputer = Computers.FirstOrDefault(x => x.Name.Equals(selectedName, StringComparison.OrdinalIgnoreCase))
+            ?? Computers.FirstOrDefault();
+    }
+
+    [RelayCommand]
+    private async Task LoadRecoveryKeysAsync()
+    {
+        if (IsBusy || SelectedComputer is null)
+            return;
+
+        IsBusy = true;
+        StatusText = $"Pobieranie kluczy BitLocker / LAPS dla {SelectedComputer.Name}…";
+        try
+        {
+            var info = await _activeDirectory.GetRecoveryKeysAsync(SelectedComputer.Name);
+            RecoveryInfo = info;
+            var lines = new List<string> { info.BitLockerSummary };
+            foreach (var k in info.BitLockerKeys)
+                lines.Add($"• [{k.Created}] {k.VolumeId}: {k.RecoveryPassword}");
+            if (!string.IsNullOrWhiteSpace(info.LapsPassword))
+                lines.Add($"LAPS ({info.LapsAccount}, wygasa: {info.LapsExpiration}): {info.LapsPassword}");
+            else
+                lines.Add("LAPS: brak hasła w atrybutach AD lub brak uprawnień odczytu.");
+            RecoverySummaryText = string.Join(Environment.NewLine, lines);
+            StatusText = $"Odczytano informacje odzyskiwania dla {SelectedComputer.Name} (wpis zapisano w audycie).";
+        }
+        catch (Exception ex)
+        {
+            RecoverySummaryText = $"Błąd odczytu kluczy: {ex.Message}";
+            StatusText = $"Nie udało się pobrać kluczy BitLocker/LAPS: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
 }
