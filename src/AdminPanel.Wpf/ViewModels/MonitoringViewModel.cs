@@ -54,6 +54,7 @@ public partial class MonitoringViewModel : ObservableObject
                     result = await _monitoring.ScanAsync(targets, progress, ct);
                     await _queue.UpdateProgressAsync(taskId, 100, "Zakończono odczyt monitoringu.");
                 });
+            SelectedResult = null;
             Results.Clear();
             foreach (var item in result.OrderByDescending(x => x.HasWarning).ThenBy(x => x.ComputerName))
                 Results.Add(item);
