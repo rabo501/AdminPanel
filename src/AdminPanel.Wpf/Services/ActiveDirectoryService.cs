@@ -150,7 +150,7 @@ public sealed class ActiveDirectoryService
             ?? throw new InvalidOperationException("Nie udało się odczytać danych odzyskiwania.");
 
         await _audit.WriteAsync(
-            "Odczyt kluczy BitLocker/LAPS",
+            "Odczyt kluczy odzyskiwania BitLocker",
             computerName,
             "Sukces",
             info.BitLockerSummary,
