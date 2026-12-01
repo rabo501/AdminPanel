@@ -21,6 +21,12 @@ public sealed class SecurityFinding
     public string Recommendation { get; init; } = string.Empty;
 }
 
+public sealed class LapsStatusSnapshot
+{
+    public List<LapsComputerStatus> Computers { get; init; } = [];
+    public DateTime ScannedAt { get; init; }
+}
+
 public sealed class LapsComputerStatus
 {
     public string ComputerName { get; init; } = string.Empty;
