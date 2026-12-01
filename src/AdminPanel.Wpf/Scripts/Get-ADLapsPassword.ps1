@@ -19,7 +19,9 @@ try {
 
     if (Get-Command Get-LapsADPassword -ErrorAction SilentlyContinue) {
         try {
-            $laps = Get-LapsADPassword -Identity $computer.Name -AsPlainText @common -ErrorAction Stop
+            $lapsParams = @{ Identity = $computer.Name; AsPlainText = $true; ErrorAction = 'Stop' }
+            if (-not [string]::IsNullOrWhiteSpace($DomainController)) { $lapsParams.DomainController = $DomainController }
+            $laps = Get-LapsADPassword @lapsParams
             if ($laps -and $laps.Password) {
                 $password = [string]$laps.Password
                 if ($laps.Account) { $account = [string]$laps.Account }
