@@ -475,6 +475,14 @@ public partial class WorkstationsViewModel : ObservableObject
         var svc = SelectedService;
         var host = SelectedWorkstation.TargetHost;
 
+        var confirmation = MessageBox.Show(
+            $"Czy wykonać operację {action} na usłudze {svc.DisplayName} ({svc.Name}) komputera {host}?",
+            "Potwierdzenie operacji na usłudze",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No);
+        if (confirmation != MessageBoxResult.Yes) return;
+
         IsBusy = true;
         try
         {
@@ -500,10 +508,18 @@ public partial class WorkstationsViewModel : ObservableObject
             StatusText = "Wybierz stację do uruchomienia Pomocy zdalnej (MSRA).";
             return;
         }
+        var host = SelectedWorkstation.TargetHost;
+        var confirmation = MessageBox.Show(
+            $"Uruchomić ofertę Pomocy zdalnej do komputera {host}? Na stacji docelowej użytkownik może zostać poproszony o zaakceptowanie połączenia.",
+            "Uruchomienie Pomocy zdalnej",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question,
+            MessageBoxResult.No);
+        if (confirmation != MessageBoxResult.Yes) return;
         try
         {
-            await _actionService.LaunchRemoteAssistanceAsync(SelectedWorkstation.TargetHost);
-            StatusText = $"Uruchomiono Pomoc zdalną (msra /offerra) do {SelectedWorkstation.TargetHost}.";
+            await _actionService.LaunchRemoteAssistanceAsync(host);
+            StatusText = $"Uruchomiono Pomoc zdalną (msra /offerra) do {host}.";
         }
         catch (Exception ex)
         {
