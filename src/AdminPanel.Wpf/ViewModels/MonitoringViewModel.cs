@@ -37,11 +37,21 @@ public partial class MonitoringViewModel : ObservableObject
                 .Select(x => x.DnsHostName).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             if (targets.Length == 0) { StatusText = "Brak aktywnych komputerów do monitorowania."; return; }
             IReadOnlyList<WorkstationMonitoringResult> result = [];
+            long queueTaskId = 0;
+            var progress = new Progress<WorkstationMonitoringProgress>(item =>
+            {
+                StatusText = $"Monitoring {item.ComputerName}: wykonano {item.Completed}/{item.Total}; aktywne zadania {item.ActiveCount}/{item.MaxConcurrency}.";
+                if (queueTaskId > 0)
+                    _ = _queue.UpdateProgressAsync(queueTaskId,
+                        item.Total == 0 ? 0 : (int)Math.Round(item.Completed * 100.0 / item.Total),
+                        $"Monitoring {item.ComputerName}; wykonano {item.Completed}/{item.Total}.");
+            });
             await _queue.EnqueueAndWaitAsync("Monitoring infrastruktury", $"Odczyt monitoringu {targets.Length} komputerów",
                 string.Join(", ", targets), async (taskId, ct) =>
                 {
-                    await _queue.UpdateProgressAsync(taskId, 5, "Rozpoczęto odczyt monitoringu.");
-                    result = await _monitoring.ScanAsync(targets, ct);
+                    queueTaskId = taskId;
+                    await _queue.UpdateProgressAsync(taskId, 1, "Rozpoczęto odczyt monitoringu.");
+                    result = await _monitoring.ScanAsync(targets, progress, ct);
                     await _queue.UpdateProgressAsync(taskId, 100, "Zakończono odczyt monitoringu.");
                 });
             Results.Clear();
