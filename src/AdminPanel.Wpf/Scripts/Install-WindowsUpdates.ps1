@@ -21,7 +21,7 @@ try {
 
     foreach ($entry in $UpdateIds) {
         if ($entry -notmatch '^[0-9a-fA-F-]{36}\|[0-9]{1,6}$') {
-            throw 'Lista aktualizacji zawiera nieprawidlowy identyfikator.'
+            throw 'Lista aktualizacji zawiera nieprawidłowy identyfikator.'
         }
     }
 
@@ -30,7 +30,7 @@ try {
         param([string[]]$RequestedUpdateIds)
 
         $ErrorActionPreference = 'Stop'
-        $downloadStatus = 'Nie rozpoczeco'
+        $downloadStatus = 'Nie rozpoczęto'
         $installStatus = 'Nie rozpoczeco'
 
         try {
@@ -95,7 +95,7 @@ try {
                 $downloadStatus = 'Pobrano'
             }
             else {
-                $downloadStatus = 'Aktualizacje byly juz pobrane'
+                $downloadStatus = 'Aktualizacje były już pobrane'
             }
 
             $installStatus = 'Instalacja'
@@ -111,8 +111,8 @@ try {
                 $itemCode = [int]$itemResult.ResultCode
                 $itemStatus = switch ($itemCode) {
                     2 { 'Zainstalowano' }
-                    3 { 'Zainstalowano z ostrzezeniami' }
-                    4 { 'Blad instalacji' }
+                    3 { 'Zainstalowano z ostrzeżeniami' }
+                    4 { 'Błąd instalacji' }
                     5 { 'Anulowano' }
                     default { 'Nieznany wynik' }
                 }
@@ -129,10 +129,10 @@ try {
                 }
             }
 
-            $installStatus = if ($installationCode -in @(2, 3)) { 'Zakonczono' } else { "Blad instalacji (kod $installationCode)" }
-            $overallStatus = if ($installationCode -in @(2, 3)) { 'Zakonczono' } else { 'Blad' }
+            $installStatus = if ($installationCode -in @(2, 3)) { 'Zakończono' } else { "Blad instalacji (kod $installationCode)" }
+            $overallStatus = if ($installationCode -in @(2, 3)) { 'Zakonczono' } else { 'Błąd' }
             if (@($itemResults | Where-Object { $_.ResultCode -ge 4 }).Count -gt 0) {
-                $overallStatus = 'Czesciowy blad'
+                $overallStatus = 'Częściowy błąd'
             }
 
             [pscustomobject]@{
@@ -141,7 +141,7 @@ try {
                 RebootRequired = [bool]$installationResult.RebootRequired
                 DownloadStatus = $downloadStatus
                 InstallStatus = $installStatus
-                Message = "Installation result code: $installationCode"
+                Message = "Kod wyniku instalacji: $installationCode"
                 Items = @($itemResults)
             }
         }
@@ -159,7 +159,7 @@ try {
     }
 
     if ($null -eq $remoteResult) {
-        throw 'Komputer docelowy nie zwrocil wyniku instalacji.'
+        throw 'Komputer docelowy nie zwrócił wyniku instalacji.'
     }
 
     $result = [pscustomobject]@{
@@ -175,7 +175,7 @@ try {
 catch {
     $result = [pscustomobject]@{
         ComputerName = $ComputerName
-        Status = 'Niedostepny lub blad'
+        Status = 'Niedostępny lub błąd'
         RebootRequired = $false
         DownloadStatus = 'Nie rozpoczeco'
         InstallStatus = 'Nie rozpoczeco'
