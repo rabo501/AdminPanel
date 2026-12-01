@@ -19,6 +19,22 @@ public sealed class GpoInventoryService
         _settings = settings;
     }
 
+    public async Task<string> GetHtmlReportAsync(string gpoId, CancellationToken cancellationToken = default)
+    {
+        if (!Guid.TryParse(gpoId, out var parsedGuid))
+            throw new ArgumentException("Nieprawidłowy identyfikator GPO.", nameof(gpoId));
+        var path = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADGpoReport.ps1");
+        if (!File.Exists(path)) throw new FileNotFoundException("Nie znaleziono skryptu raportu GPO.", path);
+        var result = await _powerShell.RunScriptFileAsync(path, ["-Guid", parsedGuid.ToString("D")], cancellationToken);
+        if (!result.Success || string.IsNullOrWhiteSpace(result.StandardOutput))
+            throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.StandardError)
+                ? $"Generowanie raportu GPO zakończyło się kodem {result.ExitCode}."
+                : result.StandardError.Trim());
+        await _audit.WriteAsync("Eksport raportu ustawień GPO", parsedGuid.ToString("D"), "Sukces",
+            "Wygenerowano raport HTML w trybie tylko do odczytu.", CancellationToken.None);
+        return result.StandardOutput.Trim();
+    }
+
     public async Task<GpoInventorySnapshot> GetInventoryAsync(CancellationToken cancellationToken = default)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADGpoInventory.ps1");
