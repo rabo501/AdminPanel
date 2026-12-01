@@ -1,34 +1,40 @@
+using System.Globalization;
 using AdminPanel.Models;
 
 namespace AdminPanel.Services;
 
-/// <summary>
-/// Zbiera aktualny obraz infrastruktury na potrzeby pulpitu. Skanowanie jest
-/// uruchamiane jawnie przez administratora, nie w tle przy każdym odświeżeniu widoku.
-/// </summary>
 public sealed class DashboardService
 {
     private readonly ActiveDirectoryService _activeDirectory;
+    private readonly ActiveDirectoryUserService _users;
     private readonly WorkstationInventoryService _inventory;
     private readonly WindowsUpdateService _updates;
     private readonly AuditLogService _audit;
     private readonly MaintenanceWindowService _maintenance;
     private readonly DashboardCacheService _cache;
+    private readonly HostInventoryCacheService _hostCache;
+    private readonly ApplicationSettingsService _settings;
 
     public DashboardService(
         ActiveDirectoryService activeDirectory,
+        ActiveDirectoryUserService users,
         WorkstationInventoryService inventory,
         WindowsUpdateService updates,
         AuditLogService audit,
         MaintenanceWindowService maintenance,
-        DashboardCacheService cache)
+        DashboardCacheService cache,
+        HostInventoryCacheService hostCache,
+        ApplicationSettingsService settings)
     {
         _activeDirectory = activeDirectory;
+        _users = users;
         _inventory = inventory;
         _updates = updates;
         _audit = audit;
         _maintenance = maintenance;
         _cache = cache;
+        _hostCache = hostCache;
+        _settings = settings;
     }
 
     public Task<DashboardSnapshot?> GetCachedSnapshotAsync(CancellationToken cancellationToken = default)
@@ -37,14 +43,18 @@ public sealed class DashboardService
     public async Task<DashboardSnapshot> RefreshAsync(CancellationToken cancellationToken = default)
     {
         var directory = await _activeDirectory.GetComputersAsync(cancellationToken);
-        var targets = directory.Computers
+        var enabledComputers = directory.Computers
             .Where(x => x.Enabled && !string.IsNullOrWhiteSpace(x.DnsHostName))
+            .ToArray();
+        var serverHosts = new HashSet<string>(
+            enabledComputers.Where(x => x.IsServer).Select(x => x.DnsHostName),
+            StringComparer.OrdinalIgnoreCase);
+
+        var targets = enabledComputers
             .Select(x => x.DnsHostName)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        // Skanowania wykonujemy kolejno, aby łączna liczba zdalnych sesji
-        // nie przekraczała skonfigurowanego limitu równoległości.
         var inventory = await _inventory.ScanAsync(targets, cancellationToken: cancellationToken);
         var updates = await _updates.ScanAsync(targets, cancellationToken: cancellationToken);
         var recent = await _audit.GetRecentAsync(10, cancellationToken);
@@ -55,6 +65,67 @@ public sealed class DashboardService
             .Take(5)
             .Select(x => new UpcomingMaintenanceWindow(x.Window.Name, x.Next!.Value, x.Window.DurationMinutes, x.Window.Scope))
             .ToArray();
+
+        var expiryAlerts = new List<ExpiryAlertItem>();
+        var expiringAccountsCount = 0;
+        var expiredPasswordsCount = 0;
+        var expiringCertificatesCount = 0;
+
+        try
+        {
+            var userSnapshot = await _users.GetUsersAsync(cancellationToken);
+            var now = DateTimeOffset.Now;
+            foreach (var u in userSnapshot.Users.Where(x => x.Enabled))
+            {
+                if (u.PasswordExpired)
+                    expiredPasswordsCount++;
+
+                if (!string.IsNullOrWhiteSpace(u.AccountExpirationDate) &&
+                    DateTimeOffset.TryParse(u.AccountExpirationDate, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var expDate))
+                {
+                    var days = (int)Math.Floor((expDate - now).TotalDays);
+                    if (days <= 14 && days >= -30)
+                    {
+                        expiringAccountsCount++;
+                        expiryAlerts.Add(new ExpiryAlertItem(
+                            "Konto AD",
+                            $"{u.Name} ({u.SamAccountName})",
+                            days < 0 ? "Konto wygasło" : "Konto wygasa wkrótce",
+                            days,
+                            expDate.ToLocalTime().ToString("yyyy-MM-dd")));
+                    }
+                }
+            }
+        }
+        catch { }
+
+        try
+        {
+            var certWindow = Math.Max(7, _settings.CertificateExpiryDays);
+            var cachedServers = await _hostCache.LoadServersAsync(cancellationToken);
+            foreach (var srv in cachedServers.Values)
+            {
+                foreach (var cert in srv.ExpiringCertificates.Where(c => c.DaysRemaining <= certWindow))
+                {
+                    expiringCertificatesCount++;
+                    expiryAlerts.Add(new ExpiryAlertItem(
+                        "Certyfikat serwera",
+                        srv.ComputerName,
+                        cert.Subject,
+                        cert.DaysRemaining,
+                        cert.NotAfter));
+                }
+            }
+        }
+        catch { }
+
+        var sortedAlerts = expiryAlerts
+            .OrderBy(x => x.DaysRemaining)
+            .Take(40)
+            .ToArray();
+
+        var totalServers = directory.Computers.Count(x => x.IsServer);
+        var onlineServers = inventory.Count(x => x.Status == "Online" && serverHosts.Contains(x.ComputerName));
 
         var snapshot = new DashboardSnapshot(
             directory.Domain,
@@ -69,12 +140,25 @@ public sealed class DashboardService
             updates,
             recent,
             upcoming,
-            DateTime.Now);
+            DateTime.Now,
+            totalServers,
+            onlineServers,
+            expiringAccountsCount,
+            expiredPasswordsCount,
+            expiringCertificatesCount,
+            sortedAlerts);
 
         await _cache.SaveAsync(snapshot, cancellationToken);
         return snapshot;
     }
 }
+
+public sealed record ExpiryAlertItem(
+    string Category,
+    string Target,
+    string Details,
+    int DaysRemaining,
+    string ExpiresAtDisplay);
 
 public sealed record DashboardSnapshot(
     string Domain,
@@ -89,6 +173,12 @@ public sealed record DashboardSnapshot(
     IReadOnlyList<WindowsUpdateScanResult> Updates,
     IReadOnlyList<AuditEntry> RecentOperations,
     IReadOnlyList<UpcomingMaintenanceWindow> UpcomingWindows,
-    DateTime RefreshedAt);
+    DateTime RefreshedAt,
+    int TotalServers = 0,
+    int OnlineServers = 0,
+    int ExpiringAccountsCount = 0,
+    int ExpiredPasswordsCount = 0,
+    int ExpiringCertificatesCount = 0,
+    IReadOnlyList<ExpiryAlertItem>? ExpiryAlerts = null);
 
 public sealed record UpcomingMaintenanceWindow(string Name, DateTime StartLocal, int DurationMinutes, string Scope);

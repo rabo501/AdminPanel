@@ -37,9 +37,14 @@ public partial class App : Application
                     services.AddSingleton<EnvironmentCheckViewModel>();
                     services.AddSingleton<DatabaseInitializer>();
                     services.AddSingleton<AuditLogService>();
+                    services.AddSingleton<HostInventoryCacheService>();
+                    services.AddSingleton<PowerShellSnippetService>();
+                    services.AddSingleton<UserTemplateService>();
                     services.AddSingleton<ActiveDirectoryService>();
                     services.AddSingleton<ActiveDirectoryUserService>();
                     services.AddSingleton<WorkstationInventoryService>();
+                    services.AddSingleton<WorkstationActionService>();
+                    services.AddSingleton<ServerManagementService>();
                     services.AddSingleton<WindowsUpdateService>();
                     services.AddSingleton<TaskQueueService>();
                     services.AddSingleton<MaintenanceScheduleService>();
@@ -53,6 +58,7 @@ public partial class App : Application
                     services.AddSingleton<AdComputersViewModel>();
                     services.AddSingleton<AdUsersViewModel>();
                     services.AddSingleton<WorkstationsViewModel>();
+                    services.AddSingleton<ServersViewModel>();
                     services.AddSingleton<WindowsUpdatesViewModel>();
                     services.AddSingleton<AuditLogViewModel>();
                     services.AddSingleton<MainWindow>();
@@ -65,7 +71,6 @@ public partial class App : Application
             var database = _host.Services.GetRequiredService<DatabaseInitializer>();
             await database.InitializeAsync();
 
-            // Ustawienia zapisane w SQLite są nakładane na konfigurację przed utworzeniem usług.
             var applicationSettings = _host.Services.GetRequiredService<ApplicationSettingsService>();
             await applicationSettings.LoadAsync();
 
@@ -83,6 +88,7 @@ public partial class App : Application
 
             var taskQueue = _host.Services.GetRequiredService<TaskQueueService>();
             await taskQueue.StartAsync();
+
             _host.Services.GetRequiredService<MaintenanceScheduleService>().Start();
 
             var audit = _host.Services.GetRequiredService<AuditLogService>();
@@ -94,8 +100,6 @@ public partial class App : Application
 
             await _host.Services.GetRequiredService<AuditLogViewModel>().LoadAsync();
 
-            // Wczytanie lokalnego snapshotu nie wykonuje połączeń zdalnych.
-            // Aplikacja nie uruchamia skanowania pulpitu przy starcie.
             var dashboard = _host.Services.GetRequiredService<DashboardViewModel>();
             await dashboard.LoadCachedAsync();
 
@@ -123,7 +127,10 @@ public partial class App : Application
                 await _host.Services.GetRequiredService<TaskQueueService>().StopAsync();
                 await _host.StopAsync();
             }
-            finally { _host.Dispose(); }
+            finally
+            {
+                _host.Dispose();
+            }
         }
     }
 }

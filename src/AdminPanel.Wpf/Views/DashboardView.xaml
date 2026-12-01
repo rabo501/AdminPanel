@@ -30,24 +30,72 @@
                 </StackPanel>
             </Border>
 
-            <UniformGrid Columns="4" Margin="0,0,0,12">
+            <UniformGrid Columns="6" Margin="0,0,0,12">
                 <Border Background="White" CornerRadius="9" Padding="14" Margin="0,0,8,0">
-                    <StackPanel><TextBlock Text="KOMPUTERY W AD" FontSize="9" Foreground="#64748B" FontWeight="Bold"/><TextBlock Text="{Binding TotalComputers}" FontSize="29" FontWeight="Bold" Margin="0,5,0,0"/><StackPanel Orientation="Horizontal"><TextBlock Text="Aktywne konta: " FontSize="10" Foreground="#64748B"/><TextBlock Text="{Binding EnabledComputers}" FontSize="10" Foreground="#64748B"/></StackPanel></StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="KOMPUTERY W AD" FontSize="9" Foreground="#64748B" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding TotalComputers}" FontSize="27" FontWeight="Bold" Margin="0,5,0,0"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Aktywne konta: " FontSize="10" Foreground="#64748B"/>
+                            <TextBlock Text="{Binding EnabledComputers}" FontSize="10" Foreground="#64748B"/>
+                        </StackPanel>
+                    </StackPanel>
                 </Border>
                 <Border Background="White" CornerRadius="9" Padding="14" Margin="0,0,8,0">
-                    <StackPanel><TextBlock Text="DOSTĘPNE STACJE" FontSize="9" Foreground="#64748B" FontWeight="Bold"/><TextBlock Text="{Binding OnlineComputers}" FontSize="29" FontWeight="Bold" Foreground="#15803D" Margin="0,5,0,0"/><StackPanel Orientation="Horizontal"><TextBlock Text="Niedostępne: " FontSize="10" Foreground="#64748B"/><TextBlock Text="{Binding OfflineComputers}" FontSize="10" Foreground="#64748B"/></StackPanel></StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="DOSTĘPNE HOSTEM/CIM" FontSize="9" Foreground="#64748B" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding OnlineComputers}" FontSize="27" FontWeight="Bold" Foreground="#15803D" Margin="0,5,0,0"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Niedostępne: " FontSize="10" Foreground="#64748B"/>
+                            <TextBlock Text="{Binding OfflineComputers}" FontSize="10" Foreground="#64748B"/>
+                        </StackPanel>
+                    </StackPanel>
                 </Border>
                 <Border Background="White" CornerRadius="9" Padding="14" Margin="0,0,8,0">
-                    <StackPanel><TextBlock Text="STACJE Z AKTUALIZACJAMI" FontSize="9" Foreground="#64748B" FontWeight="Bold"/><TextBlock Text="{Binding ComputersWithUpdates}" FontSize="29" FontWeight="Bold" Foreground="#B45309" Margin="0,5,0,0"/><StackPanel Orientation="Horizontal"><TextBlock Text="Pozycje aktualizacji: " FontSize="10" Foreground="#64748B"/><TextBlock Text="{Binding AvailableUpdates}" FontSize="10" Foreground="#64748B"/></StackPanel></StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="SERWERY ONLINE" FontSize="9" Foreground="#64748B" FontWeight="Bold"/>
+                        <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                            <TextBlock Text="{Binding OnlineServers}" FontSize="27" FontWeight="Bold" Foreground="#0369A1"/>
+                            <TextBlock Text=" / " FontSize="20" Foreground="#94A3B8" VerticalAlignment="Bottom" Margin="2,0,2,3"/>
+                            <TextBlock Text="{Binding TotalServers}" FontSize="18" FontWeight="SemiBold" Foreground="#64748B" VerticalAlignment="Bottom" Margin="0,0,0,4"/>
+                        </StackPanel>
+                        <TextBlock Text="Wykryte w domenie AD" FontSize="10" Foreground="#64748B"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="White" CornerRadius="9" Padding="14" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="WYMAGAJĄ AKTUALIZACJI" FontSize="9" Foreground="#64748B" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding ComputersWithUpdates}" FontSize="27" FontWeight="Bold" Foreground="#B45309" Margin="0,5,0,0"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Pozycje aktualizacji: " FontSize="10" Foreground="#64748B"/>
+                            <TextBlock Text="{Binding AvailableUpdates}" FontSize="10" Foreground="#64748B"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+                <Border Background="White" CornerRadius="9" Padding="14" Margin="0,0,8,0">
+                    <StackPanel>
+                        <TextBlock Text="OCZEKUJE NA RESTART" FontSize="9" Foreground="#64748B" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding RebootPendingComputers}" FontSize="27" FontWeight="Bold" Foreground="#B91C1C" Margin="0,5,0,0"/>
+                        <TextBlock Text="Restart nie jest automatyczny" FontSize="10" Foreground="#64748B" TextWrapping="Wrap"/>
+                    </StackPanel>
                 </Border>
                 <Border Background="White" CornerRadius="9" Padding="14">
-                    <StackPanel><TextBlock Text="OCZEKUJE NA RESTART" FontSize="9" Foreground="#64748B" FontWeight="Bold"/><TextBlock Text="{Binding RebootPendingComputers}" FontSize="29" FontWeight="Bold" Foreground="#B91C1C" Margin="0,5,0,0"/><TextBlock Text="Restart nie jest wykonywany automatycznie" FontSize="10" Foreground="#64748B" TextWrapping="Wrap"/></StackPanel>
+                    <StackPanel>
+                        <TextBlock Text="ALERTY WYGASANIA" FontSize="9" Foreground="#64748B" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding TotalExpiryAlertsCount}" FontSize="27" FontWeight="Bold" Foreground="#7C3AED" Margin="0,5,0,0"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Konta: " FontSize="10" Foreground="#64748B"/>
+                            <TextBlock Text="{Binding ExpiringAccountsCount}" FontSize="10" Foreground="#64748B" Margin="0,0,6,0"/>
+                            <TextBlock Text="Cert: " FontSize="10" Foreground="#64748B"/>
+                            <TextBlock Text="{Binding ExpiringCertificatesCount}" FontSize="10" Foreground="#64748B"/>
+                        </StackPanel>
+                    </StackPanel>
                 </Border>
             </UniformGrid>
 
             <Grid Margin="0,0,0,12">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="0.9*"/></Grid.ColumnDefinitions>
-                <GroupBox Grid.Column="0" Header="Stacje oczekujące na restart" Padding="6" Margin="0,0,8,0">
+                <GroupBox Grid.Column="0" Header="Komputery oczekujące na restart" Padding="6" Margin="0,0,8,0">
                     <DataGrid ItemsSource="{Binding RebootPendingList}" AutoGenerateColumns="False"
                               IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
                               RowHeaderWidth="0" MinHeight="130" MaxHeight="220">
@@ -58,6 +106,7 @@
                         </DataGrid.Columns>
                     </DataGrid>
                 </GroupBox>
+
                 <GroupBox Grid.Column="1" Header="Najbliższe okna serwisowe" Padding="8" Margin="8,0,0,0">
                     <StackPanel>
                         <ItemsControl ItemsSource="{Binding UpcomingWindows}">
@@ -78,6 +127,19 @@
                 </GroupBox>
             </Grid>
 
+            <GroupBox Header="Alerty wygasania kont AD (14 dni) i certyfikatów serwerowych" Padding="6" Margin="0,0,0,12">
+                <DataGrid ItemsSource="{Binding ExpiryAlerts}" AutoGenerateColumns="False"
+                          IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
+                          RowHeaderWidth="0" MinHeight="100" MaxHeight="190">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Kategoria" Binding="{Binding Category}" Width="140"/>
+                        <DataGridTextColumn Header="Obiekt / serwer" Binding="{Binding Target}" Width="1.4*"/>
+                        <DataGridTextColumn Header="Szczegóły" Binding="{Binding Details}" Width="2.2*"/>
+                        <DataGridTextColumn Header="Pozostało dni" Binding="{Binding DaysRemaining}" Width="105"/>
+                        <DataGridTextColumn Header="Data wygaśnięcia" Binding="{Binding ExpiresAtDisplay}" Width="130"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </GroupBox>
             <GroupBox Header="Ostatnie operacje administracyjne" Padding="6">
                 <DataGrid ItemsSource="{Binding RecentOperations}" AutoGenerateColumns="False"
                           IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"

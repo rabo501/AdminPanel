@@ -1,0 +1,90 @@
+﻿[CmdletBinding()]
+param(
+    [string]$DomainController
+)
+
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+
+try {
+    Import-Module ActiveDirectory -ErrorAction Stop
+    $dcParams = @{ Filter = '*' }
+    if (-not [string]::IsNullOrWhiteSpace($DomainController)) {
+        $dcParams.Server = $DomainController
+    }
+
+    $dcs = @(Get-ADDomainController @dcParams | Sort-Object Name)
+    $results = @()
+
+    foreach ($dc in $dcs) {
+        $hostName = [string]$dc.HostName
+        $replStatus = 'OK'
+        $replDetails = 'Brak błędów replikacji'
+        try {
+            $failures = @(Get-ADReplicationFailure -Target $hostName -ErrorAction Stop)
+            if ($failures.Count -gt 0) {
+                $totalFails = ($failures | Measure-Object -Property FailureCount -Sum).Sum
+                $replStatus = "Błędy ($totalFails)"
+                $replDetails = ($failures | Select-Object -First 3 | ForEach-Object {
+                    "$($_.Partner): błąd $($_.LastError) (licznik: $($_.FailureCount))"
+                }) -join '; '
+            }
+        }
+        catch {
+            $replStatus = 'Nieznany'
+            $replDetails = $_.Exception.Message
+        }
+
+        $svcIssues = @()
+        foreach ($svcName in @('NTDS', 'DNS', 'Netlogon', 'W32Time', 'DFSR')) {
+            try {
+                $s = Get-Service -ComputerName $hostName -Name $svcName -ErrorAction Stop
+                if ($s.Status -ne 'Running') {
+                    $svcIssues += "$svcName=$($s.Status)"
+                }
+            }
+            catch {
+                $svcIssues += "$svcName=Błąd"
+            }
+        }
+        $svcStatus = if ($svcIssues.Count -eq 0) { 'Wszystkie działają' } else { $svcIssues -join ', ' }
+
+        $timeStatus = 'Nieznany'
+        try {
+            $w32 = (& w32tm.exe /stripchart /computer:$hostName /samples:1 /dataonly 2>&1 | Out-String)
+            if ($w32 -match '([+-]?\d+[.,]\d+s)') {
+                $timeStatus = "Odchyłka $($Matches[1])"
+            }
+            elseif ($LASTEXITCODE -eq 0) {
+                $timeStatus = 'OK'
+            }
+            else {
+                $timeStatus = 'Brak odpowiedzi NTP'
+            }
+        }
+        catch {
+            $timeStatus = 'Błąd sprawdzania czasu'
+        }
+
+        $results += [pscustomobject]@{
+            Name = [string]$dc.Name
+            HostName = $hostName
+            Site = [string]$dc.Site
+            IpAddress = [string]$dc.IPv4Address
+            IsGlobalCatalog = [bool]$dc.IsGlobalCatalog
+            ReplicationStatus = $replStatus
+            TimeStatus = $timeStatus
+            CoreServicesStatus = $svcStatus
+            Details = $replDetails
+        }
+    }
+
+    [pscustomobject]@{
+        DomainControllers = $results
+    } | ConvertTo-Json -Depth 5 -Compress
+}
+catch {
+    [Console]::Error.WriteLine($_.Exception.Message)
+    exit 1
+}

@@ -5,12 +5,11 @@ using Microsoft.Extensions.Configuration;
 
 namespace AdminPanel.Services;
 
-/// <summary>
-/// Odczytowa integracja z Active Directory przez zatwierdzony skrypt Windows PowerShell 5.1.
-/// Wszystkie zapytania są wykonywane w bieżącym kontekście Windows.
-/// </summary>
+/// <summary>Odczyt i zarządzanie obiektami komputerów Active Directory.</summary>
 public sealed class ActiveDirectoryService
 {
+    private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
+
     private readonly PowerShellRunner _powerShell;
     private readonly AuditLogService _audit;
     private readonly IConfiguration _configuration;
@@ -30,14 +29,13 @@ public sealed class ActiveDirectoryService
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADComputers.ps1");
         var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim() ?? string.Empty;
         var searchBase = _configuration["ActiveDirectory:SearchBase"]?.Trim() ?? string.Empty;
-        var arguments = new List<string>();
 
+        var arguments = new List<string>();
         if (!string.IsNullOrWhiteSpace(domainController))
         {
             arguments.Add("-DomainController");
             arguments.Add(domainController);
         }
-
         if (!string.IsNullOrWhiteSpace(searchBase))
         {
             arguments.Add("-SearchBase");
@@ -52,14 +50,10 @@ public sealed class ActiveDirectoryService
                 var message = string.IsNullOrWhiteSpace(result.StandardError)
                     ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
                     : result.StandardError.Trim();
-
                 throw new InvalidOperationException(message);
             }
 
-            var snapshot = JsonSerializer.Deserialize<AdDirectorySnapshot>(
-                result.StandardOutput,
-                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-
+            var snapshot = JsonSerializer.Deserialize<AdDirectorySnapshot>(result.StandardOutput, JsonOptions);
             if (snapshot is null)
                 throw new InvalidDataException("Active Directory zwróciło pustą lub nieprawidłową odpowiedź.");
 
@@ -82,5 +76,92 @@ public sealed class ActiveDirectoryService
                 CancellationToken.None);
             throw;
         }
+    }
+
+    public async Task<string> ExecuteComputerActionAsync(
+        string action,
+        string computerName,
+        string? targetOu = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(computerName);
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Set-ADComputerManagement.ps1");
+        var args = new List<string> { "-Action", action, "-Identity", computerName.Trim() };
+        if (!string.IsNullOrWhiteSpace(targetOu))
+        {
+            args.Add("-TargetOu");
+            args.Add(targetOu.Trim());
+        }
+
+        var dc = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        if (!string.IsNullOrWhiteSpace(dc))
+        {
+            args.Add("-DomainController");
+            args.Add(dc);
+        }
+
+        try
+        {
+            var result = await _powerShell.RunScriptFileAsync(scriptPath, args, cancellationToken);
+            if (!result.Success)
+            {
+                var err = string.IsNullOrWhiteSpace(result.StandardError)
+                    ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
+                    : result.StandardError.Trim();
+                throw new InvalidOperationException(err);
+            }
+
+            var parsed = JsonSerializer.Deserialize<AdComputerActionResponse>(result.StandardOutput, JsonOptions)
+                ?? throw new InvalidOperationException("Nie udało się potwierdzić operacji AD.");
+
+            await _audit.WriteAsync($"AD Komputer – {action}", computerName, "Sukces", parsed.Message, CancellationToken.None);
+            return parsed.Message;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await _audit.WriteAsync($"AD Komputer – {action}", computerName, "Błąd", ex.Message, CancellationToken.None);
+            throw;
+        }
+    }
+
+    public async Task<ComputerRecoveryInfo> GetRecoveryKeysAsync(string computerName, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(computerName);
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Set-ADComputerManagement.ps1");
+        var args = new List<string> { "-Action", "GetRecoveryKeys", "-Identity", computerName.Trim() };
+        var dc = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        if (!string.IsNullOrWhiteSpace(dc))
+        {
+            args.Add("-DomainController");
+            args.Add(dc);
+        }
+
+        var result = await _powerShell.RunScriptFileAsync(scriptPath, args, cancellationToken);
+        if (!result.Success)
+        {
+            var err = string.IsNullOrWhiteSpace(result.StandardError)
+                ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
+                : result.StandardError.Trim();
+            await _audit.WriteAsync("Odczyt kluczy BitLocker/LAPS", computerName, "Błąd", err, CancellationToken.None);
+            throw new InvalidOperationException(err);
+        }
+
+        var info = JsonSerializer.Deserialize<ComputerRecoveryInfo>(result.StandardOutput, JsonOptions)
+            ?? throw new InvalidOperationException("Nie udało się odczytać danych odzyskiwania.");
+
+        await _audit.WriteAsync(
+            "Odczyt kluczy BitLocker/LAPS",
+            computerName,
+            "Sukces",
+            $"{info.BitLockerSummary}; LAPS: {(string.IsNullOrWhiteSpace(info.LapsPassword) ? "brak" : "odczytano")}.",
+            CancellationToken.None);
+
+        return info;
+    }
+
+    private sealed class AdComputerActionResponse
+    {
+        public bool Success { get; init; }
+        public string Message { get; init; } = string.Empty;
     }
 }

@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
-using AdminPanel.ViewModels;
 
 namespace AdminPanel.Views;
 
@@ -17,6 +16,7 @@ public sealed class AuditLogView : UserControl
             LastChildFill = false,
             Margin = new Thickness(0, 0, 0, 12)
         };
+
         var title = new TextBlock
         {
             Text = "Historia operacji",
@@ -28,15 +28,58 @@ public sealed class AuditLogView : UserControl
         DockPanel.SetDock(title, Dock.Left);
         header.Children.Add(title);
 
+        var rightTools = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+
+        var searchBox = new TextBox
+        {
+            Width = 240,
+            Height = 32,
+            Padding = new Thickness(8, 4, 8, 4),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0),
+            ToolTip = "Szukaj w operacjach, celach, użytkownikach i szczegółach"
+        };
+        searchBox.SetBinding(TextBox.TextProperty, new Binding("SearchText")
+        {
+            UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged
+        });
+        rightTools.Children.Add(searchBox);
+
+        var statusFilter = new ComboBox
+        {
+            Width = 140,
+            Height = 32,
+            Padding = new Thickness(8, 5, 8, 5),
+            Margin = new Thickness(0, 0, 8, 0)
+        };
+        statusFilter.SetBinding(ItemsControl.ItemsSourceProperty, new Binding("StatusFilters"));
+        statusFilter.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, new Binding("SelectedStatusFilter"));
+        rightTools.Children.Add(statusFilter);
+
+        var exportButton = new Button
+        {
+            Content = "Eksportuj CSV",
+            Padding = new Thickness(12, 7, 12, 7),
+            Margin = new Thickness(0, 0, 8, 0),
+            Background = new SolidColorBrush(Color.FromRgb(15, 118, 110))
+        };
+        exportButton.SetBinding(Button.CommandProperty, new Binding("ExportCsvCommand"));
+        rightTools.Children.Add(exportButton);
+
         var refresh = new Button
         {
             Content = "Odśwież",
-            Padding = new Thickness(14, 7, 14, 7),
-            HorizontalAlignment = HorizontalAlignment.Right
+            Padding = new Thickness(14, 7, 14, 7)
         };
         refresh.SetBinding(Button.CommandProperty, new Binding("RefreshCommand"));
-        DockPanel.SetDock(refresh, Dock.Right);
-        header.Children.Add(refresh);
+        rightTools.Children.Add(refresh);
+
+        DockPanel.SetDock(rightTools, Dock.Right);
+        header.Children.Add(rightTools);
 
         var grid = new DataGrid
         {
@@ -61,7 +104,7 @@ public sealed class AuditLogView : UserControl
         grid.Columns.Add(new DataGridTextColumn { Header = "Cel", Binding = new Binding("Target"), Width = new DataGridLength(1, DataGridLengthUnitType.Star) });
         grid.Columns.Add(new DataGridTextColumn { Header = "Wynik", Binding = new Binding("Status"), Width = new DataGridLength(110) });
         grid.Columns.Add(new DataGridTextColumn { Header = "Szczegóły", Binding = new Binding("Details"), Width = new DataGridLength(2, DataGridLengthUnitType.Star) });
-        grid.SetBinding(ItemsControl.ItemsSourceProperty, new Binding("Entries"));
+        grid.SetBinding(ItemsControl.ItemsSourceProperty, new Binding("FilteredEntries"));
 
         var footer = new TextBlock
         {
@@ -70,9 +113,10 @@ public sealed class AuditLogView : UserControl
             FontSize = 11
         };
         footer.SetBinding(TextBlock.TextProperty, new Binding("StatusMessage"));
-        DockPanel.SetDock(footer, Dock.Bottom);
 
+        DockPanel.SetDock(footer, Dock.Bottom);
         DockPanel.SetDock(header, Dock.Top);
+
         root.Children.Add(footer);
         root.Children.Add(header);
         root.Children.Add(grid);

@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:AdminPanel.ViewModels"
         Title="AdminPanel – Zarządzanie infrastrukturą IT"
-        Width="1280" Height="820" MinWidth="1000" MinHeight="650"
+        Width="1360" Height="860" MinWidth="1060" MinHeight="680"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource WindowBrush}">
     <Grid>
@@ -14,25 +14,29 @@
 
         <Border Grid.Column="0" Background="{StaticResource SidebarBrush}">
             <DockPanel LastChildFill="True">
-                <StackPanel DockPanel.Dock="Top" Margin="22,24,18,26">
+                <StackPanel DockPanel.Dock="Top" Margin="22,24,18,22">
                     <TextBlock Text="ADMINPANEL" Foreground="White" FontSize="21" FontWeight="Bold"/>
                     <TextBlock Text="Zarządzanie infrastrukturą IT" Foreground="#AAB8CC" FontSize="11" Margin="0,5,0,0"/>
                 </StackPanel>
+
                 <StackPanel>
                     <TextBlock Text="OBSZAR ROBOCZY" Foreground="#8291A8" FontSize="10" FontWeight="Bold" Margin="22,0,0,10"/>
                     <Button Content="  Pulpit główny" Command="{Binding NavigateDashboardCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="#263852"/>
                     <Button Content="  Active Directory – komputery" Command="{Binding NavigateAdCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Użytkownicy AD" Command="{Binding NavigateUsersCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Stacje robocze" Command="{Binding NavigateComputersCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Serwery" Command="{Binding NavigateServersCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Aktualizacje" Command="{Binding NavigateUpdatesCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Okna serwisowe" Command="{Binding NavigateMaintenanceCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
-                    <TextBlock Text="NARZĘDZIA" Foreground="#8291A8" FontSize="10" FontWeight="Bold" Margin="22,24,0,10"/>
+
+                    <TextBlock Text="NARZĘDZIA" Foreground="#8291A8" FontSize="10" FontWeight="Bold" Margin="22,22,0,10"/>
                     <Button Content="  Własne skrypty PowerShell" Command="{Binding OpenPowerShellConsoleCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Konsola zadań" Command="{Binding NavigateTasksCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Historia i logi" Command="{Binding NavigateLogsCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Konfiguracja" Command="{Binding NavigateSettingsCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Stan środowiska" Command="{Binding NavigateEnvironmentCheckCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                 </StackPanel>
+
                 <Border DockPanel.Dock="Bottom" Margin="18" Padding="12" Background="#223149" CornerRadius="8">
                     <StackPanel>
                         <TextBlock Text="KONTEKST URUCHOMIENIA" Foreground="#91A2BA" FontSize="9" FontWeight="Bold"/>
@@ -43,16 +47,17 @@
             </DockPanel>
         </Border>
 
-        <Grid Grid.Column="1" Margin="30,25,30,24">
+        <Grid Grid.Column="1" Margin="28,22,28,20">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <DockPanel Grid.Row="0" Margin="0,0,0,22">
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,18">
                 <StackPanel>
-                    <TextBlock Text="{Binding PageTitle}" FontSize="26" FontWeight="Bold" Foreground="{StaticResource TextBrush}"/>
-                    <TextBlock Text="{Binding PageSubtitle}" Foreground="{StaticResource MutedBrush}" Margin="0,5,0,0"/>
+                    <TextBlock Text="{Binding PageTitle}" FontSize="25" FontWeight="Bold" Foreground="{StaticResource TextBrush}"/>
+                    <TextBlock Text="{Binding PageSubtitle}" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
                 <Border DockPanel.Dock="Right" Background="White" CornerRadius="16" Padding="12,7" VerticalAlignment="Center">
                     <TextBlock Text="{Binding EnvironmentLabel}" Foreground="#334155" FontSize="11"/>
@@ -61,10 +66,10 @@
 
             <ContentControl Grid.Row="1" Content="{Binding CurrentView}"/>
 
-            <Border Grid.Row="2" Margin="0,18,0,0" Padding="0,10,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
+            <Border Grid.Row="2" Margin="0,14,0,0" Padding="0,10,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
                 <DockPanel>
                     <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
-                    <TextBlock DockPanel.Dock="Right" Text="AdminPanel • Etapy 14–15" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                    <TextBlock DockPanel.Dock="Right" Text="AdminPanel • Gałąź Alpha" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                 </DockPanel>
             </Border>
         </Grid>

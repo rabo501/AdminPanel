@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 
@@ -17,8 +18,28 @@ public sealed class ApplicationSettingsService
 
     public string DomainController => _configuration["ActiveDirectory:DomainController"] ?? string.Empty;
     public string SearchBase => _configuration["ActiveDirectory:SearchBase"] ?? string.Empty;
+    public string ServerOuFilter => _configuration["ActiveDirectory:ServerOuFilter"] ?? string.Empty;
+    public string DisabledUsersOu => _configuration["ActiveDirectory:DisabledUsersOu"] ?? string.Empty;
+
     public int MaxConcurrentTasks => int.TryParse(_configuration["Application:DefaultMaxConcurrentRemoteTasks"], out var value)
-        ? Math.Clamp(value, 1, 20) : 5;
+        ? Math.Clamp(value, 1, 20)
+        : 5;
+
+    public int DiskWarningThresholdPercent => int.TryParse(_configuration["Alerts:DiskWarningThresholdPercent"], out var value)
+        ? Math.Clamp(value, 5, 50)
+        : 15;
+
+    public int CertificateExpiryDays => int.TryParse(_configuration["Alerts:CertificateExpiryDays"], out var value)
+        ? Math.Clamp(value, 7, 180)
+        : 30;
+
+    public int InactiveAccountDays => int.TryParse(_configuration["Alerts:InactiveAccountDays"], out var value)
+        ? Math.Clamp(value, 14, 365)
+        : 90;
+
+    public string RemoteDesktopClientPath => string.IsNullOrWhiteSpace(_configuration["Tools:RemoteDesktopClientPath"])
+        ? "mstsc.exe"
+        : _configuration["Tools:RemoteDesktopClientPath"]!;
 
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -31,24 +52,64 @@ public sealed class ApplicationSettingsService
             _configuration[reader.GetString(0)] = reader.GetString(1);
     }
 
-    public async Task SaveAsync(string domainController, string searchBase, int maxConcurrentTasks,
+    public Task SaveAsync(
+        string domainController,
+        string searchBase,
+        int maxConcurrentTasks,
+        CancellationToken cancellationToken = default)
+        => SaveAsync(
+            domainController,
+            searchBase,
+            maxConcurrentTasks,
+            ServerOuFilter,
+            DisabledUsersOu,
+            DiskWarningThresholdPercent,
+            CertificateExpiryDays,
+            InactiveAccountDays,
+            RemoteDesktopClientPath,
+            cancellationToken);
+
+    public async Task SaveAsync(
+        string domainController,
+        string searchBase,
+        int maxConcurrentTasks,
+        string serverOuFilter,
+        string disabledUsersOu,
+        int diskWarningThresholdPercent,
+        int certificateExpiryDays,
+        int inactiveAccountDays,
+        string remoteDesktopClientPath,
         CancellationToken cancellationToken = default)
     {
         if (maxConcurrentTasks is < 1 or > 20)
             throw new ArgumentOutOfRangeException(nameof(maxConcurrentTasks), "Limit równoległości musi wynosić od 1 do 20.");
-        domainController = (domainController ?? string.Empty).Trim();
-        searchBase = (searchBase ?? string.Empty).Trim();
+        if (diskWarningThresholdPercent is < 5 or > 50)
+            throw new ArgumentOutOfRangeException(nameof(diskWarningThresholdPercent), "Próg ostrzegawczy dysku musi wynosić od 5% do 50%.");
+        if (certificateExpiryDays is < 7 or > 180)
+            throw new ArgumentOutOfRangeException(nameof(certificateExpiryDays), "Okres ostrzegania o certyfikatach musi wynosić 7–180 dni.");
+        if (inactiveAccountDays is < 14 or > 365)
+            throw new ArgumentOutOfRangeException(nameof(inactiveAccountDays), "Próg nieaktywności kont musi wynosić 14–365 dni.");
+
+        var values = new Dictionary<string, string>
+        {
+            ["ActiveDirectory:DomainController"] = (domainController ?? string.Empty).Trim(),
+            ["ActiveDirectory:SearchBase"] = (searchBase ?? string.Empty).Trim(),
+            ["ActiveDirectory:ServerOuFilter"] = (serverOuFilter ?? string.Empty).Trim(),
+            ["ActiveDirectory:DisabledUsersOu"] = (disabledUsersOu ?? string.Empty).Trim(),
+            ["Application:DefaultMaxConcurrentRemoteTasks"] = maxConcurrentTasks.ToString(CultureInfo.InvariantCulture),
+            ["Alerts:DiskWarningThresholdPercent"] = diskWarningThresholdPercent.ToString(CultureInfo.InvariantCulture),
+            ["Alerts:CertificateExpiryDays"] = certificateExpiryDays.ToString(CultureInfo.InvariantCulture),
+            ["Alerts:InactiveAccountDays"] = inactiveAccountDays.ToString(CultureInfo.InvariantCulture),
+            ["Tools:RemoteDesktopClientPath"] = string.IsNullOrWhiteSpace(remoteDesktopClientPath)
+                ? "mstsc.exe"
+                : remoteDesktopClientPath.Trim()
+        };
 
         await using var connection = CreateConnection();
         await connection.OpenAsync(cancellationToken);
         using var transaction = connection.BeginTransaction();
-        foreach (var pair in new Dictionary<string, string>
-        {
-            ["ActiveDirectory:DomainController"] = domainController,
-            ["ActiveDirectory:SearchBase"] = searchBase,
-            ["Application:DefaultMaxConcurrentRemoteTasks"] = maxConcurrentTasks.ToString(
-                System.Globalization.CultureInfo.InvariantCulture)
-        })
+
+        foreach (var pair in values)
         {
             await using var command = connection.CreateCommand();
             command.Transaction = transaction;
@@ -63,14 +124,10 @@ public sealed class ApplicationSettingsService
             command.Parameters.AddWithValue("$updated", DateTime.UtcNow.ToString("O"));
             await command.ExecuteNonQueryAsync(cancellationToken);
         }
+
         transaction.Commit();
-        foreach (var pair in new Dictionary<string, string>
-        {
-            ["ActiveDirectory:DomainController"] = domainController,
-            ["ActiveDirectory:SearchBase"] = searchBase,
-            ["Application:DefaultMaxConcurrentRemoteTasks"] = maxConcurrentTasks.ToString(
-                System.Globalization.CultureInfo.InvariantCulture)
-        })
+
+        foreach (var pair in values)
             _configuration[pair.Key] = pair.Value;
     }
 

@@ -5,14 +5,16 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
+            <RowDefinition Height="1.05*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="0.95*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+        <DockPanel Grid.Row="0" Margin="0,0,0,8">
             <StackPanel>
-                <TextBlock Text="Inwentaryzacja i stan stacji roboczych" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="Sprzęt, system, dostępność oraz użytkownik interaktywny – odczyt przez CIM/WinRM." FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
+                <TextBlock Text="Inwentaryzacja, wsparcie Helpdesk i diagnostyka stacji roboczych" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
+                <TextBlock Text="Odczyt CIM/WinRM, pomoc zdalna (RDP/MSRA), komunikaty, naprawa Spooler/DNS, instalacja paczek, gpresult oraz podgląd procesów i usług." FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Wczytaj z AD" Command="{Binding LoadFromAdCommand}" Padding="12,8" Margin="0,0,8,0"/>
@@ -20,52 +22,198 @@
             </StackPanel>
         </DockPanel>
 
-        <DockPanel Grid.Row="1" Margin="0,0,0,10">
-            <StackPanel Orientation="Horizontal">
-                <Button Content="Zaznacz aktywne" Command="{Binding SelectAllCommand}" Padding="10,5" Margin="0,0,6,0"/>
-                <Button Content="Wyczyść zaznaczenie" Command="{Binding ClearSelectionCommand}" Padding="10,5"/>
-            </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                <TextBlock Text="Komputery: " Foreground="#64748B" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding WorkstationCount}" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                <TextBlock Text="Online: " Foreground="#64748B" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding OnlineCount}" FontWeight="Bold" Foreground="#15803D" VerticalAlignment="Center" Margin="0,0,14,0"/>
-                <TextBlock Text="Niedostępne: " Foreground="#64748B" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding UnavailableCount}" FontWeight="Bold" Foreground="#B45309" VerticalAlignment="Center"/>
-            </StackPanel>
-        </DockPanel>
+        <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
 
-        <DataGrid Grid.Row="2" ItemsSource="{Binding Workstations}" AutoGenerateColumns="False"
-                  CanUserAddRows="False" CanUserDeleteRows="False" HeadersVisibility="Column"
-                  GridLinesVisibility="Horizontal" Background="White" BorderBrush="#DCE2EA"
-                  RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC"
-                  SelectionMode="Extended" IsReadOnly="False">
+            <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                <TextBox Width="300" Height="30" VerticalContentAlignment="Center" Padding="8,3"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                         ToolTip="Filtruj po nazwie, DNS, systemie, użytkowniku lub adresie IP"/>
+                <CheckBox Content="Pokaż także serwery" IsChecked="{Binding IncludeServers}"
+                          VerticalAlignment="Center" Margin="12,0,0,0"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Stacje: " Foreground="#64748B" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding WorkstationCount}" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <TextBlock Text="Online: " Foreground="#64748B" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding OnlineCount}" FontWeight="Bold" Foreground="#15803D" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                    <TextBlock Text="Niedostępne: " Foreground="#64748B" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding UnavailableCount}" FontWeight="Bold" Foreground="#B45309" VerticalAlignment="Center"/>
+                </StackPanel>
+            </DockPanel>
+
+            <WrapPanel Grid.Row="1" Margin="0,0,0,4">
+                <Button Content="Zaznacz aktywne" Command="{Binding SelectAllCommand}" Padding="8,4" Margin="0,0,5,4" Background="#475569"/>
+                <Button Content="Wyczyść" Command="{Binding ClearSelectionCommand}" Padding="8,4" Margin="0,0,8,4" Background="#64748B"/>
+                <Button Content="Test Ping/WinRM" Command="{Binding TestConnectivitySelectedCommand}" Padding="8,4" Margin="0,0,5,4"/>
+                <Button Content="RDP" Command="{Binding LaunchRdpCommand}" Padding="8,4" Margin="0,0,5,4" Background="#0F766E"/>
+                <Button Content="Pomoc zdalna (MSRA)" Command="{Binding LaunchMsraCommand}" Padding="8,4" Margin="0,0,5,4" Background="#0D9488"/>
+                <Button Content="Wake-on-LAN" Command="{Binding SendWakeOnLanCommand}" Padding="8,4" Margin="0,0,5,4" Background="#0369A1"/>
+                <Button Content="gpupdate /force" Command="{Binding GpUpdateSelectedCommand}" Padding="8,4" Margin="0,0,5,4"/>
+                <Button Content="Reset Spooler" Command="{Binding RestartSpoolerSelectedCommand}" Padding="8,4" Margin="0,0,5,4" Background="#0369A1"/>
+                <Button Content="Wyczyść DNS" Command="{Binding FlushDnsSelectedCommand}" Padding="8,4" Margin="0,0,5,4" Background="#0369A1"/>
+                <Button Content="Wyczyść Temp/WU" Command="{Binding ClearCacheSelectedCommand}" Padding="8,4" Margin="0,0,5,4" Background="#475569"/>
+                <Button Content="Wyloguj sesję" Command="{Binding LogoffSelectedCommand}" Padding="8,4" Margin="0,0,5,4" Background="#B45309"/>
+                <Button Content="Restart (60s)" Command="{Binding RestartSelectedCommand}" Padding="8,4" Margin="0,0,5,4" Background="#C2410C"/>
+                <Button Content="Wyłącz (60s)" Command="{Binding ShutdownSelectedCommand}" Padding="8,4" Margin="0,0,8,4" Background="#B91C1C"/>
+                <Button Content="Pobierz diagnostykę" Command="{Binding LoadDiagnosticsCommand}" Padding="9,4" Margin="0,0,5,4" Background="#1D4ED8"/>
+                <Button Content="Pobierz gpresult" Command="{Binding LoadGpResultCommand}" Padding="9,4" Margin="0,0,0,4" Background="#1D4ED8"/>
+            </WrapPanel>
+
+            <Border Grid.Row="2" Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="6" Padding="7,5">
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="Komunikat:" VerticalAlignment="Center" FontSize="11" Foreground="#475569" Margin="0,0,5,0"/>
+                    <TextBox Width="210" Height="26" VerticalContentAlignment="Center" Padding="5,2" Margin="0,0,5,0"
+                             Text="{Binding RemoteMessageText, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Treść komunikatu wysyłanego na ekran zalogowanych użytkowników (msg.exe)"/>
+                    <Button Content="Wyślij komunikat" Command="{Binding SendMessageSelectedCommand}" Padding="8,4" Margin="0,0,12,0" Background="#475569"/>
+
+                    <TextBlock Text="Pakiet (.msi/.exe/winget:ID):" VerticalAlignment="Center" FontSize="11" Foreground="#475569" Margin="0,0,5,0"/>
+                    <TextBox Width="190" Height="26" VerticalContentAlignment="Center" Padding="5,2" Margin="0,0,4,0"
+                             Text="{Binding PackageInstallPath, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Ścieżka UNC (np. \\serwer\share\app.msi) lub winget:7zip.7zip"/>
+                    <TextBox Width="90" Height="26" VerticalContentAlignment="Center" Padding="5,2" Margin="0,0,5,0"
+                             Text="{Binding PackageInstallArgs, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Opcjonalne parametry cichej instalacji (np. /S lub TRANSFORMS=...)"/>
+                    <Button Content="Zainstaluj" Command="{Binding InstallPackageSelectedCommand}" Padding="8,4" Margin="0,0,12,0" Background="#0F766E"/>
+
+                    <TextBlock Text="Profile &gt; dni:" VerticalAlignment="Center" FontSize="11" Foreground="#475569" Margin="0,0,4,0"/>
+                    <TextBox Width="44" Height="26" VerticalContentAlignment="Center" Padding="5,2" Margin="0,0,5,0"
+                             Text="{Binding OldProfileDays, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Minimalny wiek nieaktywnych profili w dniach (min. 7)"/>
+                    <Button Content="Usuń stare profile" Command="{Binding CleanOldProfilesSelectedCommand}" Padding="8,4" Background="#B45309"/>
+                </WrapPanel>
+            </Border>
+        </Grid>
+
+        <DataGrid Grid.Row="2" ItemsSource="{Binding FilteredWorkstations}" SelectedItem="{Binding SelectedWorkstation}"
+                  AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" Background="White" BorderBrush="#DCE2EA"
+                  RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC" SelectionMode="Extended" IsReadOnly="False">
             <DataGrid.Columns>
                 <DataGridCheckBoxColumn Header="Skanuj" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="55"/>
-                <DataGridTextColumn Header="Komputer" Binding="{Binding Name}" IsReadOnly="True" Width="*"/>
-                <DataGridTextColumn Header="DNS" Binding="{Binding DnsHostName}" IsReadOnly="True" Width="1.2*"/>
-                <DataGridTextColumn Header="System z AD" Binding="{Binding OperatingSystem}" IsReadOnly="True" Width="1.1*"/>
-                <DataGridTextColumn Header="Status" Binding="{Binding InventoryStatus}" IsReadOnly="True" Width="100"/>
-                <DataGridTextColumn Header="Użytkownik interaktywny" Binding="{Binding Inventory.CurrentUser}" IsReadOnly="True" Width="1.5*"/>
-                <DataGridTextColumn Header="Sesja" Binding="{Binding Inventory.SessionStatus}" IsReadOnly="True" Width="115"/>
-                <DataGridTextColumn Header="Adres IP" Binding="{Binding Inventory.IpAddresses}" IsReadOnly="True" Width="1.1*"/>
-                <DataGridTextColumn Header="Producent / model" Binding="{Binding Inventory.Manufacturer}" IsReadOnly="True" Width="1.2*"/>
-                <DataGridTextColumn Header="RAM razem (GB)" Binding="{Binding Inventory.TotalMemoryGb, StringFormat=N1}" IsReadOnly="True" Width="125"/>
-                <DataGridTextColumn Header="RAM wolna (GB)" Binding="{Binding Inventory.FreeMemoryGb, StringFormat=N1}" IsReadOnly="True" Width="105"/>
-                <DataGridTextColumn Header="Windows" Binding="{Binding Inventory.OperatingSystem}" IsReadOnly="True" Width="1.3*"/>
-                <DataGridTextColumn Header="Kompilacja" Binding="{Binding Inventory.BuildNumber}" IsReadOnly="True" Width="85"/>
-                <DataGridTextColumn Header="Procesor" Binding="{Binding Inventory.Processor}" IsReadOnly="True" Width="1.4*"/>
-                <DataGridTextColumn Header="Czas pracy" Binding="{Binding Inventory.Uptime}" IsReadOnly="True" Width="105"/>
-                <DataGridTextColumn Header="Ostatni rozruch" Binding="{Binding Inventory.LastBootUpTime}" IsReadOnly="True" Width="135"/>
-                <DataGridTextColumn Header="Dyski" Binding="{Binding Inventory.DiskSummary}" IsReadOnly="True" Width="1.5*"/>
-                <DataGridTextColumn Header="Informacja / błąd" Binding="{Binding Inventory.ErrorMessage}" IsReadOnly="True" Width="2*"/>
+                <DataGridTextColumn Header="Komputer" Binding="{Binding Name}" IsReadOnly="True" Width="1.0*"/>
+                <DataGridTextColumn Header="Status" Binding="{Binding InventoryStatus}" IsReadOnly="True" Width="90"/>
+                <DataGridTextColumn Header="Użytkownik" Binding="{Binding Inventory.CurrentUser}" IsReadOnly="True" Width="1.3*"/>
+                <DataGridTextColumn Header="IP" Binding="{Binding Inventory.IpAddresses}" IsReadOnly="True" Width="1.0*"/>
+                <DataGridTextColumn Header="MAC" Binding="{Binding Inventory.MacAddresses}" IsReadOnly="True" Width="1.1*"/>
+                <DataGridTextColumn Header="Windows" Binding="{Binding Inventory.OperatingSystem}" IsReadOnly="True" Width="1.2*"/>
+                <DataGridTextColumn Header="RAM (GB)" Binding="{Binding Inventory.TotalMemoryGb, StringFormat=N1}" IsReadOnly="True" Width="75"/>
+                <DataGridTextColumn Header="Wolne (GB)" Binding="{Binding Inventory.FreeMemoryGb, StringFormat=N1}" IsReadOnly="True" Width="80"/>
+                <DataGridTextColumn Header="Czas pracy" Binding="{Binding Inventory.Uptime}" IsReadOnly="True" Width="95"/>
+                <DataGridTextColumn Header="Dyski" Binding="{Binding Inventory.DiskSummary}" IsReadOnly="True" Width="1.4*"/>
+                <DataGridTextColumn Header="Ostatni skan" Binding="{Binding Inventory.ScannedAtDisplay}" IsReadOnly="True" Width="115"/>
+                <DataGridTextColumn Header="Informacja / błąd" Binding="{Binding Inventory.ErrorMessage}" IsReadOnly="True" Width="1.5*"/>
             </DataGrid.Columns>
         </DataGrid>
 
-        <Border Grid.Row="3" Background="#EFF6FF" CornerRadius="6" Padding="10" Margin="0,10,0,0">
+        <GridSplitter Grid.Row="3" Height="6" HorizontalAlignment="Stretch" Background="Transparent"/>
+
+        <Border Grid.Row="4" Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="10">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                    <TextBlock Text="DIAGNOSTYKA ZDALNA WYBRANEJ STACJI" FontSize="11" FontWeight="Bold" Foreground="#475569" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding DiagnosticsStatusText}" Foreground="#64748B" FontSize="11" Margin="14,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </DockPanel>
+                <TabControl Grid.Row="1">
+                    <TabItem Header="Procesy">
+                        <Grid Margin="4">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <Button Content="Zakończ zaznaczony proces" Command="{Binding KillSelectedProcessCommand}" Padding="10,5" Background="#B91C1C"/>
+                            </StackPanel>
+                            <DataGrid Grid.Row="1" ItemsSource="{Binding DiagnosticsProcesses}" SelectedItem="{Binding SelectedProcess}"
+                                      AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0" GridLinesVisibility="Horizontal">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="PID" Binding="{Binding ProcessId}" Width="75"/>
+                                    <DataGridTextColumn Header="Nazwa procesu" Binding="{Binding Name}" Width="1.4*"/>
+                                    <DataGridTextColumn Header="RAM (MB)" Binding="{Binding WorkingSetMb, StringFormat=N1}" Width="95"/>
+                                    <DataGridTextColumn Header="CPU (s)" Binding="{Binding CpuSeconds, StringFormat=N1}" Width="85"/>
+                                    <DataGridTextColumn Header="Polecenie" Binding="{Binding CommandLine}" Width="2.5*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </TabItem>
+                    <TabItem Header="Usługi">
+                        <Grid Margin="4">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                                <Button Content="Uruchom" Command="{Binding StartSelectedServiceCommand}" Padding="10,5" Margin="0,0,6,0" Background="#15803D"/>
+                                <Button Content="Zatrzymaj" Command="{Binding StopSelectedServiceCommand}" Padding="10,5" Margin="0,0,6,0" Background="#B45309"/>
+                                <Button Content="Restartuj" Command="{Binding RestartSelectedServiceCommand}" Padding="10,5"/>
+                            </StackPanel>
+                            <DataGrid Grid.Row="1" ItemsSource="{Binding DiagnosticsServices}" SelectedItem="{Binding SelectedService}"
+                                      AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0" GridLinesVisibility="Horizontal">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Usługa" Binding="{Binding Name}" Width="1.1*"/>
+                                    <DataGridTextColumn Header="Nazwa wyświetlana" Binding="{Binding DisplayName}" Width="1.6*"/>
+                                    <DataGridTextColumn Header="Stan" Binding="{Binding State}" Width="95"/>
+                                    <DataGridTextColumn Header="Tryb" Binding="{Binding StartMode}" Width="90"/>
+                                    <DataGridTextColumn Header="Konto" Binding="{Binding StartName}" Width="1.2*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Grid>
+                    </TabItem>
+                    <TabItem Header="Dziennik zdarzeń (48h)">
+                        <DataGrid ItemsSource="{Binding DiagnosticsEvents}" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0" GridLinesVisibility="Horizontal" Margin="4">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Czas" Binding="{Binding TimeCreated}" Width="135"/>
+                                <DataGridTextColumn Header="Dziennik" Binding="{Binding LogName}" Width="90"/>
+                                <DataGridTextColumn Header="Poziom" Binding="{Binding Level}" Width="95"/>
+                                <DataGridTextColumn Header="ID" Binding="{Binding EventId}" Width="65"/>
+                                <DataGridTextColumn Header="Źródło" Binding="{Binding Source}" Width="1.2*"/>
+                                <DataGridTextColumn Header="Treść" Binding="{Binding Message}" Width="2.5*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </TabItem>
+                    <TabItem Header="Oprogramowanie">
+                        <DataGrid ItemsSource="{Binding DiagnosticsSoftware}" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0" GridLinesVisibility="Horizontal" Margin="4">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Nazwa programu" Binding="{Binding Name}" Width="1.8*"/>
+                                <DataGridTextColumn Header="Wersja" Binding="{Binding Version}" Width="1.0*"/>
+                                <DataGridTextColumn Header="Wydawca" Binding="{Binding Publisher}" Width="1.2*"/>
+                                <DataGridTextColumn Header="Data instalacji" Binding="{Binding InstallDate}" Width="105"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </TabItem>
+                    <TabItem Header="Udziały SMB">
+                        <DataGrid ItemsSource="{Binding DiagnosticsShares}" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0" GridLinesVisibility="Horizontal" Margin="4">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Nazwa udziału" Binding="{Binding Name}" Width="1.0*"/>
+                                <DataGridTextColumn Header="Ścieżka" Binding="{Binding Path}" Width="1.6*"/>
+                                <DataGridTextColumn Header="Opis" Binding="{Binding Description}" Width="1.4*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </TabItem>
+                    <TabItem Header="Porty / łączność">
+                        <DataGrid ItemsSource="{Binding DiagnosticsPorts}" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0" GridLinesVisibility="Horizontal" Margin="4">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Usługa" Binding="{Binding Service}" Width="1.2*"/>
+                                <DataGridTextColumn Header="Port TCP" Binding="{Binding Port}" Width="90"/>
+                                <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="1.2*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </TabItem>
+                    <TabItem Header="Wynik GPO (gpresult)">
+                        <TextBox Text="{Binding GpResultOutputText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                                 TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                 FontFamily="Consolas" FontSize="12" Padding="8" Background="#F8FAFC" BorderBrush="#CBD5E1" Margin="4"/>
+                    </TabItem>
+                </TabControl>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="5" Background="#EFF6FF" CornerRadius="6" Padding="10" Margin="0,8,0,0">
             <StackPanel>
                 <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap"/>
-                <Grid Margin="0,8,0,0" Visibility="Visible">
+                <Grid Margin="0,8,0,0" Visibility="{Binding IsScanProgressVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>

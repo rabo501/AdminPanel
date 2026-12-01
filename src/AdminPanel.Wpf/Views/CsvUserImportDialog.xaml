@@ -1,0 +1,70 @@
+<Window x:Class="AdminPanel.Views.CsvUserImportDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Masowy import użytkowników AD z pliku CSV"
+        Width="940" Height="620" MinWidth="760" MinHeight="480"
+        WindowStartupLocation="CenterOwner" Background="#F4F6FA">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="Masowy onboarding użytkowników z CSV" FontSize="19" FontWeight="SemiBold" Foreground="#182230"/>
+                <TextBlock Text="Walidacja kolizji loginów/UPN względem Active Directory oraz tworzenie wyłączonych kont z przypisaniem OU i szablonu." Foreground="#64748B" FontSize="11" Margin="0,3,0,0"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Content="Utwórz przykładowy CSV" Click="SaveSample_Click" Padding="11,7" Margin="0,0,8,0" Background="#475569"/>
+                <Button Content="Wczytaj plik CSV…" Click="LoadCsv_Click" Padding="12,7" Background="#1D4ED8"/>
+            </StackPanel>
+        </DockPanel>
+
+        <Border Grid.Row="1" Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.2*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="1*"/>
+                    <ColumnDefinition Width="12"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Docelowa jednostka OU (wymagana)" FontSize="11" Foreground="#475569" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="TargetOuCombo" DisplayMemberPath="DisplayName" Height="34" Padding="6"/>
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Konto wzorcowe (opcjonalnie kopiuje grupy)" FontSize="11" Foreground="#475569" Margin="0,0,0,4"/>
+                    <TextBox x:Name="TemplateSamBox" Height="34" Padding="8,4" VerticalContentAlignment="Center"
+                             ToolTip="Login (sAMAccountName) istniejącego konta wzorcowego, z którego skopiować grupy"/>
+                </StackPanel>
+                <CheckBox x:Name="CopyGroupsCheck" Grid.Column="4" Content="Kopiuj grupy z wzorca" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
+            </Grid>
+        </Border>
+
+        <DataGrid x:Name="PreviewGrid" Grid.Row="2" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0"
+                  Background="White" BorderBrush="#DCE2EA" AlternatingRowBackground="#F8FAFC">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Nazwa (Name)" Binding="{Binding Name}" Width="1.2*"/>
+                <DataGridTextColumn Header="Login (SAM)" Binding="{Binding SamAccountName}" Width="0.9*"/>
+                <DataGridTextColumn Header="UPN" Binding="{Binding UserPrincipalName}" Width="1.2*"/>
+                <DataGridTextColumn Header="E-mail" Binding="{Binding EmailAddress}" Width="1.2*"/>
+                <DataGridTextColumn Header="Dział" Binding="{Binding Department}" Width="0.9*"/>
+                <DataGridTextColumn Header="Stanowisko" Binding="{Binding Title}" Width="0.9*"/>
+                <DataGridCheckBoxColumn Header="Importuj?" Binding="{Binding CanImport}" Width="70"/>
+                <DataGridTextColumn Header="Walidacja" Binding="{Binding ValidationStatus}" Width="1.3*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <DockPanel Grid.Row="3" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Zamknij" Click="Close_Click" Padding="14,8" Margin="0,0,8,0" Background="#64748B"/>
+                <Button x:Name="ImportButton" Content="Utwórz poprawne konta" Click="Import_Click" Padding="14,8" Background="#15803D"/>
+            </StackPanel>
+            <TextBlock x:Name="StatusText" Text="Wczytaj plik CSV z kolumnami: Name,SamAccountName,UserPrincipalName,EmailAddress,Department,Title." Foreground="#1E40AF" VerticalAlignment="Center" TextWrapping="Wrap"/>
+        </DockPanel>
+    </Grid>
+</Window>

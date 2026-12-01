@@ -1,12 +1,12 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
-using System.Text;
-using Microsoft.Win32;
 using AdminPanel.Models;
 using AdminPanel.ViewModels;
+using Microsoft.Win32;
 
 namespace AdminPanel.Views;
 
@@ -26,6 +26,7 @@ public partial class AdUsersView : UserControl
                 "Zarządzanie użytkownikami", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
+
         try
         {
             Clipboard.SetText(viewModel.LastErrorText);
@@ -39,7 +40,42 @@ public partial class AdUsersView : UserControl
         }
     }
 
+    private void OpenGroupExplorer_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AdUsersViewModel viewModel)
+            return;
+        var win = new AdGroupExplorerWindow(viewModel) { Owner = Window.GetWindow(this) };
+        win.Show();
+    }
 
+    private void OpenCsvImport_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AdUsersViewModel viewModel)
+            return;
+        var dlg = new CsvUserImportDialog(viewModel) { Owner = Window.GetWindow(this) };
+        dlg.ShowDialog();
+    }
+
+    private async void OpenOffboarding_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AdUsersViewModel viewModel || viewModel.SelectedUser is null)
+        {
+            MessageBox.Show("Wybierz konto użytkownika z listy przed uruchomieniem offboardingu.",
+                "Offboarding AD", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var dialog = new OffboardingDialog(
+            viewModel.SelectedUser,
+            viewModel.OrganizationalUnits,
+            viewModel.DefaultDisabledUsersOu)
+        {
+            Owner = Window.GetWindow(this)
+        };
+
+        if (dialog.ShowDialog() == true)
+            await viewModel.OffboardSelectedUserAsync(dialog.BuildRequest());
+    }
 
     private async void BulkEnable_Click(object sender, RoutedEventArgs e) => await RunBulkActionAsync("Enable");
     private async void BulkDisable_Click(object sender, RoutedEventArgs e) => await RunBulkActionAsync("Disable");
@@ -75,11 +111,13 @@ public partial class AdUsersView : UserControl
             AddExtension = true,
             FileName = $"Raport_uzytkownikow_AD_{DateTime.Now:yyyyMMdd_HHmm}.csv"
         };
+
         if (dialog.ShowDialog() != true)
             return;
 
         static string Csv(string? value) => "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
         var reportDate = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+
         var builder = new StringBuilder();
         builder.AppendLine(string.Join(",", new[]
         {

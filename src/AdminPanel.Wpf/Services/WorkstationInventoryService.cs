@@ -17,6 +17,7 @@ public sealed record WorkstationScanProgress(
 
 /// <summary>
 /// Odczytowa inwentaryzacja stacji przez CIM/WinRM w bieżącym kontekście Windows.
+/// Wyniki są buforowane lokalnie w SQLite.
 /// </summary>
 public sealed class WorkstationInventoryService
 {
@@ -26,15 +27,18 @@ public sealed class WorkstationInventoryService
 
     private readonly PowerShellRunner _powerShell;
     private readonly AuditLogService _audit;
+    private readonly HostInventoryCacheService _cache;
     private readonly int _maxConcurrency;
 
     public WorkstationInventoryService(
         PowerShellRunner powerShell,
         AuditLogService audit,
+        HostInventoryCacheService cache,
         IConfiguration configuration)
     {
         _powerShell = powerShell;
         _audit = audit;
+        _cache = cache;
         _maxConcurrency = int.TryParse(configuration["Application:DefaultMaxConcurrentRemoteTasks"], out var limit)
             ? Math.Clamp(limit, 1, 20)
             : 5;
@@ -78,29 +82,36 @@ public sealed class WorkstationInventoryService
                     ["-ComputerName", name],
                     cancellationToken);
 
+                WorkstationInventory item;
                 if (!result.Success)
                 {
                     var detail = string.IsNullOrWhiteSpace(result.StandardError)
                         ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
                         : result.StandardError.Trim();
-                    return new WorkstationInventory
+                    item = new WorkstationInventory
                     {
                         ComputerName = name,
                         Status = "Błąd",
-                        ErrorMessage = detail
+                        ErrorMessage = detail,
+                        ScannedAtLocal = DateTime.Now
                     };
                 }
-
-                var inventory = JsonSerializer.Deserialize<WorkstationInventory>(
-                    result.StandardOutput,
-                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
-
-                return inventory ?? new WorkstationInventory
+                else
                 {
-                    ComputerName = name,
-                    Status = "Błąd",
-                    ErrorMessage = "Nie udało się odczytać odpowiedzi CIM."
-                };
+                    item = JsonSerializer.Deserialize<WorkstationInventory>(
+                        result.StandardOutput,
+                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                        ?? new WorkstationInventory
+                        {
+                            ComputerName = name,
+                            Status = "Błąd",
+                            ErrorMessage = "Nie udało się odczytać odpowiedzi CIM."
+                        };
+                    item.ScannedAtLocal = DateTime.Now;
+                }
+
+                try { await _cache.SaveWorkstationAsync(item, CancellationToken.None); } catch { }
+                return item;
             }
             catch (OperationCanceledException)
             {
@@ -112,7 +123,8 @@ public sealed class WorkstationInventoryService
                 {
                     ComputerName = name,
                     Status = "Błąd",
-                    ErrorMessage = ex.Message
+                    ErrorMessage = ex.Message,
+                    ScannedAtLocal = DateTime.Now
                 };
             }
             finally

@@ -1,10 +1,11 @@
+using System.Text;
 using AdminPanel.Models;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 
 namespace AdminPanel.Services;
 
-/// <summary>Trwały dziennik audytowy lokalnej aplikacji.</summary>
+/// <summary>Zapis i odczyt rejestru zdarzeń z bazy SQLite.</summary>
 public sealed class AuditLogService
 {
     private readonly DatabaseInitializer _database;
@@ -55,7 +56,6 @@ public sealed class AuditLogService
                 LIMIT $limit
             );
             """;
-
         command.Parameters.AddWithValue("$timestamp", DateTime.UtcNow.ToString("O"));
         command.Parameters.AddWithValue("$user", Environment.UserDomainName + "\\" + Environment.UserName);
         command.Parameters.AddWithValue("$action", action);
@@ -63,6 +63,7 @@ public sealed class AuditLogService
         command.Parameters.AddWithValue("$status", status);
         command.Parameters.AddWithValue("$details", details ?? string.Empty);
         command.Parameters.AddWithValue("$limit", limit);
+
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
@@ -107,5 +108,26 @@ public sealed class AuditLogService
         }
 
         return entries;
+    }
+
+    public static string BuildCsv(IEnumerable<AuditEntry> entries)
+    {
+        static string Csv(string? value) => "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
+        var sb = new StringBuilder();
+        sb.AppendLine(string.Join(",", new[] { "Id", "Czas UTC", "Użytkownik", "Operacja", "Cel", "Status", "Szczegóły" }.Select(Csv)));
+        foreach (var entry in entries)
+        {
+            sb.AppendLine(string.Join(",", new[]
+            {
+                entry.Id.ToString(),
+                entry.TimestampUtc.ToString("yyyy-MM-dd HH:mm:ss"),
+                entry.UserName,
+                entry.Action,
+                entry.Target,
+                entry.Status,
+                entry.Details
+            }.Select(Csv)));
+        }
+        return sb.ToString();
     }
 }

@@ -16,3 +16,32 @@ public sealed class AdGroupSearchResult
 {
     public List<AdGroup> Groups { get; init; } = [];
 }
+
+public sealed class AdGroupMember
+{
+    public string Name { get; init; } = string.Empty;
+    public string SamAccountName { get; init; } = string.Empty;
+    public string ObjectClass { get; init; } = string.Empty;
+    public string DistinguishedName { get; init; } = string.Empty;
+    public string StatusLabel { get; init; } = "—";
+    public string EmailAddress { get; init; } = string.Empty;
+}
+
+public sealed class AdGroupMembersResult
+{
+    public string GroupName { get; init; } = string.Empty;
+    public string DistinguishedName { get; init; } = string.Empty;
+    public List<AdGroupMember> Members { get; init; } = [];
+}
+
+public sealed class CsvUserImportRow
+{
+    public string Name { get; set; } = string.Empty;
+    public string SamAccountName { get; set; } = string.Empty;
+    public string UserPrincipalName { get; set; } = string.Empty;
+    public string EmailAddress { get; set; } = string.Empty;
+    public string Department { get; set; } = string.Empty;
+    public string Title { get; set; } = string.Empty;
+    public string ValidationStatus { get; set; } = "Gotowy";
+    public bool CanImport { get; set; } = true;
+}

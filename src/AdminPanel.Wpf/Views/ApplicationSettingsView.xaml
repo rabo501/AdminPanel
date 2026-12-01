@@ -5,27 +5,58 @@
         <StackPanel>
             <TextBlock Text="Konfiguracja AdminPanel" FontSize="20" FontWeight="SemiBold" Foreground="#182230"/>
             <TextBlock Text="Ustawienia są zapisywane lokalnie w bazie SQLite użytkownika Windows." Foreground="#64748B" Margin="0,5,0,18"/>
-            <Border Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="18" MaxWidth="850" HorizontalAlignment="Left">
+
+            <Border Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="18" MaxWidth="880" HorizontalAlignment="Left">
                 <StackPanel>
                     <TextBlock Text="ACTIVE DIRECTORY" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,12"/>
                     <TextBlock Text="Kontroler domeny (opcjonalnie)" Foreground="#334155"/>
-                    <TextBox Text="{Binding DomainController, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,12"
+                    <TextBox Text="{Binding DomainController, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,10"
                              ToolTip="Np. dc01.bolkow.local. Puste pole oznacza automatyczny wybór kontrolera."/>
+
                     <TextBlock Text="SearchBase – DN jednostki lub domeny (opcjonalnie)" Foreground="#334155"/>
-                    <TextBox Text="{Binding SearchBase, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,18"
+                    <TextBox Text="{Binding SearchBase, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,10"
                              ToolTip="Np. DC=bolkow,DC=local albo OU=Uzytkownicy,DC=bolkow,DC=local"/>
+
+                    <TextBlock Text="Filtr OU dla serwerów (opcjonalnie, fragment DN)" Foreground="#334155"/>
+                    <TextBox Text="{Binding ServerOuFilter, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,10"
+                             ToolTip="Np. OU=Servers — oprócz systemów Windows Server zostaną uwzględnione hosty z tego OU."/>
+
+                    <TextBlock Text="Domyślne OU dla wyłączonych kont użytkowników (Offboarding)" Foreground="#334155"/>
+                    <TextBox Text="{Binding DisabledUsersOu, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,16"
+                             ToolTip="Np. OU=Disabled Users,DC=firma,DC=local"/>
+
                     <Separator Margin="0,0,0,14"/>
-                    <TextBlock Text="ZDALNE OPERACJE" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,12"/>
-                    <TextBlock Text="Maksymalna liczba równoległych zadań (1–20)" Foreground="#334155"/>
-                    <TextBox Text="{Binding MaxConcurrentTasks, UpdateSourceTrigger=PropertyChanged}" Padding="8" Width="100"
-                             HorizontalAlignment="Left" Margin="0,4,0,8"/>
-                    <TextBlock Text="Zmiana limitu jest stosowana po ponownym uruchomieniu aplikacji. Zalecana wartość początkowa: 5."
-                               TextWrapping="Wrap" Foreground="#64748B" FontSize="11" Margin="0,0,0,18"/>
+                    <TextBlock Text="PROGI ALERTOWE I ZDALNE OPERACJE" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,12"/>
+
+                    <UniformGrid Columns="4" Margin="0,0,0,10">
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Równoległe zadania (1–20)" Foreground="#334155" FontSize="12"/>
+                            <TextBox Text="{Binding MaxConcurrentTasks, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Alert dysku &lt; % (5–50)" Foreground="#334155" FontSize="12"/>
+                            <TextBox Text="{Binding DiskWarningThresholdPercent, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,10,0">
+                            <TextBlock Text="Alert certyfikatu (dni)" Foreground="#334155" FontSize="12"/>
+                            <TextBox Text="{Binding CertificateExpiryDays, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,0"/>
+                        </StackPanel>
+                        <StackPanel>
+                            <TextBlock Text="Nieaktywne konta (dni)" Foreground="#334155" FontSize="12"/>
+                            <TextBox Text="{Binding InactiveAccountDays, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,0"/>
+                        </StackPanel>
+                    </UniformGrid>
+
+                    <TextBlock Text="Klient Pulpitu Zdalnego (RDP)" Foreground="#334155" Margin="0,6,0,0"/>
+                    <TextBox Text="{Binding RemoteDesktopClientPath, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,16"
+                             ToolTip="Domyślnie mstsc.exe"/>
+
                     <WrapPanel>
                         <Button Content="Zapisz ustawienia" Command="{Binding SaveCommand}" Padding="14,9" Margin="0,0,8,0"/>
                         <Button Content="Przywróć domyślne" Command="{Binding ResetToDefaultsCommand}" Padding="14,9"
                                 Background="#64748B"/>
                     </WrapPanel>
+
                     <Border Background="#EFF6FF" CornerRadius="6" Padding="10" Margin="0,14,0,0">
                         <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap"/>
                     </Border>

@@ -10,7 +10,13 @@ public partial class ApplicationSettingsViewModel : ObservableObject
 
     [ObservableProperty] private string domainController = string.Empty;
     [ObservableProperty] private string searchBase = string.Empty;
+    [ObservableProperty] private string serverOuFilter = string.Empty;
+    [ObservableProperty] private string disabledUsersOu = string.Empty;
     [ObservableProperty] private int maxConcurrentTasks = 5;
+    [ObservableProperty] private int diskWarningThresholdPercent = 15;
+    [ObservableProperty] private int certificateExpiryDays = 30;
+    [ObservableProperty] private int inactiveAccountDays = 90;
+    [ObservableProperty] private string remoteDesktopClientPath = "mstsc.exe";
     [ObservableProperty] private string statusText = "Ustawienia są przechowywane lokalnie w bazie AdminPanel.";
     [ObservableProperty] private bool isBusy;
 
@@ -24,7 +30,13 @@ public partial class ApplicationSettingsViewModel : ObservableObject
     {
         DomainController = _settings.DomainController;
         SearchBase = _settings.SearchBase;
+        ServerOuFilter = _settings.ServerOuFilter;
+        DisabledUsersOu = _settings.DisabledUsersOu;
         MaxConcurrentTasks = _settings.MaxConcurrentTasks;
+        DiskWarningThresholdPercent = _settings.DiskWarningThresholdPercent;
+        CertificateExpiryDays = _settings.CertificateExpiryDays;
+        InactiveAccountDays = _settings.InactiveAccountDays;
+        RemoteDesktopClientPath = _settings.RemoteDesktopClientPath;
     }
 
     [RelayCommand]
@@ -36,18 +48,46 @@ public partial class ApplicationSettingsViewModel : ObservableObject
             StatusText = "Limit równoległości musi mieścić się w zakresie 1–20.";
             return;
         }
+        if (DiskWarningThresholdPercent is < 5 or > 50)
+        {
+            StatusText = "Próg ostrzegawczy dysku musi mieścić się w zakresie 5–50%.";
+            return;
+        }
+        if (CertificateExpiryDays is < 7 or > 180)
+        {
+            StatusText = "Okres alertu certyfikatów musi mieścić się w zakresie 7–180 dni.";
+            return;
+        }
+        if (InactiveAccountDays is < 14 or > 365)
+        {
+            StatusText = "Próg nieaktywnych kont musi mieścić się w zakresie 14–365 dni.";
+            return;
+        }
 
         IsBusy = true;
         try
         {
-            await _settings.SaveAsync(DomainController, SearchBase, MaxConcurrentTasks);
-            StatusText = "Ustawienia zapisano w bazie. Kontroler domeny i SearchBase są używane od razu. Zmiana limitu równoległości będzie aktywna po ponownym uruchomieniu aplikacji.";
+            await _settings.SaveAsync(
+                DomainController,
+                SearchBase,
+                MaxConcurrentTasks,
+                ServerOuFilter,
+                DisabledUsersOu,
+                DiskWarningThresholdPercent,
+                CertificateExpiryDays,
+                InactiveAccountDays,
+                RemoteDesktopClientPath);
+
+            StatusText = "Ustawienia zapisano w bazie. Progi, OU i narzędzia działają od razu; zmiana limitu równoległości dla istniejących serwisów wymaga ponownego uruchomienia.";
         }
         catch (Exception ex)
         {
             StatusText = "Nie udało się zapisać ustawień: " + ex.Message;
         }
-        finally { IsBusy = false; }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
     [RelayCommand]
@@ -55,7 +95,13 @@ public partial class ApplicationSettingsViewModel : ObservableObject
     {
         DomainController = string.Empty;
         SearchBase = string.Empty;
+        ServerOuFilter = string.Empty;
+        DisabledUsersOu = string.Empty;
         MaxConcurrentTasks = 5;
+        DiskWarningThresholdPercent = 15;
+        CertificateExpiryDays = 30;
+        InactiveAccountDays = 90;
+        RemoteDesktopClientPath = "mstsc.exe";
         StatusText = "Przywrócono wartości domyślne w formularzu. Zapisz, aby je zastosować.";
     }
 }

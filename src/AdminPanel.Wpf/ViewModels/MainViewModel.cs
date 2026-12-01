@@ -13,6 +13,7 @@ public partial class MainViewModel : ObservableObject
     private readonly AdComputersViewModel _adComputers;
     private readonly AdUsersViewModel _adUsers;
     private readonly WorkstationsViewModel _workstations;
+    private readonly ServersViewModel _servers;
     private readonly WindowsUpdatesViewModel _windowsUpdates;
     private readonly AuditLogViewModel _auditLog;
     private readonly MaintenanceWindowsViewModel _maintenanceWindows;
@@ -24,7 +25,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private object currentView = null!;
     [ObservableProperty] private string pageTitle = "Pulpit główny";
     [ObservableProperty] private string pageSubtitle = "Przegląd środowiska i najważniejszych zadań administracyjnych";
-    [ObservableProperty] private string statusMessage = "Aplikacja uruchomiona. Moduły inwentaryzacji działają w trybie tylko do odczytu.";
+    [ObservableProperty] private string statusMessage = "Aplikacja uruchomiona.";
     [ObservableProperty] private string currentIdentity = WindowsIdentity.GetCurrent().Name;
     [ObservableProperty] private string environmentLabel = "Środowisko domenowe • bieżący kontekst Windows";
 
@@ -33,15 +34,20 @@ public partial class MainViewModel : ObservableObject
         AdComputersViewModel adComputers,
         AdUsersViewModel adUsers,
         WorkstationsViewModel workstations,
+        ServersViewModel servers,
         WindowsUpdatesViewModel windowsUpdates,
         AuditLogViewModel auditLog,
-        MaintenanceWindowsViewModel maintenanceWindows, TaskQueueViewModel taskQueue,
-        ApplicationSettingsViewModel settings, EnvironmentCheckViewModel environmentCheck, IServiceProvider services)
+        MaintenanceWindowsViewModel maintenanceWindows,
+        TaskQueueViewModel taskQueue,
+        ApplicationSettingsViewModel settings,
+        EnvironmentCheckViewModel environmentCheck,
+        IServiceProvider services)
     {
         _dashboard = dashboard;
         _adComputers = adComputers;
         _adUsers = adUsers;
         _workstations = workstations;
+        _servers = servers;
         _windowsUpdates = windowsUpdates;
         _auditLog = auditLog;
         _maintenanceWindows = maintenanceWindows;
@@ -63,16 +69,14 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void NavigateDashboard()
     {
-        // Powrót do pulpitu tylko przełącza widok. Dane są odświeżane
-        // automatycznie raz podczas startu aplikacji lub na żądanie użytkownika.
-        Navigate("Pulpit główny", "Bieżący stan domeny, stacji roboczych, aktualizacji i operacji administracyjnych", new DashboardView { DataContext = _dashboard });
+        Navigate("Pulpit główny", "Bieżący stan domeny, stacji roboczych, serwerów, aktualizacji i operacji administracyjnych", new DashboardView { DataContext = _dashboard });
         StatusMessage = _dashboard.StatusText;
     }
 
     [RelayCommand]
     private async Task NavigateAdAsync()
     {
-        Navigate("Active Directory", "Inwentaryzacja komputerów domenowych – tryb tylko do odczytu", new AdComputersView { DataContext = _adComputers });
+        Navigate("Active Directory – komputery", "Zarządzanie kontami komputerów domenowych, OU oraz odczyt BitLocker / LAPS", new AdComputersView { DataContext = _adComputers });
         await _adComputers.RefreshDataAsync();
         StatusMessage = _adComputers.StatusText;
     }
@@ -80,7 +84,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task NavigateUsersAsync()
     {
-        Navigate("Użytkownicy AD", "Zarządzanie kontami, hasłami, blokadami i jednostkami organizacyjnymi Active Directory", new AdUsersView { DataContext = _adUsers });
+        Navigate("Użytkownicy AD", "Zarządzanie kontami, szablonami onboardingu, offboardingiem, hasłami i grupami AD", new AdUsersView { DataContext = _adUsers });
         await _adUsers.LoadIfNeededAsync();
         StatusMessage = _adUsers.StatusText;
     }
@@ -88,19 +92,28 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task NavigateComputersAsync()
     {
-        Navigate("Stacje robocze", "Zdalna inwentaryzacja przez CIM/WinRM – tryb tylko do odczytu", new WorkstationsView { DataContext = _workstations });
+        Navigate("Stacje robocze", "Inwentaryzacja CIM/WinRM, szybkie akcje wsparcia oraz zdalna diagnostyka", new WorkstationsView { DataContext = _workstations });
         await _workstations.LoadFromAdCommand.ExecuteAsync(null);
         StatusMessage = _workstations.StatusText;
     }
 
     [RelayCommand]
+    private async Task NavigateServersAsync()
+    {
+        Navigate("Serwery", "Kontrola zdrowia serwerów, usług automatycznych, dysków, certyfikatów i okien restartów", new ServersView { DataContext = _servers });
+        await _servers.LoadFromAdCommand.ExecuteAsync(null);
+        StatusMessage = _servers.StatusText;
+    }
+
+    [RelayCommand]
     private async Task NavigateUpdatesAsync()
     {
-        Navigate("Aktualizacje", "Skanowanie oraz kontrolowana instalacja aktualizacji Windows na stacjach roboczych", new WindowsUpdatesView { DataContext = _windowsUpdates });
+        Navigate("Aktualizacje", "Skanowanie oraz kontrolowana instalacja aktualizacji Windows na stacjach i serwerach", new WindowsUpdatesView { DataContext = _windowsUpdates });
         if (_windowsUpdates.Computers.Count == 0)
             await _windowsUpdates.LoadFromAdCommand.ExecuteAsync(null);
         StatusMessage = _windowsUpdates.StatusText;
     }
+
     [RelayCommand]
     private async Task NavigateMaintenanceAsync()
     {
@@ -116,18 +129,30 @@ public partial class MainViewModel : ObservableObject
         await _taskQueue.RefreshCommand.ExecuteAsync(null);
         StatusMessage = _taskQueue.StatusText;
     }
+
     [RelayCommand]
     private void OpenPowerShellConsole()
     {
+        var targets = CurrentView switch
+        {
+            WorkstationsView => _workstations.Workstations.Where(x => x.IsSelected).Select(x => x.TargetHost).ToArray(),
+            ServersView => _servers.Servers.Where(x => x.IsSelected).Select(x => x.TargetHost).ToArray(),
+            _ => Array.Empty<string>()
+        };
+
         var window = _services.GetRequiredService<PowerShellConsoleWindow>();
+        if (targets.Length > 0)
+            window.PrepopulateTargets(targets);
         window.Owner = Application.Current.MainWindow;
         window.Show();
         window.Activate();
     }
 
-    [RelayCommand] private void NavigateLogs() => Navigate("Historia i logi", "Rejestr działań administratora i wyników operacji", new AuditLogView { DataContext = _auditLog });
     [RelayCommand]
-    private void NavigateSettings() => Navigate("Konfiguracja", "Ustawienia domeny i limitów zadań", new ApplicationSettingsView { DataContext = _settings });
+    private void NavigateLogs() => Navigate("Historia i logi", "Rejestr działań administratora, filtrowanie i eksport audytu", new AuditLogView { DataContext = _auditLog });
+
+    [RelayCommand]
+    private void NavigateSettings() => Navigate("Konfiguracja", "Ustawienia domeny, jednostek OU, progów alertowych i narzędzi", new ApplicationSettingsView { DataContext = _settings });
 
     [RelayCommand]
     private async Task NavigateEnvironmentCheckAsync()

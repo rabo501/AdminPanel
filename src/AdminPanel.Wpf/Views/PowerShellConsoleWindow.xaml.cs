@@ -2,6 +2,7 @@ using System.IO;
 using System.Threading.Channels;
 using System.Windows;
 using System.Windows.Input;
+using AdminPanel.Models;
 using AdminPanel.Services;
 using Microsoft.Win32;
 
@@ -10,14 +11,102 @@ namespace AdminPanel.Views;
 public partial class PowerShellConsoleWindow : Window
 {
     private readonly PowerShellRunner _runner;
+    private readonly PowerShellSnippetService _snippetService;
     private CancellationTokenSource? _executionCancellation;
     private Channel<string>? _interactiveInput;
 
-    public PowerShellConsoleWindow(PowerShellRunner runner)
+    public PowerShellConsoleWindow(PowerShellRunner runner, PowerShellSnippetService snippetService)
     {
         InitializeComponent();
         _runner = runner;
+        _snippetService = snippetService;
         ScriptEditor.Text = "# Własny skrypt PowerShell 5.1\n# Wykonywany w kontekście aktualnie zalogowanego konta Windows.\n\n";
+        Loaded += async (_, _) => await LoadSnippetsAsync();
+    }
+
+    public void PrepopulateTargets(string[] targets)
+    {
+        if (targets.Length == 0)
+            return;
+
+        var escaped = string.Join(", ", targets.Select(t => $"'{t.Replace("'", "''")}'"));
+        ScriptEditor.Text =
+            $"# Wybrane hosty z bieżącego widoku\n$Targets = @({escaped})\n\n" +
+            ScriptEditor.Text;
+    }
+
+    private async Task LoadSnippetsAsync()
+    {
+        try
+        {
+            var items = await _snippetService.GetAllAsync();
+            SnippetsList.ItemsSource = items;
+        }
+        catch (Exception ex)
+        {
+            ExecutionStatus.Text = $"Błąd wczytywania biblioteki: {ex.Message}";
+        }
+    }
+
+    private void LoadSelectedSnippet()
+    {
+        if (SnippetsList.SelectedItem is not PowerShellSnippet snippet)
+            return;
+
+        ScriptEditor.Text = snippet.ScriptBody;
+        SnippetNameBox.Text = snippet.IsBuiltIn ? $"{snippet.Name} (kopia)" : snippet.Name;
+        ExecutionStatus.Text = $"Wczytano skrypt: {snippet.Name}";
+    }
+
+    private void LoadSnippet_Click(object sender, RoutedEventArgs e) => LoadSelectedSnippet();
+
+    private void SnippetsList_DoubleClick(object sender, MouseButtonEventArgs e) => LoadSelectedSnippet();
+
+    private async void SaveSnippet_Click(object sender, RoutedEventArgs e)
+    {
+        var name = SnippetNameBox.Text.Trim();
+        var body = ScriptEditor.Text;
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(body))
+        {
+            MessageBox.Show(this, "Podaj nazwę skryptu oraz jego treść w edytorze.",
+                "Biblioteka skryptów", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            await _snippetService.SaveAsync(new PowerShellSnippet
+            {
+                Name = name,
+                Category = "Własne",
+                Description = "Zapisano z konsoli PowerShell",
+                ScriptBody = body
+            });
+            await LoadSnippetsAsync();
+            ExecutionStatus.Text = $"Zapisano skrypt „{name}” w bibliotece.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"Nie udało się zapisać skryptu: {ex.Message}",
+                "Biblioteka skryptów", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void DeleteSnippet_Click(object sender, RoutedEventArgs e)
+    {
+        if (SnippetsList.SelectedItem is not PowerShellSnippet snippet)
+            return;
+
+        if (snippet.IsBuiltIn)
+        {
+            MessageBox.Show(this, "Wbudowanych skryptów referencyjnych nie można usunąć.",
+                "Biblioteka skryptów", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        await _snippetService.DeleteAsync(snippet.Id);
+        await LoadSnippetsAsync();
+        ExecutionStatus.Text = $"Usunięto własny skrypt „{snippet.Name}”.";
     }
 
     private async void Run_Click(object sender, RoutedEventArgs e)
@@ -48,7 +137,7 @@ public partial class PowerShellConsoleWindow : Window
             var result = await _runner.RunCustomScriptInteractiveAsync(
                 script,
                 _interactiveInput.Reader,
-                (chunk, isError) => Dispatcher.BeginInvoke(new Action(() =>
+                (chunk, _) => Dispatcher.BeginInvoke(new Action(() =>
                 {
                     OutputBox.AppendText(chunk);
                     OutputBox.ScrollToEnd();
@@ -90,7 +179,6 @@ public partial class PowerShellConsoleWindow : Window
                 ExecutionStatus.Text = "Brak tekstu do skopiowania";
                 return;
             }
-
             Clipboard.SetText(OutputBox.Text);
             ExecutionStatus.Text = "Wynik skopiowano do schowka";
         }
@@ -113,7 +201,6 @@ public partial class PowerShellConsoleWindow : Window
 
         if (_interactiveInput.Writer.TryWrite(answer))
         {
-            // Nie wyświetlaj odpowiedzi ponownie — użytkownik może przekazywać dane poufne.
             InputBox.Clear();
             InputBox.Focus();
         }
@@ -121,10 +208,10 @@ public partial class PowerShellConsoleWindow : Window
 
     private void InputBox_KeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Enter && SendInputButton.IsEnabled)
+        if (e.Key == Key.Enter)
         {
-            SendInput_Click(sender, e);
             e.Handled = true;
+            SendInput_Click(sender, e);
         }
     }
 
@@ -153,7 +240,7 @@ public partial class PowerShellConsoleWindow : Window
             AddExtension = true
         };
         if (dialog.ShowDialog(this) == true)
-            File.WriteAllText(dialog.FileName, ScriptEditor.Text, new System.Text.UTF8Encoding(false));
+            File.WriteAllText(dialog.FileName, ScriptEditor.Text, new System.Text.UTF8Encoding(true));
     }
 
     private void Clear_Click(object sender, RoutedEventArgs e)
