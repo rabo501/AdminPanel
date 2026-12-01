@@ -50,9 +50,7 @@ public partial class LapsViewModel : ObservableObject
     {
         if (IsBusy || SelectedComputer is null) return;
         var answer = MessageBox.Show(
-            $"Czy odczytać hasło LAPS dla komputera {SelectedComputer.ComputerName}?
-
-Odczyt zostanie zapisany w audycie. Hasło nie będzie zapisywane w bazie ani logach.",
+            $"Czy odczytać hasło LAPS dla komputera {SelectedComputer.ComputerName}?\n\nOdczyt zostanie zapisany w audycie. Hasło nie będzie zapisywane w bazie ani logach.",
             "Kontrolowany odczyt hasła LAPS", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (answer != MessageBoxResult.Yes) return;
 
@@ -71,7 +69,6 @@ Odczyt zostanie zapisany w audycie. Hasło nie będzie zapisywane w bazie ani lo
         finally { IsBusy = false; }
     }
 
-    [RelayCommand]
     private async Task ClearSecretAfterDelayAsync(CancellationToken cancellationToken)
     {
         try
@@ -83,6 +80,7 @@ Odczyt zostanie zapisany w audycie. Hasło nie będzie zapisywane w bazie ani lo
         catch (OperationCanceledException) { }
     }
 
+    [RelayCommand]
     private void ClearSecret()
     {
         _secretTimeout?.Cancel();
