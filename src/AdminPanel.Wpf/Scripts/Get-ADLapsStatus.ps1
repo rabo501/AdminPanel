@@ -32,16 +32,18 @@ try {
         $legacyParams.SearchBase = $baseParams.SearchBase
     }
     try {
+        $modernItems = @(Get-ADComputer @modernParams)
         $modernReadOk = $true
-        foreach ($item in @(Get-ADComputer @modernParams)) {
+        foreach ($item in $modernItems) {
             if ($item.'msLAPS-PasswordExpirationTime') {
                 $windowsExpiration[$item.DistinguishedName] = [int64]$item.'msLAPS-PasswordExpirationTime'
             }
         }
     } catch { }
     try {
+        $legacyItems = @(Get-ADComputer @legacyParams)
         $legacyReadOk = $true
-        foreach ($item in @(Get-ADComputer @legacyParams)) {
+        foreach ($item in $legacyItems) {
             if ($item.'ms-Mcs-AdmPwdExpirationTime') {
                 $legacyExpiration[$item.DistinguishedName] = [int64]$item.'ms-Mcs-AdmPwdExpirationTime'
             }
