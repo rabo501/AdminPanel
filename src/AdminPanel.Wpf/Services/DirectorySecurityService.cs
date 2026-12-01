@@ -50,7 +50,7 @@ public sealed class DirectorySecurityService
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.StandardError)
                 ? $"Odczyt stanu LAPS zakończył się kodem {result.ExitCode}." : result.StandardError.Trim());
 
-        var response = JsonSerializer.Deserialize<LapsStatusResponse>(result.StandardOutput, JsonOptions)
+        var response = JsonSerializer.Deserialize<LapsStatusSnapshot>(result.StandardOutput, JsonOptions)
             ?? throw new InvalidDataException("LAPS zwrócił pusty wynik.");
         await _audit.WriteAsync("Kontrola stanu Windows LAPS", "Domena", "Sukces",
             $"Sprawdzono {response.Computers.Count} aktywnych kont komputerów. Bez danych LAPS: {response.Computers.Count(x => x.Status == "Brak danych")}.");
@@ -102,5 +102,4 @@ public sealed class DirectorySecurityService
         if (!string.IsNullOrWhiteSpace(dc)) { args.Add("-DomainController"); args.Add(dc); }
     }
 
-    private sealed class LapsStatusResponse { public List<LapsComputerStatus> Computers { get; init; } = []; }
 }
