@@ -10,6 +10,7 @@ namespace AdminPanel.ViewModels;
 public partial class LapsViewModel : ObservableObject
 {
     private readonly DirectorySecurityService _service;
+    private CancellationTokenSource? _secretTimeout;
     public ObservableCollection<LapsComputerStatus> Computers { get; } = [];
 
     [ObservableProperty] private LapsComputerStatus? selectedComputer;
@@ -60,15 +61,33 @@ Odczyt zostanie zapisany w audycie. Hasło nie będzie zapisywane w bazie ani lo
         try
         {
             RevealedPassword = await _service.RevealLapsPasswordAsync(SelectedComputer.ComputerName);
-            StatusText = $"Hasło odczytano dla {RevealedPassword.Account}. Po zakończeniu pracy użyj „Wyczyść sekret”.";
+            _secretTimeout?.Cancel();
+            _secretTimeout?.Dispose();
+            _secretTimeout = new CancellationTokenSource();
+            _ = ClearSecretAfterDelayAsync(_secretTimeout.Token);
+            StatusText = $"Hasło odczytano dla {RevealedPassword.Account}. Zostanie automatycznie ukryte po 60 sekundach.";
         }
         catch (Exception ex) { StatusText = "Nie udało się odczytać hasła LAPS: " + ex.Message; }
         finally { IsBusy = false; }
     }
 
     [RelayCommand]
+    private async Task ClearSecretAfterDelayAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(60), cancellationToken);
+            await Application.Current.Dispatcher.InvokeAsync(ClearSecret);
+            StatusText = "Hasło LAPS zostało automatycznie ukryte.";
+        }
+        catch (OperationCanceledException) { }
+    }
+
     private void ClearSecret()
     {
+        _secretTimeout?.Cancel();
+        _secretTimeout?.Dispose();
+        _secretTimeout = null;
         RevealedPassword = null;
         OnPropertyChanged(nameof(RevealedPassword));
     }
