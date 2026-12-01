@@ -28,8 +28,7 @@ try {
                 if ($laps.ExpirationTimestamp) { $expiration = ([DateTime]$laps.ExpirationTimestamp).ToString('o') }
             }
         } catch {
-            # Legacy LAPS fallback is allowed only when the legacy attribute is populated.
-            if (-not $computer.'ms-Mcs-AdmPwd') { throw }
+            # The explicit legacy lookup below decides whether a legacy secret exists.
         }
     }
 
