@@ -42,6 +42,8 @@ public partial class GpoViewModel : ObservableObject
             foreach (var warning in snapshot.Warnings) Warnings.Add(warning);
             GpoCount = Gpos.Count;
             LinkCount = Links.Count;
+            var linkedIds = Links.Select(x => x.GpoId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            UnlinkedGpoCount = Gpos.Count(x => !linkedIds.Contains(x.Id));
             DomainText = $"Domena: {snapshot.Domain} • kontroler: {snapshot.DomainController} • odczyt: {DateTime.TryParse(snapshot.GeneratedAt, out var dt) ? dt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : snapshot.GeneratedAt}";
             StatusText = $"Odczytano {GpoCount} zasad i {LinkCount} powiązań. {Warnings.Count} ostrzeżeń.";
         }
