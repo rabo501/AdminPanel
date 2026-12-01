@@ -32,6 +32,7 @@ public partial class GpoViewModel : ObservableObject
         try
         {
             var snapshot = await _service.GetInventoryAsync();
+            SelectedGpo = null;
             Gpos.Clear();
             foreach (var gpo in snapshot.Gpos.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase))
                 Gpos.Add(gpo);
