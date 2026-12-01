@@ -39,7 +39,7 @@
                     <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding DeviceId, StringFormat='Dysk {0}'}" FontWeight="SemiBold"><TextBlock.ToolTip><TextBlock Text="{Binding FreePercent, StringFormat='Wolne: {0:N1}%'}"/></TextBlock.ToolTip></TextBlock></DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <ItemsControl Grid.Column="1" ItemsSource="{Binding SelectedResult.Services}">
-                    <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding State}" Margin="6,0,0,0"/></DataTemplate></ItemsControl.ItemTemplate>
+                    <ItemsControl.ItemTemplate><DataTemplate><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding State}" Margin="6,0,0,0"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
             </Grid>
         </GroupBox>
