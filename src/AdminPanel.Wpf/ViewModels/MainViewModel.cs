@@ -66,6 +66,7 @@ public partial class MainViewModel : ObservableObject
 
     private void Navigate(string title, string subtitle, object view)
     {
+        _laps.ClearSecret();
         PageTitle = title;
         PageSubtitle = subtitle;
         CurrentView = view;
