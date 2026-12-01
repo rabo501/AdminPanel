@@ -29,7 +29,7 @@
                 <DataGridTextColumn Header="Dyski – wolne" Binding="{Binding DiskSummary}" Width="1.8*"/>
                 <DataGridTextColumn Header="Błędy System (24h)" Binding="{Binding CriticalEvents24h}" Width="110"/>
                 <DataGridTextColumn Header="Zebrano" Binding="{Binding CollectedAt}" Width="1.2*"/>
-                <DataGridTextColumn Header="Błąd" Binding="{Binding ErrorMessage}" Width="1.6*"/>
+                <DataGridTextColumn Header="Powód uwagi / błąd" Binding="{Binding AlertSummary}" Width="2.2*"/>
             </DataGrid.Columns>
         </DataGrid>
         <GroupBox Grid.Row="3" Header="Szczegóły wybranego komputera" Margin="0,8,0,0">
