@@ -58,7 +58,7 @@ try {
     $privilegedRids = @('-512','-518','-519','-544')
     foreach ($g in $groups) {
         $sid = [string]$g.SID.Value
-        if (-not ($privilegedRids | Where-Object { $sid.EndsWith($_, [StringComparison]::OrdinalIgnoreCase) })) { continue }
+        if (-not ($privilegedRids | Where-Object { $sid.EndsWith($_, [System.StringComparison]::OrdinalIgnoreCase) })) { continue }
         try {
             foreach ($member in @(Get-ADGroupMember -Identity $g.DistinguishedName -Recursive @common -ErrorAction Stop)) {
                 if ($member.objectClass -eq 'user') {
