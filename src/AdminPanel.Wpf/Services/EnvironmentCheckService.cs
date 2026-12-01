@@ -34,7 +34,7 @@ public sealed class EnvironmentCheckService
         {
             "Get-ADComputers.ps1", "Get-ADUsers.ps1", "Get-ADGroups.ps1", "Set-ADUserManagement.ps1",
             "Set-ADUserProperties.ps1", "New-ADUser.ps1", "Get-WorkstationInventory.ps1",
-            "Get-WindowsUpdates.ps1", "Install-WindowsUpdates.ps1", "Get-ADSecurityAudit.ps1", "Get-ADLapsStatus.ps1", "Get-ADLapsPassword.ps1"
+            "Get-WindowsUpdates.ps1", "Install-WindowsUpdates.ps1", "Invoke-WindowsUpdateLocalTask.ps1", "Get-ADSecurityAudit.ps1", "Get-ADLapsStatus.ps1", "Get-ADLapsPassword.ps1"
         };
         var missingScripts = requiredScripts.Where(name => !File.Exists(Path.Combine(scriptsDirectory, name))).ToArray();
         items.Add(new("Skrypty administracyjne", missingScripts.Length == 0 ? "OK" : "Brak",
