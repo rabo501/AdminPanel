@@ -73,6 +73,7 @@ try {
             Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
             $taskRegistered = $true
 
+            $startedAt = Get-Date
             Start-ScheduledTask -TaskName $taskName -ErrorAction Stop
 
             $deadline = (Get-Date).AddHours(2).AddMinutes(5)
@@ -88,7 +89,7 @@ try {
 
                 $taskInfo = Get-ScheduledTaskInfo -TaskName $taskName -ErrorAction SilentlyContinue
                 $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
-                if ($task -and [string]$task.State -eq 'Ready' -and $taskInfo -and $taskInfo.LastRunTime -gt [datetime]::MinValue) {
+                if ($task -and [string]$task.State -eq 'Ready' -and $taskInfo -and $taskInfo.LastRunTime -ge $startedAt.AddSeconds(-5)) {
                     throw "Lokalne zadanie Windows Update zakończyło się bez pliku wyniku. Kod zadania: $($taskInfo.LastTaskResult)."
                 }
                 Start-Sleep -Seconds 2
