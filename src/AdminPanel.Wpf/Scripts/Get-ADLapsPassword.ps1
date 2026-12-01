@@ -10,6 +10,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 try {
     Import-Module ActiveDirectory -ErrorAction Stop
+    Import-Module LAPS -ErrorAction SilentlyContinue
     $common = @{}
     if (-not [string]::IsNullOrWhiteSpace($DomainController)) { $common.Server = $DomainController }
     $computer = Get-ADComputer -Identity $Identity -Properties DistinguishedName @common -ErrorAction Stop
