@@ -1,0 +1,36 @@
+<UserControl x:Class="AdminPanel.Views.LapsView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel Grid.Row="0" Margin="0,0,0,12">
+   <TextBox Width="260" Height="34" Padding="8,5" VerticalContentAlignment="Center" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filtruj po nazwie komputera"/>
+   <Button DockPanel.Dock="Right" Content="Sprawdź stan LAPS" Command="{Binding RefreshCommand}" Padding="16,8"/>
+  </DockPanel>
+  <Grid Grid.Row="1">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+   <DataGrid Grid.Column="0" ItemsSource="{Binding FilteredComputers}" SelectedItem="{Binding SelectedComputer}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC">
+    <DataGrid.Columns>
+     <DataGridTextColumn Header="Komputer" Binding="{Binding ComputerName}" Width="1.2*"/>
+     <DataGridTextColumn Header="Typ" Binding="{Binding LapsType}" Width="*"/>
+     <DataGridTextColumn Header="Wygaśnięcie" Binding="{Binding ExpirationDate, StringFormat={}{0:dd.MM.yyyy HH:mm}}" Width="*"/>
+     <DataGridTextColumn Header="Stan" Binding="{Binding Status}" Width="*"/>
+    </DataGrid.Columns>
+   </DataGrid>
+   <Border Grid.Column="2" Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="16">
+    <StackPanel>
+     <TextBlock Text="KONTROLOWANY ODCZYT HASŁA" FontWeight="Bold" Foreground="#64748B"/>
+     <TextBlock Text="{Binding SelectedComputer.ComputerName, TargetNullValue='Nie wybrano komputera'}" FontSize="18" FontWeight="SemiBold" Margin="0,8,0,4"/>
+     <TextBlock Text="{Binding SelectedComputer.LapsType}" Foreground="#64748B"/>
+     <TextBlock Text="Odczyt wymaga uprawnień delegowanych w Active Directory. Każda próba i wynik są rejestrowane w audycie." TextWrapping="Wrap" FontSize="11" Foreground="#64748B" Margin="0,12,0,12"/>
+     <Button Content="Pokaż hasło LAPS" Command="{Binding RevealPasswordCommand}" Padding="12,9" Background="#B45309"/>
+     <TextBlock Text="{Binding RevealedPassword.Account, StringFormat='Konto: {0}'}" Margin="0,12,0,4" FontWeight="SemiBold"/>
+     <TextBox Text="{Binding RevealedPassword.Password, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="14" Padding="8" TextWrapping="Wrap" MinHeight="44"/>
+     <TextBlock Text="{Binding RevealedPassword.ExpirationDate, StringFormat='Rotacja: {0}'}" Margin="0,6,0,0" Foreground="#64748B"/>
+     <Button Content="Wyczyść sekret" Command="{Binding ClearSecretCommand}" Margin="0,10,0,0" Padding="10,7"/>
+    </StackPanel>
+   </Border>
+  </Grid>
+  <TextBlock Grid.Row="2" Text="{Binding StatusText}" Foreground="#64748B" Margin="0,10,0,0" TextWrapping="Wrap"/>
+ </Grid>
+</UserControl>
