@@ -132,7 +132,7 @@ try {
             $installStatus = if ($installationCode -in @(2, 3)) { 'Zakończono' } else { "Blad instalacji (kod $installationCode)" }
             $overallStatus = if ($installationCode -in @(2, 3)) { 'Zakonczono' } else { 'Błąd' }
             if (@($itemResults | Where-Object { $_.ResultCode -ge 4 }).Count -gt 0) {
-                $overallStatus = 'Częściowy błąd'
+                $overallStatus = 'Czesciowy blad'
             }
 
             [pscustomobject]@{
