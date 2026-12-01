@@ -19,6 +19,7 @@ public partial class GpoViewModel : ObservableObject
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private int gpoCount;
     [ObservableProperty] private int linkCount;
+    [ObservableProperty] private int unlinkedGpoCount;
 
     public GpoViewModel(GpoInventoryService service) => _service = service;
 
@@ -45,6 +46,30 @@ public partial class GpoViewModel : ObservableObject
             StatusText = $"Odczytano {GpoCount} zasad i {LinkCount} powiązań. {Warnings.Count} ostrzeżeń.";
         }
         catch (Exception ex) { StatusText = "Nie udało się odczytać GPO: " + ex.Message; }
+        finally { IsBusy = false; }
+    }
+
+    [RelayCommand]
+    private async Task ExportSelectedReportAsync()
+    {
+        if (SelectedGpo is null) { StatusText = "Wybierz zasadę GPO z listy."; return; }
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Zapisz raport ustawień GPO",
+            Filter = "Raport HTML (*.html)|*.html",
+            FileName = $"GPO_{string.Concat(SelectedGpo.DisplayName.Select(ch => char.IsLetterOrDigit(ch) ? ch : '_'))}.html",
+            DefaultExt = ".html",
+            AddExtension = true
+        };
+        if (dialog.ShowDialog() != true) return;
+        IsBusy = true;
+        try
+        {
+            var html = await _service.GetHtmlReportAsync(SelectedGpo.Id);
+            await File.WriteAllTextAsync(dialog.FileName, html, new System.Text.UTF8Encoding(true));
+            StatusText = $"Zapisano szczegółowy raport GPO: {dialog.FileName}";
+        }
+        catch (Exception ex) { StatusText = "Nie udało się wygenerować raportu GPO: " + ex.Message; }
         finally { IsBusy = false; }
     }
 }
