@@ -44,11 +44,9 @@ public partial class WindowsUpdateComplianceViewModel : ObservableObject
                 string.Join(", ", targets), async (taskId, ct) =>
                 {
                     await _queue.UpdateProgressAsync(taskId, 5, "Skanowanie Windows Update i stanu restartu.");
-                    var updateTask = _updates.ScanAsync(targets, cancellationToken: ct);
-                    var inventoryTask = _inventory.ScanAsync(targets, cancellationToken: ct);
-                    await Task.WhenAll(updateTask, inventoryTask);
-                    updateResults = await updateTask;
-                    inventoryResults = await inventoryTask;
+                    updateResults = await _updates.ScanAsync(targets, cancellationToken: ct);
+                    await _queue.UpdateProgressAsync(taskId, 55, "Sprawdzanie stanu restartu i inwentaryzacji systemu.");
+                    inventoryResults = await _inventory.ScanAsync(targets, cancellationToken: ct);
                     await _queue.UpdateProgressAsync(taskId, 100, "Raport zgodności zebrany.");
                 });
 
