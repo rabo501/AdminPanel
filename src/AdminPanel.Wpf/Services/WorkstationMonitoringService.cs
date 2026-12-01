@@ -50,7 +50,7 @@ public sealed class WorkstationMonitoringService
 
         var results = await Task.WhenAll(tasks);
         await _audit.WriteAsync("Monitoring stacji roboczych", string.Join(", ", names), "Zakończono",
-            $"Komputery: {results.Length}; dostępne: {results.Count(x => x.Success)}; problemy: {results.Count(x => !x.Success || x.Disks.Any(d => d.IsWarning) || x.Services.Any(s => s.IsWarning))}.", CancellationToken.None);
+            $"Komputery: {results.Length}; dostępne: {results.Count(x => x.Success)}; problemy: {results.Count(x => x.HasWarning)}.", CancellationToken.None);
         return results;
     }
 }
