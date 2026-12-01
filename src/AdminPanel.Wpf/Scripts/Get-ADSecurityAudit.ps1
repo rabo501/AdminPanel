@@ -66,13 +66,27 @@ try {
         }
     }
 
-    $groups = @(Get-ADGroup -Filter * -Properties SID @common)
+    $groupParams = @{
+        Filter = '*'
+        Properties = @('SID')
+        ErrorAction = 'Stop'
+    }
+    if ($common.ContainsKey('Server')) { $groupParams.Server = $common.Server }
+    $groups = @(Get-ADGroup @groupParams)
+
     $privilegedRids = @('-512','-518','-519','-544')
     foreach ($g in $groups) {
-        $sid = [string]$g.SID.Value
-        if (-not ($privilegedRids | Where-Object { $sid.EndsWith($_, [System.StringComparison]::OrdinalIgnoreCase) })) { continue }
+        $sid = [string]$g.SID
+        if ([string]::IsNullOrWhiteSpace($sid) -or
+            -not ($privilegedRids | Where-Object { $sid.EndsWith($_, [System.StringComparison]::OrdinalIgnoreCase) })) { continue }
         try {
-            foreach ($member in @(Get-ADGroupMember -Identity $g.DistinguishedName -Recursive @common -ErrorAction Stop)) {
+            $memberParams = @{
+                Identity = $g.DistinguishedName
+                Recursive = $true
+                ErrorAction = 'Stop'
+            }
+            if ($common.ContainsKey('Server')) { $memberParams.Server = $common.Server }
+            foreach ($member in @(Get-ADGroupMember @memberParams)) {
                 if ($member.objectClass -eq 'user') {
                     $findings.Add([pscustomobject]@{ Severity='Krytyczny'; Category='Członkostwo uprzywilejowane'; Target=[string]$member.SamAccountName; Description="Konto należy do uprzywilejowanej grupy $($g.Name) (członkostwo bezpośrednie lub zagnieżdżone)."; Recommendation='Zweryfikuj zasadność uprawnień i stosuj zasadę najmniejszych uprawnień.' })
                 }
@@ -91,6 +105,13 @@ try {
     } | ConvertTo-Json -Depth 6 -Compress
 }
 catch {
-    [Console]::Error.WriteLine($_.Exception.Message)
+    $message = $_.Exception.Message
+    if ($_.InvocationInfo -and $_.InvocationInfo.PositionMessage) {
+        $message += [Environment]::NewLine + $_.InvocationInfo.PositionMessage
+    }
+    if ($_.ScriptStackTrace) {
+        $message += [Environment]::NewLine + $_.ScriptStackTrace
+    }
+    [Console]::Error.WriteLine($message)
     exit 1
 }
