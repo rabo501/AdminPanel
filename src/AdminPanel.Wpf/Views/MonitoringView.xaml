@@ -22,6 +22,7 @@
             <DataGrid.Columns>
                 <DataGridTextColumn Header="Komputer" Binding="{Binding ComputerName}" Width="1.1*"/>
                 <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="85"/>
+                <DataGridCheckBoxColumn Header="Uwaga" Binding="{Binding HasWarning}" Width="65"/>
                 <DataGridTextColumn Header="CPU %" Binding="{Binding CpuLoadPercent, StringFormat=N1}" Width="70"/>
                 <DataGridTextColumn Header="RAM użycie %" Binding="{Binding MemoryUsedPercent, StringFormat=N1}" Width="105"/>
                 <DataGridTextColumn Header="RAM wolne (GB)" Binding="{Binding MemoryFreeGb, StringFormat=N1}" Width="100"/>
@@ -38,7 +39,7 @@
                     <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding DeviceId, StringFormat='Dysk {0}'}" FontWeight="SemiBold"><TextBlock.ToolTip><TextBlock Text="{Binding FreePercent, StringFormat='Wolne: {0:N1}%'}"/></TextBlock.ToolTip></TextBlock></DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <ItemsControl Grid.Column="1" ItemsSource="{Binding SelectedResult.Services}">
-                    <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name, StringFormat='Usługa: {0}'}"/></DataTemplate></ItemsControl.ItemTemplate>
+                    <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" FontWeight="SemiBold"/><TextBlock Text="{Binding State}" Margin="6,0,0,0"/></DataTemplate></ItemsControl.ItemTemplate>
                 </ItemsControl>
             </Grid>
         </GroupBox>
