@@ -15,6 +15,8 @@
                 <TextBlock Text="{Binding DomainController, StringFormat='Kontroler domeny: {0}'}" FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Eksplorator grup AD…" Click="OpenGroupExplorer_Click" Padding="12,9" Margin="0,0,8,0" Background="#0369A1"/>
+                <Button Content="Import z CSV…" Click="OpenCsvImport_Click" Padding="12,9" Margin="0,0,8,0" Background="#0F766E"/>
                 <Button Content="Eksportuj CSV / raport" Click="ExportCsv_Click" Padding="14,9" Margin="0,0,8,0"/>
                 <Button Content="Odśwież dane" Command="{Binding RefreshCommand}" Padding="18,9"/>
             </StackPanel>

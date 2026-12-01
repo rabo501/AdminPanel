@@ -240,7 +240,7 @@ public partial class PowerShellConsoleWindow : Window
             AddExtension = true
         };
         if (dialog.ShowDialog(this) == true)
-            File.WriteAllText(dialog.FileName, ScriptEditor.Text, new System.Text.UTF8Encoding(false));
+            File.WriteAllText(dialog.FileName, ScriptEditor.Text, new System.Text.UTF8Encoding(true));
     }
 
     private void Clear_Click(object sender, RoutedEventArgs e)

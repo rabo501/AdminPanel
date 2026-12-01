@@ -5,7 +5,12 @@ param(
     [string]$ComputerName,
 
     [Parameter(Mandatory = $true)]
-    [ValidateSet('Restart', 'Shutdown', 'GpUpdate', 'ClearTempCache', 'LogoffSession', 'KillProcess', 'ServiceStart', 'ServiceStop', 'ServiceRestart', 'TestConnectivity')]
+    [ValidateSet(
+        'Restart', 'Shutdown', 'GpUpdate', 'ClearTempCache', 'LogoffSession',
+        'KillProcess', 'ServiceStart', 'ServiceStop', 'ServiceRestart', 'TestConnectivity',
+        'SendMessage', 'RestartPrintSpooler', 'FlushDns', 'GetGpResult',
+        'InstallPackage', 'CleanOldUserProfiles', 'CloseSmbOpenFile'
+    )]
     [string]$Action,
 
     [int]$DelaySeconds = 60,
@@ -57,6 +62,46 @@ try {
                 $output = (& gpupdate.exe /force /wait:30 2>&1 | Out-String).Trim()
                 return "Wykonano gpupdate /force. $output"
             }
+            'GetGpResult' {
+                $output = (& gpresult.exe /r 2>&1 | Out-String).Trim()
+                return $output
+            }
+            'SendMessage' {
+                if ([string]::IsNullOrWhiteSpace($reasonText)) {
+                    throw 'Treść komunikatu nie może być pusta.'
+                }
+                $safeMsg = $reasonText.Replace('"', "'").Trim()
+                $out = (& msg.exe * /TIME:120 $safeMsg 2>&1 | Out-String).Trim()
+                if ($LASTEXITCODE -ne 0) {
+                    if ($out -match 'not exist|nie istnieje|Brak') {
+                        return 'Brak aktywnych sesji użytkowników do wyświetlenia komunikatu.'
+                    }
+                    throw "msg.exe zakończył się kodem $LASTEXITCODE ($out)"
+                }
+                return "Wysłano komunikat do aktywnych sesji."
+            }
+            'RestartPrintSpooler' {
+                Stop-Service -Name 'Spooler' -Force -ErrorAction Stop
+                $spoolDir = Join-Path $env:SystemRoot 'System32\spool\PRINTERS'
+                $removed = 0
+                if (Test-Path -LiteralPath $spoolDir) {
+                    Get-ChildItem -LiteralPath $spoolDir -Force -ErrorAction SilentlyContinue | ForEach-Object {
+                        try {
+                            Remove-Item -LiteralPath $_.FullName -Force -Recurse -ErrorAction Stop
+                            $removed++
+                        } catch { }
+                    }
+                }
+                Start-Service -Name 'Spooler' -ErrorAction Stop
+                return "Zrestartowano usługę Spooler i usunięto $removed plików z kolejki wydruku."
+            }
+            'FlushDns' {
+                $ipOut = (& ipconfig.exe /flushdns 2>&1 | Out-String).Trim()
+                if (Get-Command Clear-DnsClientCache -ErrorAction SilentlyContinue) {
+                    Clear-DnsClientCache -ErrorAction SilentlyContinue
+                }
+                return "Wyczyszczono lokalną pamięć podręczną DNS. $ipOut"
+            }
             'ClearTempCache' {
                 $cleanedMb = 0.0
                 $paths = @("$env:SystemRoot\Temp", "$env:SystemRoot\SoftwareDistribution\Download")
@@ -70,7 +115,69 @@ try {
                         }
                     }
                 }
-                return "Wyczyszczono katalogi tymczasowe (zwolniono ok. $([math]::Round($cleanedMb, 1)) MB)."
+                return "Wyczyszczono katalogi tymczasowe (zwoliono ok. $([math]::Round($cleanedMb, 1)) MB)."
+            }
+            'InstallPackage' {
+                if ([string]::IsNullOrWhiteSpace($target)) {
+                    throw 'Podaj ścieżkę instalatora (.msi / .exe) lub identyfikator winget:NazwaPaczki.'
+                }
+                $pkg = $target.Trim()
+                if ($pkg.StartsWith('winget:', [StringComparison]::OrdinalIgnoreCase)) {
+                    $wingetId = $pkg.Substring(7).Trim()
+                    if ([string]::IsNullOrWhiteSpace($wingetId)) { throw 'Nie podano identyfikatora paczki winget.' }
+                    $wingetExe = Get-Command winget.exe -ErrorAction SilentlyContinue
+                    if (-not $wingetExe) { throw 'Na stacji docelowej nie znaleziono narzędzia winget.exe.' }
+                    $out = (& winget.exe install --id $wingetId --exact --silent --accept-package-agreements --accept-source-agreements 2>&1 | Out-String).Trim()
+                    if ($LASTEXITCODE -ne 0) {
+                        throw "winget zakończył się kodem $LASTEXITCODE. $out"
+                    }
+                    return "Zainstalowano paczkę winget: $wingetId."
+                }
+                if (-not (Test-Path -LiteralPath $pkg)) {
+                    throw "Nie znaleziono pliku instalatora pod ścieżką: $pkg (sprawdź uprawnienia dostępu sieciowego)."
+                }
+                if ($pkg.EndsWith('.msi', [StringComparison]::OrdinalIgnoreCase)) {
+                    $extraArgs = if ([string]::IsNullOrWhiteSpace($reasonText)) { '' } else { $reasonText.Trim() }
+                    $msiArgs = "/i `"$pkg`" /qn /norestart $extraArgs".Trim()
+                    $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList $msiArgs -Wait -PassThru -ErrorAction Stop
+                    if ($proc.ExitCode -notin @(0, 3010)) {
+                        throw "Instalacja MSI zakończyła się kodem $($proc.ExitCode)."
+                    }
+                    $rebootNote = if ($proc.ExitCode -eq 3010) { ' (wymagany restart)' } else { '' }
+                    return "Zainstalowano pakiet MSI: $pkg$rebootNote."
+                }
+                $exeArgs = if ([string]::IsNullOrWhiteSpace($reasonText)) { '/S' } else { $reasonText.Trim() }
+                $exeProc = Start-Process -FilePath $pkg -ArgumentList $exeArgs -Wait -PassThru -ErrorAction Stop
+                if ($exeProc.ExitCode -notin @(0, 3010)) {
+                    throw "Instalator zakończył się kodem $($exeProc.ExitCode)."
+                }
+                return "Uruchomiono instalator $pkg (kod wyjścia: $($exeProc.ExitCode))."
+            }
+            'CleanOldUserProfiles' {
+                $days = [Math]::Max(7, [int]$delay)
+                $cutoff = (Get-Date).AddDays(-$days)
+                $profiles = @(
+                    Get-CimInstance -ClassName Win32_UserProfile -ErrorAction Stop |
+                    Where-Object {
+                        -not $_.Special -and
+                        -not $_.Loaded -and
+                        $_.LocalPath -and
+                        $_.LastUseTime -and
+                        $_.LastUseTime -lt $cutoff
+                    }
+                )
+                if ($profiles.Count -eq 0) {
+                    return "Brak nieaktywnych profili użytkowników starszych niż $days dni."
+                }
+                $removedPaths = @()
+                foreach ($prof in $profiles) {
+                    try {
+                        $path = [string]$prof.LocalPath
+                        Remove-CimInstance -InputObject $prof -ErrorAction Stop
+                        $removedPaths += $path
+                    } catch { }
+                }
+                return "Usunięto $($removedPaths.Count) nieaktywnych profili (> $days dni): $($removedPaths -join ', ')."
             }
             'LogoffSession' {
                 if ([string]::IsNullOrWhiteSpace($target)) {
@@ -111,6 +218,11 @@ try {
                 Restart-Service -Name $target -Force -ErrorAction Stop
                 $svc = Get-Service -Name $target -ErrorAction Stop
                 return "Zrestartowano usługę $($svc.Name) (stan: $($svc.Status))."
+            }
+            'CloseSmbOpenFile' {
+                $fid = [uint64]$target
+                Close-SmbOpenFile -FileId $fid -Force -ErrorAction Stop
+                return "Zamknięto otwarty plik SMB o ID $fid."
             }
         }
     } -ArgumentList $Action, $DelaySeconds, $Reason, $TargetId

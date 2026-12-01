@@ -188,4 +188,17 @@ public sealed class WorkstationActionService
         });
         await _audit.WriteAsync("Uruchomienie sesji RDP", host, "Sukces", $"Klient: {client}", CancellationToken.None);
     }
+
+    public async Task LaunchRemoteAssistanceAsync(string computerName)
+    {
+        ValidateHost(computerName);
+        var host = computerName.Trim();
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = "msra.exe",
+            Arguments = $"/offerra {host}",
+            UseShellExecute = true
+        });
+        await _audit.WriteAsync("Uruchomienie Pomocy zdalnej (MSRA)", host, "Sukces", "msra.exe /offerra", CancellationToken.None);
+    }
 }

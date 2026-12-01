@@ -187,4 +187,35 @@ public sealed class ServerManagementService
         public string RunningAutoServicesCsv { get; init; } = string.Empty;
         public string Message { get; init; } = string.Empty;
     }
+
+    public async Task<IReadOnlyList<DomainControllerHealthInfo>> GetDomainControllersHealthAsync(CancellationToken cancellationToken = default)
+    {
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-DomainControllersHealth.ps1");
+        var result = await _powerShell.RunScriptFileAsync(scriptPath, [], cancellationToken);
+        if (!result.Success || string.IsNullOrWhiteSpace(result.StandardOutput))
+        {
+            var err = string.IsNullOrWhiteSpace(result.StandardError)
+                ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
+                : result.StandardError.Trim();
+            await _audit.WriteAsync("Kontrola kontrolerów domeny", "AD / DC", "Błąd", err, CancellationToken.None);
+            throw new InvalidOperationException(err);
+        }
+
+        var parsed = JsonSerializer.Deserialize<DomainControllersHealthResponse>(result.StandardOutput, JsonOptions);
+        var list = parsed?.DomainControllers ?? [];
+        var issues = list.Count(x => !string.Equals(x.ReplicationStatus, "OK", StringComparison.OrdinalIgnoreCase));
+        await _audit.WriteAsync(
+            "Kontrola kontrolerów domeny",
+            "AD / DC",
+            issues == 0 ? "Sukces" : "Ostrzeżenie",
+            $"Sprawdzono {list.Count} kontrolerów domeny; z problemami replikacji: {issues}.",
+            CancellationToken.None);
+        return list;
+    }
+
+    private sealed class DomainControllersHealthResponse
+    {
+        public List<DomainControllerHealthInfo> DomainControllers { get; init; } = [];
+    }
+
 }

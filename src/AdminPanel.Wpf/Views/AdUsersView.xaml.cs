@@ -40,6 +40,22 @@ public partial class AdUsersView : UserControl
         }
     }
 
+    private void OpenGroupExplorer_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AdUsersViewModel viewModel)
+            return;
+        var win = new AdGroupExplorerWindow(viewModel) { Owner = Window.GetWindow(this) };
+        win.Show();
+    }
+
+    private void OpenCsvImport_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not AdUsersViewModel viewModel)
+            return;
+        var dlg = new CsvUserImportDialog(viewModel) { Owner = Window.GetWindow(this) };
+        dlg.ShowDialog();
+    }
+
     private async void OpenOffboarding_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not AdUsersViewModel viewModel || viewModel.SelectedUser is null)

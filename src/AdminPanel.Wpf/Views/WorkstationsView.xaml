@@ -5,16 +5,16 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
-            <RowDefinition Height="1.15*"/>
+            <RowDefinition Height="1.05*"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="0.95*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+        <DockPanel Grid.Row="0" Margin="0,0,0,8">
             <StackPanel>
-                <TextBlock Text="Inwentaryzacja, akcje zdalne i diagnostyka stacji roboczych" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="Odczyt CIM/WinRM, szybkie akcje wsparcia (RDP, WoL, gpupdate, restart) oraz podgląd procesów, usług i zdarzeń." FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
+                <TextBlock Text="Inwentaryzacja, wsparcie Helpdesk i diagnostyka stacji roboczych" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
+                <TextBlock Text="Odczyt CIM/WinRM, pomoc zdalna (RDP/MSRA), komunikaty, naprawa Spooler/DNS, instalacja paczek, gpresult oraz podgląd procesów i usług." FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
             </StackPanel>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Button Content="Wczytaj z AD" Command="{Binding LoadFromAdCommand}" Padding="12,8" Margin="0,0,8,0"/>
@@ -26,9 +26,11 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <DockPanel Grid.Row="0" Margin="0,0,0,8">
-                <TextBox Width="320" Height="32" VerticalContentAlignment="Center" Padding="8,4"
+
+            <DockPanel Grid.Row="0" Margin="0,0,0,6">
+                <TextBox Width="300" Height="30" VerticalContentAlignment="Center" Padding="8,3"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                          ToolTip="Filtruj po nazwie, DNS, systemie, użytkowniku lub adresie IP"/>
                 <CheckBox Content="Pokaż także serwery" IsChecked="{Binding IncludeServers}"
@@ -43,19 +45,48 @@
                 </StackPanel>
             </DockPanel>
 
-            <WrapPanel Grid.Row="1">
-                <Button Content="Zaznacz aktywne" Command="{Binding SelectAllCommand}" Padding="9,5" Margin="0,0,6,4" Background="#475569"/>
-                <Button Content="Wyczyść" Command="{Binding ClearSelectionCommand}" Padding="9,5" Margin="0,0,10,4" Background="#64748B"/>
-                <Button Content="Test Ping/WinRM" Command="{Binding TestConnectivitySelectedCommand}" Padding="9,5" Margin="0,0,6,4"/>
-                <Button Content="Połącz RDP" Command="{Binding LaunchRdpCommand}" Padding="9,5" Margin="0,0,6,4" Background="#0F766E"/>
-                <Button Content="Wake-on-LAN" Command="{Binding SendWakeOnLanCommand}" Padding="9,5" Margin="0,0,6,4" Background="#0369A1"/>
-                <Button Content="gpupdate /force" Command="{Binding GpUpdateSelectedCommand}" Padding="9,5" Margin="0,0,6,4"/>
-                <Button Content="Wyczyść Temp/WU" Command="{Binding ClearCacheSelectedCommand}" Padding="9,5" Margin="0,0,6,4" Background="#475569"/>
-                <Button Content="Wyloguj sesję" Command="{Binding LogoffSelectedCommand}" Padding="9,5" Margin="0,0,6,4" Background="#B45309"/>
-                <Button Content="Restart (60s)" Command="{Binding RestartSelectedCommand}" Padding="9,5" Margin="0,0,6,4" Background="#C2410C"/>
-                <Button Content="Wyłącz (60s)" Command="{Binding ShutdownSelectedCommand}" Padding="9,5" Margin="0,0,10,4" Background="#B91C1C"/>
-                <Button Content="Pobierz diagnostykę" Command="{Binding LoadDiagnosticsCommand}" Padding="11,5" Margin="0,0,0,4" Background="#1D4ED8"/>
+            <WrapPanel Grid.Row="1" Margin="0,0,0,4">
+                <Button Content="Zaznacz aktywne" Command="{Binding SelectAllCommand}" Padding="8,4" Margin="0,0,5,4" Background="#475569"/>
+                <Button Content="Wyczyść" Command="{Binding ClearSelectionCommand}" Padding="8,4" Margin="0,0,8,4" Background="#64748B"/>
+                <Button Content="Test Ping/WinRM" Command="{Binding TestConnectivitySelectedCommand}" Padding="8,4" Margin="0,0,5,4"/>
+                <Button Content="RDP" Command="{Binding LaunchRdpCommand}" Padding="8,4" Margin="0,0,5,4" Background="#0F766E"/>
+                <Button Content="Pomoc zdalna (MSRA)" Command="{Binding LaunchMsraCommand}" Padding="8,4" Margin="0,0,5,4" Background="#0D9488"/>
+                <Button Content="Wake-on-LAN" Command="{Binding SendWakeOnLanCommand}" Padding="8,4" Margin="0,0,5,4" Background="#0369A1"/>
+                <Button Content="gpupdate /force" Command="{Binding GpUpdateSelectedCommand}" Padding="8,4" Margin="0,0,5,4"/>
+                <Button Content="Reset Spooler" Command="{Binding RestartSpoolerSelectedCommand}" Padding="8,4" Margin="0,0,5,4" Background="#0369A1"/>
+                <Button Content="Wyczyść DNS" Command="{Binding FlushDnsSelectedCommand}" Padding="8,4" Margin="0,0,5,4" Background="#0369A1"/>
+                <Button Content="Wyczyść Temp/WU" Command="{Binding ClearCacheSelectedCommand}" Padding="8,4" Margin="0,0,5,4" Background="#475569"/>
+                <Button Content="Wyloguj sesję" Command="{Binding LogoffSelectedCommand}" Padding="8,4" Margin="0,0,5,4" Background="#B45309"/>
+                <Button Content="Restart (60s)" Command="{Binding RestartSelectedCommand}" Padding="8,4" Margin="0,0,5,4" Background="#C2410C"/>
+                <Button Content="Wyłącz (60s)" Command="{Binding ShutdownSelectedCommand}" Padding="8,4" Margin="0,0,8,4" Background="#B91C1C"/>
+                <Button Content="Pobierz diagnostykę" Command="{Binding LoadDiagnosticsCommand}" Padding="9,4" Margin="0,0,5,4" Background="#1D4ED8"/>
+                <Button Content="Pobierz gpresult" Command="{Binding LoadGpResultCommand}" Padding="9,4" Margin="0,0,0,4" Background="#1D4ED8"/>
             </WrapPanel>
+
+            <Border Grid.Row="2" Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="6" Padding="7,5">
+                <WrapPanel VerticalAlignment="Center">
+                    <TextBlock Text="Komunikat:" VerticalAlignment="Center" FontSize="11" Foreground="#475569" Margin="0,0,5,0"/>
+                    <TextBox Width="210" Height="26" VerticalContentAlignment="Center" Padding="5,2" Margin="0,0,5,0"
+                             Text="{Binding RemoteMessageText, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Treść komunikatu wysyłanego na ekran zalogowanych użytkowników (msg.exe)"/>
+                    <Button Content="Wyślij komunikat" Command="{Binding SendMessageSelectedCommand}" Padding="8,4" Margin="0,0,12,0" Background="#475569"/>
+
+                    <TextBlock Text="Pakiet (.msi/.exe/winget:ID):" VerticalAlignment="Center" FontSize="11" Foreground="#475569" Margin="0,0,5,0"/>
+                    <TextBox Width="190" Height="26" VerticalContentAlignment="Center" Padding="5,2" Margin="0,0,4,0"
+                             Text="{Binding PackageInstallPath, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Ścieżka UNC (np. \\serwer\share\app.msi) lub winget:7zip.7zip"/>
+                    <TextBox Width="90" Height="26" VerticalContentAlignment="Center" Padding="5,2" Margin="0,0,5,0"
+                             Text="{Binding PackageInstallArgs, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Opcjonalne parametry cichej instalacji (np. /S lub TRANSFORMS=...)"/>
+                    <Button Content="Zainstaluj" Command="{Binding InstallPackageSelectedCommand}" Padding="8,4" Margin="0,0,12,0" Background="#0F766E"/>
+
+                    <TextBlock Text="Profile &gt; dni:" VerticalAlignment="Center" FontSize="11" Foreground="#475569" Margin="0,0,4,0"/>
+                    <TextBox Width="44" Height="26" VerticalContentAlignment="Center" Padding="5,2" Margin="0,0,5,0"
+                             Text="{Binding OldProfileDays, UpdateSourceTrigger=PropertyChanged}"
+                             ToolTip="Minimalny wiek nieaktywnych profili w dniach (min. 7)"/>
+                    <Button Content="Usuń stare profile" Command="{Binding CleanOldProfilesSelectedCommand}" Padding="8,4" Background="#B45309"/>
+                </WrapPanel>
+            </Border>
         </Grid>
 
         <DataGrid Grid.Row="2" ItemsSource="{Binding FilteredWorkstations}" SelectedItem="{Binding SelectedWorkstation}"
@@ -169,6 +200,11 @@
                                 <DataGridTextColumn Header="Status" Binding="{Binding StatusText}" Width="1.2*"/>
                             </DataGrid.Columns>
                         </DataGrid>
+                    </TabItem>
+                    <TabItem Header="Wynik GPO (gpresult)">
+                        <TextBox Text="{Binding GpResultOutputText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                                 TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                                 FontFamily="Consolas" FontSize="12" Padding="8" Background="#F8FAFC" BorderBrush="#CBD5E1" Margin="4"/>
                     </TabItem>
                 </TabControl>
             </Grid>

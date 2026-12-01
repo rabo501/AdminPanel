@@ -44,6 +44,11 @@ public partial class WorkstationsViewModel : ObservableObject
     [ObservableProperty] private int scanProgress;
     [ObservableProperty] private string scanProgressText = string.Empty;
     [ObservableProperty] private bool isScanProgressVisible;
+    [ObservableProperty] private string remoteMessageText = "Uwaga: za 10 minut planowane prace serwisowe. Prosimy zapisać otwarte dokumenty.";
+    [ObservableProperty] private string packageInstallPath = string.Empty;
+    [ObservableProperty] private string packageInstallArgs = string.Empty;
+    [ObservableProperty] private int oldProfileDays = 90;
+    [ObservableProperty] private string gpResultOutputText = "Wybierz stację i kliknij „Pobierz gpresult”, aby odczytać zastosowane zasady GPO.";
 
     public WorkstationsViewModel(
         ActiveDirectoryService activeDirectory,
@@ -74,6 +79,7 @@ public partial class WorkstationsViewModel : ObservableObject
         DiagnosticsSoftware.Clear();
         DiagnosticsShares.Clear();
         DiagnosticsPorts.Clear();
+        GpResultOutputText = value is null ? "Wybierz stację z listy." : $"Wybierz „Pobierz gpresult”, aby odczytać wynik GPO dla {value.Name}.";
         DiagnosticsStatusText = value is null
             ? "Wybierz stację z listy."
             : $"Wybrano: {value.Name} ({value.TargetHost}). Kliknij „Pobierz diagnostykę”, aby odpytać procesy, usługi i dziennik zdarzeń.";
@@ -270,7 +276,7 @@ public partial class WorkstationsViewModel : ObservableObject
     [RelayCommand]
     private Task TestConnectivitySelectedAsync() => RunQuickActionOnTargetsAsync("TestConnectivity", string.Empty, false);
 
-    private async Task RunQuickActionOnTargetsAsync(string action, string confirmMessage, bool requireConfirm, int delaySeconds = 60)
+    private async Task RunQuickActionOnTargetsAsync(string action, string confirmMessage, bool requireConfirm, int delaySeconds = 60, string reason = "", string targetId = "")
     {
         if (IsBusy) return;
         var hosts = ResolveActionHosts();
@@ -310,7 +316,7 @@ public partial class WorkstationsViewModel : ObservableObject
                         await _taskQueue.UpdateProgressAsync(taskId, (int)Math.Round((i + 0.2) * 100.0 / hosts.Length), $"Wykonywanie {action} na {host}…");
                         try
                         {
-                            var res = await _actionService.ExecuteActionAsync(host, action, delaySeconds, cancellationToken: ct);
+                            var res = await _actionService.ExecuteActionAsync(host, action, delaySeconds, reason, targetId, cancellationToken: ct);
                             ok++;
                             lastMessage = $"{host}: {res.Message}";
                         }
@@ -404,6 +410,7 @@ public partial class WorkstationsViewModel : ObservableObject
             foreach (var sh in diag.Shares) DiagnosticsShares.Add(sh);
 
             DiagnosticsPorts.Clear();
+        GpResultOutputText = value is null ? "Wybierz stację z listy." : $"Wybierz „Pobierz gpresult”, aby odczytać wynik GPO dla {value.Name}.";
             foreach (var pt in diag.ConnectivityChecks) DiagnosticsPorts.Add(pt);
 
             DiagnosticsStatusText = diag.Success
@@ -485,4 +492,109 @@ public partial class WorkstationsViewModel : ObservableObject
             IsBusy = false;
         }
     }
+
+    [RelayCommand]
+    private async Task LaunchMsraAsync()
+    {
+        if (SelectedWorkstation is null)
+        {
+            StatusText = "Wybierz stację do uruchomienia Pomocy zdalnej (MSRA).";
+            return;
+        }
+        try
+        {
+            await _actionService.LaunchRemoteAssistanceAsync(SelectedWorkstation.TargetHost);
+            StatusText = $"Uruchomiono Pomoc zdalną (msra /offerra) do {SelectedWorkstation.TargetHost}.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Nie udało się uruchomić Pomocy zdalnej: {ex.Message}";
+        }
+    }
+
+    [RelayCommand]
+    private Task SendMessageSelectedAsync()
+    {
+        if (string.IsNullOrWhiteSpace(RemoteMessageText))
+        {
+            StatusText = "Wpisz treść komunikatu dla użytkownika przed wysłaniem.";
+            return Task.CompletedTask;
+        }
+        return RunQuickActionOnTargetsAsync(
+            "SendMessage",
+            $"Czy wysłać następujący komunikat do zalogowanych użytkowników?
+
+„{RemoteMessageText.Trim()}”",
+            true,
+            60,
+            RemoteMessageText.Trim());
+    }
+
+    [RelayCommand]
+    private Task RestartSpoolerSelectedAsync() => RunQuickActionOnTargetsAsync(
+        "RestartPrintSpooler",
+        "Czy zrestartować usługę bufora wydruku (Spooler) i wyczyścić kolejkę wydruku na wybranych stacjach?",
+        true);
+
+    [RelayCommand]
+    private Task FlushDnsSelectedAsync() => RunQuickActionOnTargetsAsync("FlushDns", string.Empty, false);
+
+    [RelayCommand]
+    private Task InstallPackageSelectedAsync()
+    {
+        if (string.IsNullOrWhiteSpace(PackageInstallPath))
+        {
+            StatusText = "Podaj ścieżkę UNC instalatora (.msi / .exe) lub identyfikator np. winget:7zip.7zip.";
+            return Task.CompletedTask;
+        }
+        var pkg = PackageInstallPath.Trim();
+        var args = PackageInstallArgs.Trim();
+        return RunQuickActionOnTargetsAsync(
+            "InstallPackage",
+            $"Czy uruchomić cichą instalację paczki na wybranych stacjach?
+
+Pakiet: {pkg}
+Parametry: {(string.IsNullOrWhiteSpace(args) ? "(domyślne)" : args)}",
+            true,
+            60,
+            args,
+            pkg);
+    }
+
+    [RelayCommand]
+    private Task CleanOldProfilesSelectedAsync()
+    {
+        var days = Math.Clamp(OldProfileDays, 7, 3650);
+        return RunQuickActionOnTargetsAsync(
+            "CleanOldUserProfiles",
+            $"Czy usunąć nieaktywne, niezalogowane profile użytkowników starsze niż {days} dni na wybranych stacjach?",
+            true,
+            days);
+    }
+
+    [RelayCommand]
+    private async Task LoadGpResultAsync()
+    {
+        if (IsBusy || SelectedWorkstation is null) return;
+        IsBusy = true;
+        var host = SelectedWorkstation.TargetHost;
+        DiagnosticsStatusText = $"Odczytywanie wyniku gpresult /r z {host}…";
+        try
+        {
+            var res = await _actionService.ExecuteActionAsync(host, "GetGpResult");
+            GpResultOutputText = string.IsNullOrWhiteSpace(res.Message) ? "(brak danych z gpresult)" : res.Message;
+            DiagnosticsStatusText = $"Odczytano wynik GPO (gpresult /r) ze stacji {host}.";
+            StatusText = DiagnosticsStatusText;
+        }
+        catch (Exception ex)
+        {
+            GpResultOutputText = $"Błąd odczytu gpresult: {ex.Message}";
+            DiagnosticsStatusText = GpResultOutputText;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
 }

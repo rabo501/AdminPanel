@@ -1,0 +1,8 @@
+root = true
+
+[*.ps1]
+charset = utf-8-bom
+end_of_line = crlf
+
+[*.{cs,xaml,json}]
+charset = utf-8

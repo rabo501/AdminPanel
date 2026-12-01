@@ -3,7 +3,6 @@ param(
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
     [string]$ComputerName,
-
     [int]$DiskWarningPercent = 15,
     [int]$CertExpiryDays = 30
 )
@@ -48,7 +47,6 @@ try {
             }
         }
     )
-
     $stoppedAuto = @($allServices | Where-Object { $_.StartMode -eq 'Auto' -and $_.State -ne 'Running' })
 
     $netConfigs = @(Get-CimInstance -CimSession $cimSession -ClassName Win32_NetworkAdapterConfiguration -Filter "IPEnabled = TRUE" -ErrorAction Stop)
@@ -127,8 +125,41 @@ try {
         } catch { }
 
         $smbCount = 0
+        $smbOpenFiles = @()
         try {
             $smbCount = @(Get-SmbSession -ErrorAction SilentlyContinue).Count
+            $smbOpenFiles = @(
+                Get-SmbOpenFile -ErrorAction SilentlyContinue |
+                Select-Object -First 100 |
+                ForEach-Object {
+                    [pscustomobject]@{
+                        FileId = [uint64]$_.FileId
+                        Path = [string]$_.Path
+                        ClientUserName = [string]$_.ClientUserName
+                        ClientComputerName = [string]$_.ClientComputerName
+                    }
+                }
+            )
+        } catch { }
+
+        $recentEvents = @()
+        try {
+            $since = (Get-Date).AddHours(-48)
+            $recentEvents = @(
+                Get-WinEvent -FilterHashtable @{ LogName = @('System', 'Application'); Level = @(1, 2); StartTime = $since } -MaxEvents 40 -ErrorAction SilentlyContinue |
+                ForEach-Object {
+                    $msgText = ([string]$_.Message -replace '\s+', ' ').Trim()
+                    if ($msgText.Length -gt 240) { $msgText = $msgText.Substring(0, 240) + '...' }
+                    [pscustomobject]@{
+                        LogName = [string]$_.LogName
+                        TimeCreated = if ($_.TimeCreated) { $_.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss') } else { '' }
+                        Level = [string]$_.LevelDisplayName
+                        Source = [string]$_.ProviderName
+                        EventId = [int]$_.Id
+                        Message = $msgText
+                    }
+                }
+            )
         } catch { }
 
         $roles = ''
@@ -145,6 +176,8 @@ try {
             FailedScheduledTasks = $failedTasks
             ActiveRdpSessions = $rdpSessions
             SmbSessionsCount = [int]$smbCount
+            SmbOpenFiles = $smbOpenFiles
+            RecentEvents = $recentEvents
             RolesSummary = $roles
         }
     } -ArgumentList $CertExpiryDays
@@ -168,6 +201,8 @@ try {
         ExpiringCertificates = @($remote.ExpiringCertificates)
         FailedScheduledTasks = @($remote.FailedScheduledTasks)
         ActiveRdpSessions = @($remote.ActiveRdpSessions)
+        SmbOpenFiles = @($remote.SmbOpenFiles)
+        RecentEvents = @($remote.RecentEvents)
         ErrorMessage = ''
     } | ConvertTo-Json -Depth 6 -Compress
 }
@@ -191,6 +226,8 @@ catch {
         ExpiringCertificates = @()
         FailedScheduledTasks = @()
         ActiveRdpSessions = @()
+        SmbOpenFiles = @()
+        RecentEvents = @()
         ErrorMessage = $_.Exception.Message
     } | ConvertTo-Json -Depth 4 -Compress
 }

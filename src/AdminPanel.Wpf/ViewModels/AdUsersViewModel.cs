@@ -673,4 +673,58 @@ public partial class AdUsersViewModel : ObservableObject
             IsBusy = false;
         }
     }
+
+    public Task<IReadOnlyList<AdGroup>> SearchGroupsDirectAsync(string searchText, CancellationToken cancellationToken = default)
+        => _service.SearchGroupsAsync(searchText, cancellationToken);
+
+    public Task<AdGroupMembersResult> GetGroupMembersDirectAsync(string groupIdentity, bool recursive, CancellationToken cancellationToken = default)
+        => _service.GetGroupMembersAsync(groupIdentity, recursive, cancellationToken);
+
+    public async Task<(int Created, int Failed, string Summary)> ImportCsvUsersAsync(
+        IReadOnlyList<CsvUserImportRow> rows,
+        string targetOu,
+        string? templateSam,
+        bool copyGroups)
+    {
+        var ok = 0;
+        var fail = 0;
+        var errors = new List<string>();
+        IsBusy = true;
+        try
+        {
+            foreach (var row in rows.Where(r => r.CanImport))
+            {
+                try
+                {
+                    await _service.CreateUserAsync(
+                        row.Name,
+                        row.SamAccountName,
+                        row.UserPrincipalName,
+                        targetOu,
+                        row.EmailAddress,
+                        row.Department,
+                        row.Title,
+                        templateSam,
+                        copyGroups);
+                    ok++;
+                }
+                catch (Exception ex)
+                {
+                    fail++;
+                    errors.Add($"{row.SamAccountName}: {ex.Message}");
+                }
+            }
+
+            await RefreshAsync();
+            var summary = $"Import CSV zakończony: utworzono {ok}, błędy {fail}." +
+                          (errors.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, errors.Take(10)) : string.Empty);
+            StatusText = $"Import CSV: utworzono {ok} kont, błędy: {fail}.";
+            return (ok, fail, summary);
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
 }

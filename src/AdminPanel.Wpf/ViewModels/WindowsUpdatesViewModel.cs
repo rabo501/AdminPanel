@@ -12,6 +12,8 @@ public partial class WindowsUpdatesViewModel : ObservableObject
     private readonly ActiveDirectoryService _activeDirectory;
     private readonly WindowsUpdateService _updateService;
     private readonly TaskQueueService _taskQueue;
+    private readonly ServerManagementService _serverService;
+    private readonly WorkstationActionService _actionService;
     private CancellationTokenSource? _installQueueCancellation;
 
     public ObservableCollection<WindowsUpdateTarget> Computers { get; } = [];
@@ -28,15 +30,21 @@ public partial class WindowsUpdatesViewModel : ObservableObject
     [ObservableProperty] private string scanProgressText = "Oczekiwanie na skanowanie";
     [ObservableProperty] private string installResultText = string.Empty;
     [ObservableProperty] private bool isInstallQueueRunning;
+    [ObservableProperty] private bool runPrePostServiceCheck;
+    [ObservableProperty] private bool restartServersAfterInstall;
 
     public WindowsUpdatesViewModel(
         ActiveDirectoryService activeDirectory,
         WindowsUpdateService updateService,
-        TaskQueueService taskQueue)
+        TaskQueueService taskQueue,
+        ServerManagementService serverService,
+        WorkstationActionService actionService)
     {
         _activeDirectory = activeDirectory;
         _updateService = updateService;
         _taskQueue = taskQueue;
+        _serverService = serverService;
+        _actionService = actionService;
     }
 
     [RelayCommand]
@@ -270,7 +278,9 @@ public partial class WindowsUpdatesViewModel : ObservableObject
         var confirmation = MessageBox.Show(
             $"Czy rozpocząć pobieranie i instalację na {requests.Count} komputerach?\n\n" +
             $"{updateDescription}\n\n" +
-            "Instalacje będą wykonywane z ograniczeniem równoległości. W razie poważnego błędu kolejne oczekujące stacje zostaną pominięte; instalacje już rozpoczęte zostaną dokończone. Komputery NIE zostaną automatycznie uruchomione ponownie.",
+            (RunPrePostServiceCheck ? "Tryb Pre/Post-Check: przed instalacją zostanie zapisany stan bazowy usług automatycznych.\n" : string.Empty) +
+            (RestartServersAfterInstall ? "UWAGA: włączono automatyczny restart (60 s) po instalacji dla komputerów wymagających ponownego uruchomienia.\n\n" : "Komputery NIE zostaną automatycznie uruchomione ponownie.\n\n") +
+            "Instalacje będą wykonywane z ograniczeniem równoległości. W razie poważnego błędu kolejne oczekujące stacje zostaną pominięte; instalacje już rozpoczęte zostaną dokończone.",
             "Potwierdzenie instalacji Windows Update",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning,
@@ -295,6 +305,24 @@ public partial class WindowsUpdatesViewModel : ObservableObject
 
         try
         {
+            var baselines = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            if (RunPrePostServiceCheck)
+            {
+                foreach (var req in requests)
+                {
+                    try
+                    {
+                        StatusText = $"Pre-Check usług automatycznych na {req.ComputerName}…";
+                        baselines[req.ComputerName] = await _serverService.CapturePreCheckAsync(req.ComputerName);
+                    }
+                    catch (Exception ex)
+                    {
+                        baselines[req.ComputerName] = string.Empty;
+                        InstallResultText += $"{req.ComputerName}: Błąd Pre-Check ({ex.Message}){Environment.NewLine}";
+                    }
+                }
+            }
+
             IReadOnlyList<WindowsUpdateInstallResult> results = [];
             long queueTaskId = 0;
             var progress = new Progress<WindowsUpdateInstallProgress>(item =>
@@ -341,7 +369,45 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                 var reboot = result.RebootRequired ? "WYMAGANY RESTART" : "restart niewymagany";
                 return $"{result.ComputerName}: {result.Status}; pobieranie: {result.DownloadStatus}; instalacja: {result.InstallStatus}; zainstalowano: {installed}; błędy: {failed}; {reboot}. {result.Message}";
             });
-            InstallResultText = string.Join(Environment.NewLine, lines);
+            var extraNotes = new List<string>();
+            foreach (var res in results)
+            {
+                var restarted = false;
+                if (RestartServersAfterInstall && res.RebootRequired && res.Status is "Zakonczono" or "Czesciowy blad")
+                {
+                    try
+                    {
+                        var rebootRes = await _actionService.ExecuteActionAsync(res.ComputerName, "Restart", 60, "Restart po instalacji Windows Update (AdminPanel)");
+                        restarted = true;
+                        extraNotes.Add($"{res.ComputerName}: {rebootRes.Message}");
+                    }
+                    catch (Exception ex)
+                    {
+                        extraNotes.Add($"{res.ComputerName}: Błąd inicjowania restartu ({ex.Message})");
+                    }
+                }
+
+                if (RunPrePostServiceCheck && baselines.TryGetValue(res.ComputerName, out var baseCsv) && !string.IsNullOrWhiteSpace(baseCsv))
+                {
+                    if (restarted)
+                    {
+                        extraNotes.Add($"{res.ComputerName}: Pre-Check zapisany; po restarcie uruchom Post-Check w module Serwery.");
+                    }
+                    else
+                    {
+                        try
+                        {
+                            var (_, postMsg) = await _serverService.VerifyPostCheckAsync(res.ComputerName, baseCsv);
+                            extraNotes.Add($"{res.ComputerName} Post-Check: {postMsg}");
+                        }
+                        catch (Exception ex)
+                        {
+                            extraNotes.Add($"{res.ComputerName} Post-Check błąd: {ex.Message}");
+                        }
+                    }
+                }
+            }
+            InstallResultText = string.Join(Environment.NewLine, lines.Concat(extraNotes));
 
             var completed = results.Count(x => x.Status != "Anulowano");
             var canceled = results.Count(x => x.Status == "Anulowano");

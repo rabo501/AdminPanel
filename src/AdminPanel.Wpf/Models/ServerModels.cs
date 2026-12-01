@@ -41,6 +41,28 @@ public sealed class ServerSessionInfo
     public string LogonTime { get; init; } = string.Empty;
 }
 
+
+public sealed class ServerSmbOpenFileInfo
+{
+    public ulong FileId { get; init; }
+    public string Path { get; init; } = string.Empty;
+    public string ClientUserName { get; init; } = string.Empty;
+    public string ClientComputerName { get; init; } = string.Empty;
+}
+
+public sealed class DomainControllerHealthInfo
+{
+    public string Name { get; init; } = string.Empty;
+    public string HostName { get; init; } = string.Empty;
+    public string Site { get; init; } = string.Empty;
+    public string IpAddress { get; init; } = string.Empty;
+    public bool IsGlobalCatalog { get; init; }
+    public string ReplicationStatus { get; init; } = string.Empty;
+    public string TimeStatus { get; init; } = string.Empty;
+    public string CoreServicesStatus { get; init; } = string.Empty;
+    public string Details { get; init; } = string.Empty;
+}
+
 public sealed class ServerHealthSnapshot
 {
     public string ComputerName { get; init; } = string.Empty;
@@ -61,6 +83,8 @@ public sealed class ServerHealthSnapshot
     public List<ServerCertificateInfo> ExpiringCertificates { get; init; } = [];
     public List<ServerScheduledTaskInfo> FailedScheduledTasks { get; init; } = [];
     public List<ServerSessionInfo> ActiveRdpSessions { get; init; } = [];
+    public List<ServerSmbOpenFileInfo> SmbOpenFiles { get; init; } = [];
+    public List<RemoteEventLogEntry> RecentEvents { get; init; } = [];
     public string ErrorMessage { get; init; } = string.Empty;
     public DateTime? ScannedAtLocal { get; set; }
 

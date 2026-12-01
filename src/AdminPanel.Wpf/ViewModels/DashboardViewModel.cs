@@ -12,6 +12,7 @@ public partial class DashboardViewModel : ObservableObject
     private readonly TaskQueueService _taskQueue;
 
     public ObservableCollection<AuditEntry> RecentOperations { get; } = [];
+    public ObservableCollection<ExpiryAlertItem> ExpiryAlerts { get; } = [];
     public ObservableCollection<WorkstationInventory> RebootPendingList { get; } = [];
     public ObservableCollection<UpcomingMaintenanceWindow> UpcomingWindows { get; } = [];
 
@@ -32,6 +33,10 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private int computersWithUpdates;
     [ObservableProperty] private int availableUpdates;
     [ObservableProperty] private int rebootPendingComputers;
+    [ObservableProperty] private int expiringAccountsCount;
+    [ObservableProperty] private int expiredPasswordsCount;
+    [ObservableProperty] private int expiringCertificatesCount;
+    [ObservableProperty] private int totalExpiryAlertsCount;
     [ObservableProperty] private int scanProgress;
     [ObservableProperty] private string scanProgressText = string.Empty;
 
@@ -134,6 +139,16 @@ public partial class DashboardViewModel : ObservableObject
         ComputersWithUpdates = snapshot.ComputersWithUpdates;
         AvailableUpdates = snapshot.AvailableUpdates;
         RebootPendingComputers = snapshot.RebootPendingComputers;
+        ExpiringAccountsCount = snapshot.ExpiringAccountsCount;
+        ExpiredPasswordsCount = snapshot.ExpiredPasswordsCount;
+        ExpiringCertificatesCount = snapshot.ExpiringCertificatesCount;
+        TotalExpiryAlertsCount = snapshot.ExpiringAccountsCount + snapshot.ExpiringCertificatesCount;
+        ExpiryAlerts.Clear();
+        if (snapshot.ExpiryAlerts is not null)
+        {
+            foreach (var alert in snapshot.ExpiryAlerts)
+                ExpiryAlerts.Add(alert);
+        }
 
         RebootPendingList.Clear();
         foreach (var item in snapshot.Inventory.Where(x => x.Status == "Online" && x.RebootPending))

@@ -20,10 +20,12 @@ public partial class ServersViewModel : ObservableObject
 
     public ObservableCollection<ServerTarget> Servers { get; } = [];
     public ObservableCollection<RemoteServiceInfo> SelectedServerServices { get; } = [];
+    public ObservableCollection<DomainControllerHealthInfo> DomainControllers { get; } = [];
     public ICollectionView FilteredServices { get; }
 
     [ObservableProperty] private ServerTarget? selectedServer;
     [ObservableProperty] private RemoteServiceInfo? selectedService;
+    [ObservableProperty] private ServerSmbOpenFileInfo? selectedSmbFile;
     [ObservableProperty] private bool showOnlyStoppedAutoServices = true;
     [ObservableProperty] private string searchText = string.Empty;
     [ObservableProperty] private bool isBusy;
@@ -359,4 +361,67 @@ public partial class ServersViewModel : ObservableObject
             IsBusy = false;
         }
     }
+
+    [RelayCommand]
+    private async Task CheckDomainControllersAsync()
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        StatusText = "Sprawdzanie kondycji kontrolerów domeny, replikacji AD oraz synchronizacji czasu…";
+        try
+        {
+            var dcs = await _serverService.GetDomainControllersHealthAsync();
+            DomainControllers.Clear();
+            foreach (var dc in dcs)
+                DomainControllers.Add(dc);
+            var issues = dcs.Count(x => !string.Equals(x.ReplicationStatus, "OK", StringComparison.OrdinalIgnoreCase));
+            StatusText = $"Sprawdzono {dcs.Count} kontrolerów domeny. Problemy z replikacją: {issues}.";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Błąd kontroli kontrolerów domeny: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task CloseSmbFileAsync()
+    {
+        if (IsBusy || SelectedServer is null || SelectedSmbFile is null) return;
+        var host = SelectedServer.TargetHost;
+        var file = SelectedSmbFile;
+        var confirm = MessageBox.Show(
+            $"Czy zamknąć otwarty uchwyt SMB?
+
+Plik: {file.Path}
+Użytkownik: {file.ClientUserName} ({file.ClientComputerName})",
+            "Zamknięcie pliku SMB",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No);
+        if (confirm != MessageBoxResult.Yes) return;
+
+        IsBusy = true;
+        try
+        {
+            var res = await _actionService.ExecuteActionAsync(host, "CloseSmbOpenFile", targetId: file.FileId.ToString());
+            SelectedServer.Health?.SmbOpenFiles.Remove(file);
+            var current = SelectedServer;
+            SelectedServer = null;
+            SelectedServer = current;
+            StatusText = $"{host}: {res.Message}";
+        }
+        catch (Exception ex)
+        {
+            StatusText = $"Nie udało się zamknąć pliku SMB: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
 }

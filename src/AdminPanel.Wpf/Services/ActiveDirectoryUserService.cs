@@ -473,4 +473,47 @@ public sealed class ActiveDirectoryUserService
         public bool Warning { get; init; }
         public string Message { get; init; } = string.Empty;
     }
+
+    public async Task<AdGroupMembersResult> GetGroupMembersAsync(
+        string groupIdentity,
+        bool recursive,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(groupIdentity);
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADGroupMembers.ps1");
+        var arguments = new List<string> { "-Identity", groupIdentity.Trim() };
+        if (recursive)
+            arguments.Add("-Recursive");
+
+        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        if (!string.IsNullOrWhiteSpace(domainController))
+        {
+            arguments.Add("-DomainController");
+            arguments.Add(domainController);
+        }
+
+        var result = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken);
+        if (!result.Success || string.IsNullOrWhiteSpace(result.StandardOutput))
+        {
+            var err = string.IsNullOrWhiteSpace(result.StandardError)
+                ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
+                : result.StandardError.Trim();
+            await _audit.WriteAsync("Odczyt członków grupy AD", groupIdentity, "Błąd", err, CancellationToken.None);
+            throw new InvalidOperationException(err);
+        }
+
+        var parsed = JsonSerializer.Deserialize<AdGroupMembersResult>(
+            result.StandardOutput,
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+            ?? throw new InvalidOperationException("Nie udało się odczytać listy członków grupy.");
+
+        await _audit.WriteAsync(
+            "Odczyt członków grupy AD",
+            parsed.GroupName,
+            "Sukces",
+            $"Członków ({(recursive ? "rekurencyjnie" : "bezpośrednio")}): {parsed.Members.Count}.",
+            CancellationToken.None);
+        return parsed;
+    }
+
 }

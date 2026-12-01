@@ -30,7 +30,7 @@
                 </StackPanel>
             </Border>
 
-            <UniformGrid Columns="5" Margin="0,0,0,12">
+            <UniformGrid Columns="6" Margin="0,0,0,12">
                 <Border Background="White" CornerRadius="9" Padding="14" Margin="0,0,8,0">
                     <StackPanel>
                         <TextBlock Text="KOMPUTERY W AD" FontSize="9" Foreground="#64748B" FontWeight="Bold"/>
@@ -72,11 +72,23 @@
                         </StackPanel>
                     </StackPanel>
                 </Border>
-                <Border Background="White" CornerRadius="9" Padding="14">
+                <Border Background="White" CornerRadius="9" Padding="14" Margin="0,0,8,0">
                     <StackPanel>
                         <TextBlock Text="OCZEKUJE NA RESTART" FontSize="9" Foreground="#64748B" FontWeight="Bold"/>
                         <TextBlock Text="{Binding RebootPendingComputers}" FontSize="27" FontWeight="Bold" Foreground="#B91C1C" Margin="0,5,0,0"/>
                         <TextBlock Text="Restart nie jest automatyczny" FontSize="10" Foreground="#64748B" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Border>
+                <Border Background="White" CornerRadius="9" Padding="14">
+                    <StackPanel>
+                        <TextBlock Text="ALERTY WYGASANIA" FontSize="9" Foreground="#64748B" FontWeight="Bold"/>
+                        <TextBlock Text="{Binding TotalExpiryAlertsCount}" FontSize="27" FontWeight="Bold" Foreground="#7C3AED" Margin="0,5,0,0"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Konta: " FontSize="10" Foreground="#64748B"/>
+                            <TextBlock Text="{Binding ExpiringAccountsCount}" FontSize="10" Foreground="#64748B" Margin="0,0,6,0"/>
+                            <TextBlock Text="Cert: " FontSize="10" Foreground="#64748B"/>
+                            <TextBlock Text="{Binding ExpiringCertificatesCount}" FontSize="10" Foreground="#64748B"/>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </UniformGrid>
@@ -115,6 +127,19 @@
                 </GroupBox>
             </Grid>
 
+            <GroupBox Header="Alerty wygasania kont AD (14 dni) i certyfikatów serwerowych" Padding="6" Margin="0,0,0,12">
+                <DataGrid ItemsSource="{Binding ExpiryAlerts}" AutoGenerateColumns="False"
+                          IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
+                          RowHeaderWidth="0" MinHeight="100" MaxHeight="190">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Kategoria" Binding="{Binding Category}" Width="140"/>
+                        <DataGridTextColumn Header="Obiekt / serwer" Binding="{Binding Target}" Width="1.4*"/>
+                        <DataGridTextColumn Header="Szczegóły" Binding="{Binding Details}" Width="2.2*"/>
+                        <DataGridTextColumn Header="Pozostało dni" Binding="{Binding DaysRemaining}" Width="105"/>
+                        <DataGridTextColumn Header="Data wygaśnięcia" Binding="{Binding ExpiresAtDisplay}" Width="130"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </GroupBox>
             <GroupBox Header="Ostatnie operacje administracyjne" Padding="6">
                 <DataGrid ItemsSource="{Binding RecentOperations}" AutoGenerateColumns="False"
                           IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column"
