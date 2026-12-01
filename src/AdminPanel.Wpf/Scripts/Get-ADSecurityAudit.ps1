@@ -96,13 +96,17 @@ try {
         }
     }
 
-    [pscustomobject]@{
+    # Budujemy pojedynczy obiekt wynikowy i przekazujemy go jawnie do ConvertTo-Json.
+    # Unikamy potokowego rozwijania kolekcji .NET, które może zmieniać typ argumentu.
+    $auditResult = [ordered]@{
         Domain = [string]$domain.DNSRoot
         DomainController = [string]$domain.PDCEmulator
         ScannedAt = $now.ToString('o')
-        InactiveDays = $InactiveDays
-        Findings = @($findings)
-    } | ConvertTo-Json -Depth 6 -Compress
+        InactiveDays = [int]$InactiveDays
+        Findings = [object[]]$findings.ToArray()
+    }
+    $jsonResult = ConvertTo-Json -InputObject $auditResult -Depth 6 -Compress
+    [Console]::Out.WriteLine($jsonResult)
 }
 catch {
     $message = $_.Exception.Message
