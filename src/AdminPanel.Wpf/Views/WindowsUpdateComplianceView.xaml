@@ -25,6 +25,7 @@
                 <DataGridTextColumn Header="Komputer" Binding="{Binding ComputerName}" Width="1.2*"/>
                 <DataGridTextColumn Header="Wynik skanu" Binding="{Binding ScanStatus}" Width="100"/>
                 <DataGridTextColumn Header="Aktualizacje oczekujące" Binding="{Binding PendingUpdates}" Width="130"/>
+                <DataGridCheckBoxColumn Header="Sprawdzono restart" Binding="{Binding RebootCheckSucceeded}" Width="110"/>
                 <DataGridCheckBoxColumn Header="Restart wymagany" Binding="{Binding RebootPending}" Width="110"/>
                 <DataGridTextColumn Header="Ostatni skan" Binding="{Binding ScannedAt}" Width="1.2*"/>
                 <DataGridTextColumn Header="Informacja / błąd" Binding="{Binding Details}" Width="2.2*"/>
