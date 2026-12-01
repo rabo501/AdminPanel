@@ -31,9 +31,13 @@ try {
 
         $ErrorActionPreference = 'Stop'
         $downloadStatus = 'Nie rozpoczęto'
-        $installStatus = 'Nie rozpoczeco'
+        $installStatus = 'Nie rozpoczęto'
+        $operationStage = 'Inicjalizacja Windows Update Agent'
+        $remoteIdentity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $remoteIsAdministrator = ([System.Security.Principal.WindowsPrincipal]::new([System.Security.Principal.WindowsIdentity]::GetCurrent())).IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
 
         try {
+            $operationStage = 'Wyszukiwanie aktualizacji'
             $updateSession = New-Object -ComObject Microsoft.Update.Session
             $searcher = $updateSession.CreateUpdateSearcher()
             $searchResult = $searcher.Search("IsInstalled=0 and IsHidden=0")
@@ -73,6 +77,7 @@ try {
                 [void]$selectedUpdates.Add($found)
             }
 
+            $operationStage = 'Przygotowanie pobierania aktualizacji'
             $downloadCollection = New-Object -ComObject Microsoft.Update.UpdateColl
             for ($index = 0; $index -lt $selectedUpdates.Count; $index++) {
                 $candidate = $selectedUpdates.Item($index)
@@ -82,6 +87,7 @@ try {
             }
 
             if ($downloadCollection.Count -gt 0) {
+                $operationStage = 'Pobieranie aktualizacji (IUpdateDownloader.Download)'
                 $downloadStatus = 'Pobieranie'
                 $downloader = $updateSession.CreateUpdateDownloader()
                 $downloader.Updates = $downloadCollection
@@ -98,9 +104,11 @@ try {
                 $downloadStatus = 'Aktualizacje były już pobrane'
             }
 
+            $operationStage = 'Przygotowanie instalatora Windows Update'
             $installStatus = 'Instalacja'
             $installer = $updateSession.CreateUpdateInstaller()
             $installer.Updates = $selectedUpdates
+            $operationStage = 'Instalowanie aktualizacji (IUpdateInstaller.Install)'
             $installationResult = $installer.Install()
             $installationCode = [int]$installationResult.ResultCode
             $itemResults = @()
@@ -146,13 +154,16 @@ try {
             }
         }
         catch {
+            $exception = $_.Exception
+            $hresult = '0x{0:X8}' -f ($exception.HResult -band 0xFFFFFFFFL)
+            $message = "Etap: $operationStage; konto: $remoteIdentity; token administratora: $remoteIsAdministrator; HRESULT: $hresult; szczegóły: $($exception.Message)"
             [pscustomobject]@{
                 ComputerName = $env:COMPUTERNAME
                 Status = 'Blad'
                 RebootRequired = $false
                 DownloadStatus = $downloadStatus
                 InstallStatus = $installStatus
-                Message = $_.Exception.Message
+                Message = $message
                 Items = @()
             }
         }
