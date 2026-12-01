@@ -82,6 +82,14 @@ try {
                     $json = [System.IO.File]::ReadAllText($resultPath)
                     if (-not [string]::IsNullOrWhiteSpace($json)) {
                         $parsed = ConvertFrom-Json -InputObject $json -ErrorAction Stop
+                        # Poczekaj na zakończenie procesu PowerShell zadania, aby bezpiecznie
+                        # usunąć jego katalog roboczy i wpis Harmonogramu zadań.
+                        $finishDeadline = (Get-Date).AddSeconds(30)
+                        do {
+                            $currentTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+                            if (-not $currentTask -or [string]$currentTask.State -ne 'Running') { break }
+                            Start-Sleep -Seconds 1
+                        } while ((Get-Date) -lt $finishDeadline)
                         $taskFinished = $true
                         return $parsed
                     }
