@@ -49,7 +49,7 @@ public partial class MonitoringViewModel : ObservableObject
                 Results.Add(item);
             TotalCount = Results.Count;
             OnlineCount = Results.Count(x => x.Success);
-            WarningCount = Results.Count(x => !x.Success || x.Disks.Any(d => d.IsWarning) || x.Services.Any(s => s.IsWarning));
+            WarningCount = Results.Count(x => x.HasWarning);
             StatusText = $"Monitoring zakończony: {OnlineCount}/{TotalCount} dostępnych; {WarningCount} komputerów wymaga uwagi. Dane są migawką z bieżącego odczytu, nie ciągłym monitoringiem.";
         }
         catch (Exception ex) { StatusText = "Monitoring nie powiódł się: " + ex.Message; }
