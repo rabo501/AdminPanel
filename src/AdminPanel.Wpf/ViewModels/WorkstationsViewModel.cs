@@ -410,7 +410,6 @@ public partial class WorkstationsViewModel : ObservableObject
             foreach (var sh in diag.Shares) DiagnosticsShares.Add(sh);
 
             DiagnosticsPorts.Clear();
-        GpResultOutputText = value is null ? "Wybierz stację z listy." : $"Wybierz „Pobierz gpresult”, aby odczytać wynik GPO dla {value.Name}.";
             foreach (var pt in diag.ConnectivityChecks) DiagnosticsPorts.Add(pt);
 
             DiagnosticsStatusText = diag.Success
