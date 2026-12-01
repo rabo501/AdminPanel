@@ -45,7 +45,7 @@ public partial class MonitoringViewModel : ObservableObject
                     await _queue.UpdateProgressAsync(taskId, 100, "Zakończono odczyt monitoringu.");
                 });
             Results.Clear();
-            foreach (var item in result.OrderByDescending(x => !x.Success || x.Disks.Any(d => d.IsWarning) || x.Services.Any(s => s.IsWarning)).ThenBy(x => x.ComputerName))
+            foreach (var item in result.OrderByDescending(x => x.HasWarning).ThenBy(x => x.ComputerName))
                 Results.Add(item);
             TotalCount = Results.Count;
             OnlineCount = Results.Count(x => x.Success);
