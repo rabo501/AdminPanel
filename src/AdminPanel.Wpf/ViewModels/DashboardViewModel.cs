@@ -14,6 +14,7 @@ public partial class DashboardViewModel : ObservableObject
     public ObservableCollection<AuditEntry> RecentOperations { get; } = [];
     public ObservableCollection<ExpiryAlertItem> ExpiryAlerts { get; } = [];
     public ObservableCollection<WorkstationInventory> RebootPendingList { get; } = [];
+    public ObservableCollection<WindowsUpdateScanResult> ComputersRequiringUpdates { get; } = [];
     public ObservableCollection<UpcomingMaintenanceWindow> UpcomingWindows { get; } = [];
 
     private DashboardSnapshot? _lastSnapshot;
@@ -149,6 +150,13 @@ public partial class DashboardViewModel : ObservableObject
             foreach (var alert in snapshot.ExpiryAlerts)
                 ExpiryAlerts.Add(alert);
         }
+
+        ComputersRequiringUpdates.Clear();
+        foreach (var item in (snapshot.Updates ?? Array.Empty<WindowsUpdateScanResult>())
+                     .Where(x => x.Status == "Online" && x.UpdateCount > 0)
+                     .OrderByDescending(x => x.UpdateCount)
+                     .ThenBy(x => x.ComputerName, StringComparer.OrdinalIgnoreCase))
+            ComputersRequiringUpdates.Add(item);
 
         RebootPendingList.Clear();
         foreach (var item in snapshot.Inventory.Where(x => x.Status == "Online" && x.RebootPending))
