@@ -12,7 +12,7 @@ try {
     Import-Module ActiveDirectory -ErrorAction Stop
     $common = @{}
     if (-not [string]::IsNullOrWhiteSpace($DomainController)) { $common.Server = $DomainController }
-    $computer = Get-ADComputer -Identity $Identity -Properties 'ms-Mcs-AdmPwd','ms-Mcs-AdmPwdExpirationTime' @common -ErrorAction Stop
+    $computer = Get-ADComputer -Identity $Identity -Properties DistinguishedName @common -ErrorAction Stop
     $password = ''
     $account = 'Administrator'
     $expiration = ''
@@ -33,10 +33,15 @@ try {
         }
     }
 
-    if ([string]::IsNullOrWhiteSpace($password) -and $computer.'ms-Mcs-AdmPwd') {
-        $password = [string]$computer.'ms-Mcs-AdmPwd'
-        if ($computer.'ms-Mcs-AdmPwdExpirationTime') {
-            $expiration = [DateTime]::FromFileTime([int64]$computer.'ms-Mcs-AdmPwdExpirationTime').ToString('o')
+    if ([string]::IsNullOrWhiteSpace($password)) {
+        # Legacy LAPS is queried separately so domains without the legacy schema attribute
+        # can still use Windows LAPS without failing the initial computer lookup.
+        $legacy = Get-ADComputer -Identity $computer.DistinguishedName -Properties 'ms-Mcs-AdmPwd','ms-Mcs-AdmPwdExpirationTime' @common -ErrorAction Stop
+        if ($legacy.'ms-Mcs-AdmPwd') {
+            $password = [string]$legacy.'ms-Mcs-AdmPwd'
+            if ($legacy.'ms-Mcs-AdmPwdExpirationTime') {
+                $expiration = [DateTime]::FromFileTime([int64]$legacy.'ms-Mcs-AdmPwdExpirationTime').ToString('o')
+            }
         }
     }
 
