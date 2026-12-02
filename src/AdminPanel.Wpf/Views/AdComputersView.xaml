@@ -105,12 +105,12 @@
                         <Button Content="Przenieś komputer do OU" Command="{Binding MoveComputerCommand}" Margin="0,8,0,4" Padding="10,8"/>
 
                         <Separator Margin="0,12,0,12"/>
-                        <TextBlock Text="ODZYSKIWANIE: BITLOCKER &amp; LAPS" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
-                        <Button Content="Pobierz BitLocker / LAPS" Command="{Binding LoadRecoveryKeysCommand}" Padding="10,8" Background="#0F766E" Margin="0,0,0,8"/>
+                        <TextBlock Text="ODZYSKIWANIE: BITLOCKER" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
+                        <Button Content="Pobierz klucze BitLocker" Command="{Binding LoadRecoveryKeysCommand}" Padding="10,8" Background="#0F766E" Margin="0,0,0,8"/>
                         <TextBox Text="{Binding RecoverySummaryText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
                                  TextWrapping="Wrap" MinHeight="120" MaxHeight="240" VerticalScrollBarVisibility="Auto"
                                  FontFamily="Consolas" FontSize="12" Padding="8" Background="#F8FAFC" BorderBrush="#CBD5E1"/>
-                        <TextBlock Text="Każdy odczyt klucza BitLocker lub hasła LAPS jest rejestrowany w historii audytu."
+                        <TextBlock Text="Odczyt kluczy BitLocker jest rejestrowany w historii audytu. Hasła LAPS mają osobny, kontrolowany moduł."
                                    FontSize="10" Foreground="#64748B" TextWrapping="Wrap" Margin="0,6,0,0"/>
                     </StackPanel>
                 </Border>

@@ -35,7 +35,7 @@ public partial class AdComputersViewModel : ObservableObject
     [ObservableProperty] private int serverCount;
     [ObservableProperty] private int staleCount;
     [ObservableProperty] private ComputerRecoveryInfo? recoveryInfo;
-    [ObservableProperty] private string recoverySummaryText = "Wybierz komputer i kliknij „Pobierz BitLocker / LAPS”, aby odczytać dane odzyskiwania z AD (operacja jest logowana w audycie).";
+    [ObservableProperty] private string recoverySummaryText = "Wybierz komputer i pobierz klucze odzyskiwania BitLocker. Hasła LAPS są dostępne w osobnym module.";
 
     public AdComputersViewModel(ActiveDirectoryService activeDirectory, ApplicationSettingsService settings)
     {
@@ -52,7 +52,7 @@ public partial class AdComputersViewModel : ObservableObject
         RecoveryInfo = null;
         RecoverySummaryText = value is null
             ? "Wybierz komputer z listy."
-            : $"Wybrano: {value.Name} ({value.RoleLabel}). Kliknij „Pobierz BitLocker / LAPS”, aby odczytać klucze z AD.";
+            : $"Wybrano: {value.Name} ({value.RoleLabel}). Kliknij „Pobierz klucze BitLocker”, aby odczytać dane z AD.";
     }
 
     private bool FilterComputer(object item)

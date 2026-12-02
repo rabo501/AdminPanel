@@ -34,7 +34,8 @@ public sealed class EnvironmentCheckService
         {
             "Get-ADComputers.ps1", "Get-ADUsers.ps1", "Get-ADGroups.ps1", "Set-ADUserManagement.ps1",
             "Set-ADUserProperties.ps1", "New-ADUser.ps1", "Get-WorkstationInventory.ps1",
-            "Get-WindowsUpdates.ps1", "Install-WindowsUpdates.ps1"
+            "Get-WindowsUpdates.ps1", "Install-WindowsUpdates.ps1", "Invoke-WindowsUpdateLocalTask.ps1",
+            "Get-WorkstationMonitoring.ps1", "Get-ADGpoInventory.ps1", "Get-ADGpoReport.ps1", "Get-ADSecurityAudit.ps1", "Get-ADLapsStatus.ps1", "Get-ADLapsPassword.ps1"
         };
         var missingScripts = requiredScripts.Where(name => !File.Exists(Path.Combine(scriptsDirectory, name))).ToArray();
         items.Add(new("Skrypty administracyjne", missingScripts.Length == 0 ? "OK" : "Brak",
@@ -63,6 +64,10 @@ public sealed class EnvironmentCheckService
                 $ErrorActionPreference = 'Stop'
                 $ad = 'BRAK'
                 try { Import-Module ActiveDirectory -ErrorAction Stop; $ad = 'OK' } catch { $ad = 'BRAK: ' + $_.Exception.Message }
+                $lapsModule = 'BRAK'
+                try { Import-Module LAPS -ErrorAction Stop; if (Get-Command Get-LapsADPassword -ErrorAction SilentlyContinue) { $lapsModule = 'OK' } else { $lapsModule = 'BRAK: brak cmdletu Get-LapsADPassword' } } catch { $lapsModule = 'BRAK: ' + $_.Exception.Message }
+                $gpModule = 'BRAK'
+                try { Import-Module GroupPolicy -ErrorAction Stop; $gpModule = 'OK' } catch { $gpModule = 'BRAK: ' + $_.Exception.Message }
                 $winrm = 'BRAK'
                 try { $svc = Get-Service -Name WinRM -ErrorAction Stop; $winrm = 'OK: ' + $svc.Status } catch { $winrm = 'BRAK: ' + $_.Exception.Message }
                 $domain = 'NIE'
@@ -105,7 +110,7 @@ public sealed class EnvironmentCheckService
                         Select-Object -ExpandProperty Name)
                 } catch { }
                 $motwText = if ($motwFiles.Count -gt 0) { $motwFiles -join '; ' } else { 'BRAK' }
-                [pscustomobject]@{ PowerShellVersion=$PSVersionTable.PSVersion.ToString(); ADModule=$ad; WinRM=$winrm; Domain=$domain; Cim=$cim; RemoteWinRM=$remoteWinrm; ExecutionPolicy=$executionPolicy; MarkOfTheWeb=$motwText } | ConvertTo-Json -Compress
+                [pscustomobject]@{ PowerShellVersion=$PSVersionTable.PSVersion.ToString(); ADModule=$ad; LapsModule=$lapsModule; WinRM=$winrm; Domain=$domain; Cim=$cim; RemoteWinRM=$remoteWinrm; ExecutionPolicy=$executionPolicy; MarkOfTheWeb=$motwText; GroupPolicyModule=$gpModule } | ConvertTo-Json -Compress
                 """;
             var configuredDc = (_configuration["ActiveDirectory:DomainController"] ?? string.Empty).Replace("'", "''", StringComparison.Ordinal);
             script = script.Replace("__CONFIGURED_DC__", configuredDc, StringComparison.Ordinal);
@@ -152,6 +157,8 @@ public sealed class EnvironmentCheckService
             string Read(string name) => root.TryGetProperty(name, out var value) ? value.GetString() ?? string.Empty : string.Empty;
             var version = Read("PowerShellVersion");
             var ad = Read("ADModule");
+            var lapsModule = Read("LapsModule");
+            var gpModule = Read("GroupPolicyModule");
             var winrm = Read("WinRM");
             var domain = Read("Domain");
             var cim = Read("Cim");
@@ -165,6 +172,10 @@ public sealed class EnvironmentCheckService
                 ad.StartsWith("OK", StringComparison.Ordinal)
                     ? "Moduł ActiveDirectory został zaimportowany."
                     : ad + " Instalacja RSAT: Add-WindowsCapability -Online -Name Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0 (PowerShell uruchomiony jako administrator).", true));
+            items.Add(new("Windows LAPS PowerShell", lapsModule.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Opcjonalny",
+                lapsModule.StartsWith("OK", StringComparison.Ordinal) ? "Moduł LAPS i cmdlet Get-LapsADPassword są dostępne." : lapsModule + " Wymagany do odczytu haseł Windows LAPS; starszy LAPS może korzystać z atrybutu AD.", false));
+            items.Add(new("RSAT – moduł GroupPolicy", gpModule.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Brak",
+                gpModule.StartsWith("OK", StringComparison.Ordinal) ? "Moduł GroupPolicy jest dostępny; można odczytywać zasady i ich powiązania." : gpModule + " Moduł jest wymagany do inwentaryzacji GPO. Zainstaluj składnik RSAT Group Policy Management Tools zgodnie z polityką organizacji.", true));
             items.Add(new("CIM / Get-CimInstance", cim == "OK" ? "OK" : "Błąd",
                 cim == "OK" ? "Zapytanie CIM do lokalnego systemu zakończyło się poprawnie." : cim, true));
             items.Add(new("WinRM do kontrolera domeny", remoteWinrm.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Ostrzeżenie",

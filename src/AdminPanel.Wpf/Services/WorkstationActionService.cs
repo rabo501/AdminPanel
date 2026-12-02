@@ -193,12 +193,35 @@ public sealed class WorkstationActionService
     {
         ValidateHost(computerName);
         var host = computerName.Trim();
-        Process.Start(new ProcessStartInfo
+
+        // Nie polegamy na wyszukiwaniu msra.exe przez PATH/ShellExecute.
+        // Sysnative pozwala 32-bitowemu procesowi dotrzeć do natywnego System32.
+        var windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        var systemDirectory = Environment.GetFolderPath(Environment.SpecialFolder.System);
+        var candidates = new List<string>();
+        if (Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess)
+            candidates.Add(Path.Combine(windowsDirectory, "Sysnative", "msra.exe"));
+        candidates.Add(Path.Combine(systemDirectory, "msra.exe"));
+        candidates.Add(Path.Combine(windowsDirectory, "System32", "msra.exe"));
+
+        var msraPath = candidates.Distinct(StringComparer.OrdinalIgnoreCase).FirstOrDefault(File.Exists);
+        if (msraPath is null)
         {
-            FileName = "msra.exe",
+            throw new FileNotFoundException(
+                "Nie znaleziono msra.exe w katalogu systemowym Windows. Sprawdź, czy składnik Pomoc zdalna jest dostępny i zainstalowany w tej wersji systemu.",
+                candidates.FirstOrDefault() ?? "msra.exe");
+        }
+
+        var process = Process.Start(new ProcessStartInfo
+        {
+            FileName = msraPath,
             Arguments = $"/offerra {host}",
-            UseShellExecute = true
+            UseShellExecute = true,
+            WorkingDirectory = Path.GetDirectoryName(msraPath)!
         });
-        await _audit.WriteAsync("Uruchomienie Pomocy zdalnej (MSRA)", host, "Sukces", "msra.exe /offerra", CancellationToken.None);
+        if (process is null)
+            throw new InvalidOperationException($"System nie uruchomił procesu Pomocy zdalnej: {msraPath}");
+
+        await _audit.WriteAsync("Uruchomienie Pomocy zdalnej (MSRA)", host, "Sukces", $"Program: {msraPath}; argument: /offerra {host}", CancellationToken.None);
     }
 }

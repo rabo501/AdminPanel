@@ -9,158 +9,116 @@ param(
     [string[]]$UpdateIds
 )
 
-# PowerShell 5.1: jawne UTF-8 dla przekierowanych strumieni aplikacji.
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 try {
-    if ($UpdateIds.Count -eq 0) {
-        throw 'Nie wskazano aktualizacji do instalacji.'
-    }
-
+    if ($UpdateIds.Count -eq 0) { throw 'Nie wskazano aktualizacji do instalacji.' }
     foreach ($entry in $UpdateIds) {
         if ($entry -notmatch '^[0-9a-fA-F-]{36}\|[0-9]{1,6}$') {
             throw 'Lista aktualizacji zawiera nieprawidłowy identyfikator.'
         }
     }
 
-    $sessionOption = New-PSSessionOption -OpenTimeout 15000 -OperationTimeout 1800000 -CancelTimeout 30000
-    $remoteResult = Invoke-Command -ComputerName $ComputerName -SessionOption $sessionOption -ArgumentList (,$UpdateIds) -ErrorAction Stop -ScriptBlock {
-        param([string[]]$RequestedUpdateIds)
+    $localTaskScript = Join-Path $PSScriptRoot 'Invoke-WindowsUpdateLocalTask.ps1'
+    if (-not (Test-Path -LiteralPath $localTaskScript -PathType Leaf)) {
+        throw "Nie znaleziono lokalnego skryptu zadania Windows Update: $localTaskScript"
+    }
+    $taskScriptContent = [System.IO.File]::ReadAllText($localTaskScript)
+
+    $sessionOption = New-PSSessionOption -OpenTimeout 15000 -OperationTimeout 10800000 -CancelTimeout 30000
+    $remoteResult = Invoke-Command -ComputerName $ComputerName -SessionOption $sessionOption -ArgumentList (,$UpdateIds), $taskScriptContent -ErrorAction Stop -ScriptBlock {
+        param([string[]]$RequestedUpdateIds, [string]$TaskScriptContent)
 
         $ErrorActionPreference = 'Stop'
-        $downloadStatus = 'Nie rozpoczęto'
-        $installStatus = 'Nie rozpoczeco'
+        $taskName = "AdminPanel-WindowsUpdate-$([guid]::NewGuid().ToString('N'))"
+        $baseDirectory = Join-Path $env:ProgramData 'AdminPanel\WindowsUpdate'
+        $workDirectory = Join-Path $baseDirectory ([guid]::NewGuid().ToString('N'))
+        $taskRegistered = $false
+        $taskFinished = $false
 
         try {
-            $updateSession = New-Object -ComObject Microsoft.Update.Session
-            $searcher = $updateSession.CreateUpdateSearcher()
-            $searchResult = $searcher.Search("IsInstalled=0 and IsHidden=0")
-
-            if ([int]$searchResult.ResultCode -ge 4) {
-                throw "Windows Update search failed with result code $([int]$searchResult.ResultCode)."
+            if (-not (Test-Path -LiteralPath $baseDirectory)) {
+                New-Item -Path $baseDirectory -ItemType Directory -Force | Out-Null
             }
+            New-Item -Path $workDirectory -ItemType Directory -Force | Out-Null
 
-            $selectedUpdates = New-Object -ComObject Microsoft.Update.UpdateColl
-            foreach ($entry in $RequestedUpdateIds) {
-                $parts = $entry -split '\|', 2
-                $requestedId = $parts[0]
-                $requestedRevision = [int]$parts[1]
-                $found = $null
+            # Katalog roboczy dostępny wyłącznie dla SYSTEM i lokalnych administratorów.
+            $directoryAcl = New-Object System.Security.AccessControl.DirectorySecurity
+            $directoryAcl.SetAccessRuleProtection($true, $false)
+            $systemSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-18')
+            $adminsSid = New-Object System.Security.Principal.SecurityIdentifier('S-1-5-32-544')
+            $inheritance = [System.Security.AccessControl.InheritanceFlags]'ContainerInherit, ObjectInherit'
+            $propagation = [System.Security.AccessControl.PropagationFlags]::None
+            $allow = [System.Security.AccessControl.AccessControlType]::Allow
+            $directoryAcl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($systemSid, 'FullControl', $inheritance, $propagation, $allow)))
+            $directoryAcl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($adminsSid, 'FullControl', $inheritance, $propagation, $allow)))
+            Set-Acl -LiteralPath $workDirectory -AclObject $directoryAcl
 
-                for ($index = 0; $index -lt $searchResult.Updates.Count; $index++) {
-                    $candidate = $searchResult.Updates.Item($index)
-                    if ([string]$candidate.Identity.UpdateID -eq $requestedId -and
-                        [int]$candidate.Identity.RevisionNumber -eq $requestedRevision) {
-                        $found = $candidate
-                        break
+            $taskScriptPath = Join-Path $workDirectory 'Invoke-WindowsUpdateLocalTask.ps1'
+            $resultPath = Join-Path $workDirectory 'result.json'
+            [System.IO.File]::WriteAllText($taskScriptPath, $TaskScriptContent, (New-Object System.Text.UTF8Encoding($true)))
+
+            $powershellExe = Join-Path $PSHOME 'powershell.exe'
+            $quotedScript = '"' + $taskScriptPath + '"'
+            $quotedResult = '"' + $resultPath + '"'
+            $updateArguments = ($RequestedUpdateIds | ForEach-Object { '"' + $_ + '"' }) -join ' '
+            $taskArguments = "-NoLogo -NoProfile -NonInteractive -File $quotedScript -UpdateIds $updateArguments -ResultPath $quotedResult"
+
+            $action = New-ScheduledTaskAction -Execute $powershellExe -Argument $taskArguments
+            $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5)
+            $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+            $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew -StartWhenAvailable
+            Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
+            $taskRegistered = $true
+
+            $startedAt = Get-Date
+            Start-ScheduledTask -TaskName $taskName -ErrorAction Stop
+
+            $deadline = (Get-Date).AddHours(2).AddMinutes(5)
+            while ((Get-Date) -lt $deadline) {
+                if (Test-Path -LiteralPath $resultPath -PathType Leaf) {
+                    $json = [System.IO.File]::ReadAllText($resultPath)
+                    if (-not [string]::IsNullOrWhiteSpace($json)) {
+                        $parsed = ConvertFrom-Json -InputObject $json -ErrorAction Stop
+                        # Poczekaj na zakończenie procesu PowerShell zadania, aby bezpiecznie
+                        # usunąć jego katalog roboczy i wpis Harmonogramu zadań.
+                        $finishDeadline = (Get-Date).AddSeconds(30)
+                        do {
+                            $currentTask = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+                            if (-not $currentTask -or [string]$currentTask.State -ne 'Running') { break }
+                            Start-Sleep -Seconds 1
+                        } while ((Get-Date) -lt $finishDeadline)
+                        $taskFinished = $true
+                        return $parsed
                     }
                 }
 
-                if ($null -eq $found) {
-                    throw "Update $requestedId revision $requestedRevision is no longer available. Run the scan again."
+                $taskInfo = Get-ScheduledTaskInfo -TaskName $taskName -ErrorAction SilentlyContinue
+                $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+                if ($task -and [string]$task.State -eq 'Ready' -and $taskInfo -and $taskInfo.LastRunTime -ge $startedAt.AddSeconds(-5)) {
+                    throw "Lokalne zadanie Windows Update zakończyło się bez pliku wyniku. Kod zadania: $($taskInfo.LastTaskResult)."
                 }
-
-                if ([int]$found.Type -ne 1 -or [bool]$found.BrowseOnly) {
-                    throw "Update '$($found.Title)' is a driver or optional update and is excluded from standard installations."
-                }
-
-                if (-not [bool]$found.EulaAccepted) {
-                    throw "Update '$($found.Title)' requires EULA acceptance. It was not installed."
-                }
-
-                [void]$selectedUpdates.Add($found)
+                Start-Sleep -Seconds 2
             }
 
-            $downloadCollection = New-Object -ComObject Microsoft.Update.UpdateColl
-            for ($index = 0; $index -lt $selectedUpdates.Count; $index++) {
-                $candidate = $selectedUpdates.Item($index)
-                if (-not [bool]$candidate.IsDownloaded) {
-                    [void]$downloadCollection.Add($candidate)
-                }
-            }
-
-            if ($downloadCollection.Count -gt 0) {
-                $downloadStatus = 'Pobieranie'
-                $downloader = $updateSession.CreateUpdateDownloader()
-                $downloader.Updates = $downloadCollection
-                $downloadResult = $downloader.Download()
-                $downloadCode = [int]$downloadResult.ResultCode
-
-                if ($downloadCode -notin @(2, 3)) {
-                    $downloadStatus = "Blad pobierania (kod $downloadCode)"
-                    throw "Windows Update download failed with result code $downloadCode."
-                }
-                $downloadStatus = 'Pobrano'
-            }
-            else {
-                $downloadStatus = 'Aktualizacje były już pobrane'
-            }
-
-            $installStatus = 'Instalacja'
-            $installer = $updateSession.CreateUpdateInstaller()
-            $installer.Updates = $selectedUpdates
-            $installationResult = $installer.Install()
-            $installationCode = [int]$installationResult.ResultCode
-            $itemResults = @()
-
-            for ($index = 0; $index -lt $selectedUpdates.Count; $index++) {
-                $update = $selectedUpdates.Item($index)
-                $itemResult = $installationResult.GetUpdateResult($index)
-                $itemCode = [int]$itemResult.ResultCode
-                $itemStatus = switch ($itemCode) {
-                    2 { 'Zainstalowano' }
-                    3 { 'Zainstalowano z ostrzeżeniami' }
-                    4 { 'Błąd instalacji' }
-                    5 { 'Anulowano' }
-                    default { 'Nieznany wynik' }
-                }
-
-                $itemResults += [pscustomobject]@{
-                    UpdateId = [string]$update.Identity.UpdateID
-                    Title = [string]$update.Title
-                    KbArticles = (@($update.KBArticleIDs) | ForEach-Object { [string]$_ }) -join ', '
-                    Status = $itemStatus
-                    ResultCode = $itemCode
-                    HResult = [int]$itemResult.HResult
-                    RebootRequired = [bool]$itemResult.RebootRequired
-                    Message = ''
-                }
-            }
-
-            $installStatus = if ($installationCode -in @(2, 3)) { 'Zakończono' } else { "Blad instalacji (kod $installationCode)" }
-            $overallStatus = if ($installationCode -in @(2, 3)) { 'Zakonczono' } else { 'Błąd' }
-            if (@($itemResults | Where-Object { $_.ResultCode -ge 4 }).Count -gt 0) {
-                $overallStatus = 'Czesciowy blad'
-            }
-
-            [pscustomobject]@{
-                ComputerName = $env:COMPUTERNAME
-                Status = $overallStatus
-                RebootRequired = [bool]$installationResult.RebootRequired
-                DownloadStatus = $downloadStatus
-                InstallStatus = $installStatus
-                Message = "Kod wyniku instalacji: $installationCode"
-                Items = @($itemResults)
-            }
+            throw 'Przekroczono limit czasu oczekiwania na lokalne zadanie Windows Update (2 godziny).'
         }
-        catch {
-            [pscustomobject]@{
-                ComputerName = $env:COMPUTERNAME
-                Status = 'Blad'
-                RebootRequired = $false
-                DownloadStatus = $downloadStatus
-                InstallStatus = $installStatus
-                Message = $_.Exception.Message
-                Items = @()
+        finally {
+            $task = Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue
+            $isRunning = $task -and [string]$task.State -eq 'Running'
+            if ($taskRegistered -and -not $isRunning) {
+                Unregister-ScheduledTask -TaskName $taskName -Confirm:$false -ErrorAction SilentlyContinue
+            }
+            # Jeśli zadanie nadal działa, pozostawiamy jego pliki, aby nie przerwać WUA.
+            if (-not $isRunning -and (Test-Path -LiteralPath $workDirectory)) {
+                Remove-Item -LiteralPath $workDirectory -Recurse -Force -ErrorAction SilentlyContinue
             }
         }
     }
 
-    if ($null -eq $remoteResult) {
-        throw 'Komputer docelowy nie zwrócił wyniku instalacji.'
-    }
+    if ($null -eq $remoteResult) { throw 'Komputer docelowy nie zwrócił wyniku lokalnego zadania Windows Update.' }
 
     $result = [pscustomobject]@{
         ComputerName = $ComputerName
@@ -173,13 +131,15 @@ try {
     }
 }
 catch {
+    $exception = $_.Exception
+    $hresult = '0x{0:X8}' -f ($exception.HResult -band 0xFFFFFFFFL)
     $result = [pscustomobject]@{
         ComputerName = $ComputerName
         Status = 'Niedostępny lub błąd'
         RebootRequired = $false
-        DownloadStatus = 'Nie rozpoczeco'
-        InstallStatus = 'Nie rozpoczeco'
-        Message = $_.Exception.Message
+        DownloadStatus = 'Nie rozpoczęto'
+        InstallStatus = 'Nie rozpoczęto'
+        Message = "Błąd przygotowania lub oczekiwania na lokalne zadanie: $($exception.Message); HRESULT: $hresult"
         Items = @()
     }
 }

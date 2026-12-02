@@ -1,0 +1,11 @@
+Aby masowo odblokować skrypty pobrane z innej lokalizacji należy w katalogu skryptów wykonać polecenie Powershell
+ Get-ChildItem -Filter *.ps1 | Unblock-File
+
+Jeśli chcesz objąć również wszystkie podfoldery, dodaj przełącznik -Recurse:
+Get-ChildItem -Path . -Filter *.ps1 -Recurse | Unblock-File
+
+Uwaga na politykę wykonywania skryptów (ExecutionPolicy)
+Samo odblokowanie pliku (Unblock-File) usuwa blokadę pobranego pliku, ale nie zmienia polityki wykonywania skryptów w systemie Windows. Jeśli po odblokowaniu PowerShell nadal blokuje uruchamianie skryptów (np. przez Restricted), możesz sprawdzić aktualny stan poleceniem:
+Get-ExecutionPolicy -List
+W razie potrzeby dla bieżącego użytkownika można ustawić np. RemoteSigned (pozwala na uruchamianie lokalnych skryptów oraz pobranych skryptów podpisanych cyfrowo):
+Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned

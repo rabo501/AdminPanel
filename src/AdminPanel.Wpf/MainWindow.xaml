@@ -13,20 +13,26 @@
         </Grid.ColumnDefinitions>
 
         <Border Grid.Column="0" Background="{StaticResource SidebarBrush}">
-            <DockPanel LastChildFill="True">
+            <DockPanel LastChildFill="False">
                 <StackPanel DockPanel.Dock="Top" Margin="22,24,18,22">
                     <TextBlock Text="ADMINPANEL" Foreground="White" FontSize="21" FontWeight="Bold"/>
                     <TextBlock Text="Zarządzanie infrastrukturą IT" Foreground="#AAB8CC" FontSize="11" Margin="0,5,0,0"/>
                 </StackPanel>
 
+                <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
                     <TextBlock Text="OBSZAR ROBOCZY" Foreground="#8291A8" FontSize="10" FontWeight="Bold" Margin="22,0,0,10"/>
                     <Button Content="  Pulpit główny" Command="{Binding NavigateDashboardCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="#263852"/>
                     <Button Content="  Active Directory – komputery" Command="{Binding NavigateAdCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Użytkownicy AD" Command="{Binding NavigateUsersCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Audyt bezpieczeństwa AD" Command="{Binding NavigateSecurityAuditCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Windows LAPS" Command="{Binding NavigateLapsCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Stacje robocze" Command="{Binding NavigateComputersCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Serwery" Command="{Binding NavigateServersCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Aktualizacje" Command="{Binding NavigateUpdatesCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Zgodność Windows Update" Command="{Binding NavigateUpdateComplianceCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Monitoring infrastruktury" Command="{Binding NavigateMonitoringCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Zasady grupy (GPO)" Command="{Binding NavigateGpoCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Okna serwisowe" Command="{Binding NavigateMaintenanceCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
 
                     <TextBlock Text="NARZĘDZIA" Foreground="#8291A8" FontSize="10" FontWeight="Bold" Margin="22,22,0,10"/>
@@ -36,6 +42,7 @@
                     <Button Content="  Konfiguracja" Command="{Binding NavigateSettingsCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Stan środowiska" Command="{Binding NavigateEnvironmentCheckCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                 </StackPanel>
+                </ScrollViewer>
 
                 <Border DockPanel.Dock="Bottom" Margin="18" Padding="12" Background="#223149" CornerRadius="8">
                     <StackPanel>

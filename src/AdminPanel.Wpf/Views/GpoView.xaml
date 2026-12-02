@@ -1,0 +1,56 @@
+<UserControl x:Class="AdminPanel.Views.GpoView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="3*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <StackPanel>
+                <TextBlock Text="Zasady grupy (GPO)" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
+                <TextBlock Text="Odczyt listy zasad, ich statusu, wersji oraz powiązań z domeną i jednostkami OU. Moduł nie modyfikuje GPO." FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Raport ustawień wybranej GPO" Command="{Binding ExportSelectedReportCommand}" Padding="12,8" Margin="0,0,8,0"/>
+                <Button Content="Odśwież GPO" Command="{Binding RefreshCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White"/>
+            </StackPanel>
+        </DockPanel>
+        <DockPanel Grid.Row="1" Margin="0,0,0,8">
+            <TextBlock Text="{Binding DomainText}" Foreground="#475569" VerticalAlignment="Center"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <TextBlock Text="Zasady: " Foreground="#64748B"/><TextBlock Text="{Binding GpoCount}" FontWeight="Bold" Margin="0,0,14,0"/>
+                <TextBlock Text="Powiązania: " Foreground="#64748B"/><TextBlock Text="{Binding LinkCount}" FontWeight="Bold" Margin="0,0,14,0"/>
+                <TextBlock Text="Bez powiązania: " Foreground="#64748B"/><TextBlock Text="{Binding UnlinkedGpoCount}" FontWeight="Bold" Foreground="#B45309"/>
+            </StackPanel>
+        </DockPanel>
+        <DataGrid Grid.Row="2" ItemsSource="{Binding Gpos}" SelectedItem="{Binding SelectedGpo}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowHeaderWidth="0" AlternatingRowBackground="#F8FAFC">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Nazwa GPO" Binding="{Binding DisplayName}" Width="2*"/>
+                <DataGridTextColumn Header="GUID" Binding="{Binding Id}" Width="1.5*"/>
+                <DataGridTextColumn Header="Status" Binding="{Binding GpoStatus}" Width="1.1*"/>
+                <DataGridTextColumn Header="Właściciel" Binding="{Binding Owner}" Width="1.4*"/>
+                <DataGridTextColumn Header="Modyfikacja" Binding="{Binding ModificationTime}" Width="1.3*"/>
+                <DataGridTextColumn Header="WMI Filter" Binding="{Binding WmiFilter}" Width="1.2*"/>
+                <DataGridTextColumn Header="Wersja użytkownika" Binding="{Binding UserVersion}" Width="105"/>
+                <DataGridTextColumn Header="Wersja komputera" Binding="{Binding ComputerVersion}" Width="105"/>
+            </DataGrid.Columns>
+        </DataGrid>
+        <GroupBox Grid.Row="3" Header="Powiązania GPO z domeną i OU" Margin="0,8,0,0">
+            <DataGrid ItemsSource="{Binding Links}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowHeaderWidth="0">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Lokalizacja (DN)" Binding="{Binding Target}" Width="2.4*"/>
+                    <DataGridTextColumn Header="GPO" Binding="{Binding GpoName}" Width="1.7*"/>
+                    <DataGridTextColumn Header="Kolejność" Binding="{Binding Order}" Width="75"/>
+                    <DataGridCheckBoxColumn Header="Włączone" Binding="{Binding Enabled}" Width="80"/>
+                    <DataGridCheckBoxColumn Header="Wymuszone" Binding="{Binding Enforced}" Width="85"/>
+                </DataGrid.Columns>
+            </DataGrid>
+        </GroupBox>
+        <Border Grid.Row="4" Background="#EFF6FF" CornerRadius="6" Padding="9" Margin="0,8,0,0">
+            <StackPanel>
+                <TextBlock Text="{Binding StatusText}" Foreground="#1E40AF" TextWrapping="Wrap"/>
+                <ItemsControl ItemsSource="{Binding Warnings}" Margin="0,4,0,0">
+                    <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" Foreground="#B45309" FontSize="11" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

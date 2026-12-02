@@ -72,39 +72,14 @@ try {
                 }
             )
 
-            $lapsPassword = ''
-            $lapsAccount = ''
-            $lapsExpiration = ''
-            try {
-                $lapsComp = Get-ADComputer -Identity $computer.DistinguishedName -Properties 'ms-Mcs-AdmPwd', 'ms-Mcs-AdmPwdExpirationTime', 'msLAPS-Password', 'msLAPS-PasswordExpirationTime' @common -ErrorAction Stop
-                if ($lapsComp.'msLAPS-Password') {
-                    $lapsJson = [string]$lapsComp.'msLAPS-Password'
-                    try {
-                        $parsedLaps = $lapsJson | ConvertFrom-Json -ErrorAction Stop
-                        $lapsAccount = [string]$parsedLaps.n
-                        $lapsPassword = [string]$parsedLaps.p
-                    } catch {
-                        $lapsPassword = $lapsJson
-                    }
-                } elseif ($lapsComp.'ms-Mcs-AdmPwd') {
-                    $lapsAccount = 'Administrator'
-                    $lapsPassword = [string]$lapsComp.'ms-Mcs-AdmPwd'
-                }
-                if ($lapsComp.'msLAPS-PasswordExpirationTime') {
-                    $lapsExpiration = [DateTime]::FromFileTime([int64]$lapsComp.'msLAPS-PasswordExpirationTime').ToString('yyyy-MM-dd HH:mm')
-                } elseif ($lapsComp.'ms-Mcs-AdmPwdExpirationTime') {
-                    $lapsExpiration = [DateTime]::FromFileTime([int64]$lapsComp.'ms-Mcs-AdmPwdExpirationTime').ToString('yyyy-MM-dd HH:mm')
-                }
-            } catch { }
-
             [pscustomobject]@{
                 ComputerName = [string]$computer.Name
                 BitLockerSummary = if ($bitlockerKeys.Count -gt 0) { "Znaleziono kluczy: $($bitlockerKeys.Count)" } else { 'Brak zapisanych kluczy BitLocker w AD' }
                 BitLockerKeys = $bitlockerKeys
-                LapsPassword = $lapsPassword
-                LapsAccount = $lapsAccount
-                LapsExpiration = $lapsExpiration
-                Message = 'Odczytano informacje odzyskiwania z Active Directory.'
+                LapsPassword = ''
+                LapsAccount = ''
+                LapsExpiration = ''
+                Message = 'Odczytano wyłącznie informacje BitLocker. Hasła LAPS są dostępne w osobnym module z kontrolowanym odczytem.'
             } | ConvertTo-Json -Depth 5 -Compress
             exit 0
         }

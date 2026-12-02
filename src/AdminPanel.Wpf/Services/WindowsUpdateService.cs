@@ -30,7 +30,7 @@ public sealed record WindowsUpdateInstallRequest(
 
 /// <summary>
 /// Skanowanie oraz kontrolowana instalacja aktualizacji przez Windows Update Agent
-/// uruchamiany lokalnie na komputerze docelowym w sesji PowerShell Remoting.
+/// uruchamiany lokalnie na komputerze docelowym przez jednorazowe zadanie Harmonogramu zadań (SYSTEM).
 /// Instalacja nie uruchamia automatycznie ponownie komputera.
 /// </summary>
 public sealed class WindowsUpdateService
