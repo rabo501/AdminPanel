@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Parameter(Mandatory)][string]$SearchText,
     [string]$DomainController,
@@ -14,9 +14,11 @@ try {
     $common = @{}
     if (-not [string]::IsNullOrWhiteSpace($DomainController)) { $common.Server = $DomainController }
 
-    $escaped = $SearchText.Replace("'", "''")
-    $filter = "Name -like '*$escaped*' -or SamAccountName -like '*$escaped*'"
-    $parameters = @{ Filter = $filter; Properties = @('Description','GroupCategory','GroupScope','Members'); ResultSetSize = 200; ErrorAction = 'Stop' }
+    $trimmed = $SearchText.Trim()
+    if ([string]::IsNullOrWhiteSpace($trimmed)) { throw 'Fraza wyszukiwania grupy nie może być pusta.' }
+    $ldapSafe = $trimmed.Replace('\', '\5c').Replace('*', '\2a').Replace('(', '\28').Replace(')', '\29').Replace([char]0, '\00')
+    $ldapFilter = "(|(name=*$ldapSafe*)(sAMAccountName=*$ldapSafe*))"
+    $parameters = @{ LDAPFilter = $ldapFilter; Properties = @('Description','GroupCategory','GroupScope','Members'); ResultSetSize = 200; ErrorAction = 'Stop' }
     if ($common.ContainsKey('Server')) { $parameters.Server = $common.Server }
     if (-not [string]::IsNullOrWhiteSpace($SearchBase)) { $parameters.SearchBase = $SearchBase }
     $groups = @(

@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
@@ -26,14 +26,25 @@ try {
     $removedGroups = [System.Collections.Generic.List[string]]::new()
 
     if ($payload.ScramblePassword) {
-        $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
-        $bytes = New-Object byte[] 24
-        $rng.GetBytes($bytes)
-        $randomPwd = [Convert]::ToBase64String($bytes) + '!9aZ'
-        $secure = ConvertTo-SecureString -String $randomPwd -AsPlainText -Force
-        Set-ADAccountPassword -Identity $user -Reset -NewPassword $secure @common -ErrorAction Stop
-        $secure.Dispose()
-        $actions.Add('zresetowano hasło losowe')
+        $rng = $null
+        $bytes = $null
+        $randomPwd = $null
+        $secure = $null
+        try {
+            $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+            $bytes = New-Object byte[] 24
+            $rng.GetBytes($bytes)
+            $randomPwd = [Convert]::ToBase64String($bytes) + '!9aZ'
+            $secure = ConvertTo-SecureString -String $randomPwd -AsPlainText -Force
+            Set-ADAccountPassword -Identity $user -Reset -NewPassword $secure @common -ErrorAction Stop
+            $actions.Add('zresetowano hasło losowe')
+        }
+        finally {
+            if ($null -ne $bytes) { [Array]::Clear($bytes, 0, $bytes.Length) }
+            $randomPwd = $null
+            if ($null -ne $secure) { $secure.Dispose() }
+            if ($null -ne $rng) { $rng.Dispose() }
+        }
     }
 
     if ($payload.DisableAccount) {

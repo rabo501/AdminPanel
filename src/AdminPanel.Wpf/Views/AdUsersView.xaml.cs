@@ -5,6 +5,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using AdminPanel.Models;
+using AdminPanel.Services;
 using AdminPanel.ViewModels;
 using Microsoft.Win32;
 
@@ -115,7 +116,7 @@ public partial class AdUsersView : UserControl
         if (dialog.ShowDialog() != true)
             return;
 
-        static string Csv(string? value) => "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
+        static string Csv(string? value) => InputValidation.CsvEscape(value);
         var reportDate = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
 
         var builder = new StringBuilder();
@@ -206,10 +207,14 @@ public partial class AdUsersView : UserControl
         {
             firstPointer = Marshal.SecureStringToGlobalAllocUnicode(first);
             secondPointer = Marshal.SecureStringToGlobalAllocUnicode(second);
-            return string.Equals(
-                Marshal.PtrToStringUni(firstPointer),
-                Marshal.PtrToStringUni(secondPointer),
-                StringComparison.Ordinal);
+            var diff = 0;
+            for (var i = 0; i < first.Length; i++)
+            {
+                var c1 = Marshal.ReadInt16(firstPointer, i * 2);
+                var c2 = Marshal.ReadInt16(secondPointer, i * 2);
+                diff |= c1 ^ c2;
+            }
+            return diff == 0;
         }
         finally
         {

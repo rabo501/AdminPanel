@@ -39,9 +39,10 @@ public sealed class GpoInventoryService
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADGpoInventory.ps1");
         if (!File.Exists(path)) throw new FileNotFoundException("Nie znaleziono skryptu inwentaryzacji GPO.", path);
-        var args = string.IsNullOrWhiteSpace(_settings.DomainController)
+        var dc = InputValidation.ValidateOptionalDomainController(_settings.DomainController, nameof(_settings.DomainController));
+        var args = string.IsNullOrWhiteSpace(dc)
             ? Array.Empty<string>()
-            : new[] { "-DomainController", _settings.DomainController };
+            : new[] { "-DomainController", dc };
         var result = await _powerShell.RunScriptFileAsync(path, args, cancellationToken);
         if (!result.Success)
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.StandardError)

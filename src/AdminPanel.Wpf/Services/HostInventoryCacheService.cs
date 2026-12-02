@@ -16,13 +16,7 @@ public sealed class HostInventoryCacheService
         _database = database;
     }
 
-    private SqliteConnection CreateConnection() => new(
-        new SqliteConnectionStringBuilder
-        {
-            DataSource = _database.DatabasePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared
-        }.ToString());
+    private SqliteConnection CreateConnection() => InputValidation.CreateSqliteConnection(_database.DatabasePath);
 
     public async Task SaveWorkstationAsync(WorkstationInventory inventory, CancellationToken cancellationToken = default)
     {

@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$DomainController,
     [string]$SearchBase
@@ -64,7 +64,7 @@ try {
                     AccountExpirationDate = if ($_.AccountExpirationDate) { $_.AccountExpirationDate.ToString('o') } else { '' }
                     WhenCreated = if ($_.WhenCreated) { $_.WhenCreated.ToString('o') } else { '' }
                     Groups = @($_.MemberOf | ForEach-Object {
-                        if ($_ -match '^CN=([^,]+)') { $Matches[1] } else { $_ }
+                        if ($_ -match '^CN=((?:\\,|[^,])*)') { $Matches[1].Replace('\,', ',') } else { $_ }
                     })
                 }
             }

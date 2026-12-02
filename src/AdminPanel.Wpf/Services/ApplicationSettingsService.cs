@@ -90,19 +90,23 @@ public sealed class ApplicationSettingsService
         if (inactiveAccountDays is < 14 or > 365)
             throw new ArgumentOutOfRangeException(nameof(inactiveAccountDays), "Próg nieaktywności kont musi wynosić 14–365 dni.");
 
+        var validatedDc = InputValidation.ValidateOptionalDomainController(domainController, nameof(domainController));
+        var validatedSearchBase = InputValidation.ValidateOptionalDistinguishedName(searchBase, nameof(searchBase));
+        var validatedServerOuFilter = InputValidation.ValidateSingleLineText(serverOuFilter, 512, nameof(serverOuFilter));
+        var validatedDisabledUsersOu = InputValidation.ValidateOptionalDistinguishedName(disabledUsersOu, nameof(disabledUsersOu), requireOuPrefix: true);
+        var validatedRdpPath = InputValidation.ValidateRemoteDesktopClientPath(remoteDesktopClientPath);
+
         var values = new Dictionary<string, string>
         {
-            ["ActiveDirectory:DomainController"] = (domainController ?? string.Empty).Trim(),
-            ["ActiveDirectory:SearchBase"] = (searchBase ?? string.Empty).Trim(),
-            ["ActiveDirectory:ServerOuFilter"] = (serverOuFilter ?? string.Empty).Trim(),
-            ["ActiveDirectory:DisabledUsersOu"] = (disabledUsersOu ?? string.Empty).Trim(),
+            ["ActiveDirectory:DomainController"] = validatedDc,
+            ["ActiveDirectory:SearchBase"] = validatedSearchBase,
+            ["ActiveDirectory:ServerOuFilter"] = validatedServerOuFilter,
+            ["ActiveDirectory:DisabledUsersOu"] = validatedDisabledUsersOu,
             ["Application:DefaultMaxConcurrentRemoteTasks"] = maxConcurrentTasks.ToString(CultureInfo.InvariantCulture),
             ["Alerts:DiskWarningThresholdPercent"] = diskWarningThresholdPercent.ToString(CultureInfo.InvariantCulture),
             ["Alerts:CertificateExpiryDays"] = certificateExpiryDays.ToString(CultureInfo.InvariantCulture),
             ["Alerts:InactiveAccountDays"] = inactiveAccountDays.ToString(CultureInfo.InvariantCulture),
-            ["Tools:RemoteDesktopClientPath"] = string.IsNullOrWhiteSpace(remoteDesktopClientPath)
-                ? "mstsc.exe"
-                : remoteDesktopClientPath.Trim()
+            ["Tools:RemoteDesktopClientPath"] = validatedRdpPath
         };
 
         await using var connection = CreateConnection();
@@ -131,6 +135,5 @@ public sealed class ApplicationSettingsService
             _configuration[pair.Key] = pair.Value;
     }
 
-    private SqliteConnection CreateConnection() => new(
-        new SqliteConnectionStringBuilder { DataSource = _database.DatabasePath, Cache = SqliteCacheMode.Shared }.ToString());
+    private SqliteConnection CreateConnection() => InputValidation.CreateSqliteConnection(_database.DatabasePath);
 }

@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using AdminPanel.Models;
 
 namespace AdminPanel.Services;
@@ -18,10 +17,6 @@ public sealed record ServerScanProgress(
 /// <summary>Monitorowanie zdrowia serwerów oraz bezpieczne operacje serwisowe (Pre/Post Check).</summary>
 public sealed class ServerManagementService
 {
-    private static readonly Regex SafeComputerName = new(
-        @"^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     private readonly PowerShellRunner _powerShell;
@@ -55,9 +50,8 @@ public sealed class ServerManagementService
         if (names.Length == 0)
             return [];
 
-        var invalid = names.FirstOrDefault(n => !SafeComputerName.IsMatch(n));
-        if (invalid is not null)
-            throw new ArgumentException($"Nieprawidłowa nazwa serwera: {invalid}");
+        foreach (var n in names)
+            InputValidation.ValidateComputerName(n, nameof(serverNames));
 
         var maxConcurrency = _settings.MaxConcurrentTasks;
         var diskWarn = _settings.DiskWarningThresholdPercent;
@@ -148,17 +142,18 @@ public sealed class ServerManagementService
 
     public async Task<string> CapturePreCheckAsync(string serverName, CancellationToken cancellationToken = default)
     {
+        var host = InputValidation.ValidateComputerName(serverName, nameof(serverName));
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Invoke-ServerMaintenancePrePost.ps1");
         var result = await _powerShell.RunScriptFileAsync(
             scriptPath,
-            ["-ComputerName", serverName, "-Mode", "PreCheck"],
+            ["-ComputerName", host, "-Mode", "PreCheck"],
             cancellationToken);
         if (!result.Success)
             throw new InvalidOperationException(result.StandardError.Trim());
 
         var parsed = JsonSerializer.Deserialize<PrePostResponse>(result.StandardOutput, JsonOptions)
             ?? throw new InvalidOperationException("Nie udało się zapisać stanu bazowego usług.");
-        await _audit.WriteAsync("Pre-Check serwera", serverName, "Sukces", parsed.Message, CancellationToken.None);
+        await _audit.WriteAsync("Pre-Check serwera", host, "Sukces", parsed.Message, CancellationToken.None);
         return parsed.RunningAutoServicesCsv;
     }
 
@@ -167,17 +162,18 @@ public sealed class ServerManagementService
         string baselineServicesCsv,
         CancellationToken cancellationToken = default)
     {
+        var host = InputValidation.ValidateComputerName(serverName, nameof(serverName));
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Invoke-ServerMaintenancePrePost.ps1");
         var result = await _powerShell.RunScriptFileAsync(
             scriptPath,
-            ["-ComputerName", serverName, "-Mode", "PostCheck", "-BaselineServicesCsv", baselineServicesCsv],
+            ["-ComputerName", host, "-Mode", "PostCheck", "-BaselineServicesCsv", baselineServicesCsv],
             cancellationToken);
         if (!result.Success)
             throw new InvalidOperationException(result.StandardError.Trim());
 
         var parsed = JsonSerializer.Deserialize<PrePostResponse>(result.StandardOutput, JsonOptions)
             ?? throw new InvalidOperationException("Nie udało się wykonać Post-Check usług.");
-        await _audit.WriteAsync("Post-Check serwera", serverName, parsed.Success ? "Sukces" : "Ostrzeżenie", parsed.Message, CancellationToken.None);
+        await _audit.WriteAsync("Post-Check serwera", host, parsed.Success ? "Sukces" : "Ostrzeżenie", parsed.Message, CancellationToken.None);
         return (parsed.Success, parsed.Message);
     }
 

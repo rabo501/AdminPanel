@@ -195,7 +195,7 @@ public partial class WorkstationsViewModel : ObservableObject
                     : $"Zakończono: {update.ComputerName}. Postęp {update.Completed} z {update.Total}.";
 
                 if (queueTaskId > 0)
-                    _ = _taskQueue.UpdateProgressAsync(queueTaskId,
+                    _taskQueue.ReportProgress(queueTaskId,
                         update.Total == 0 ? 0 : (int)Math.Round(update.Completed * 100.0 / update.Total),
                         $"{update.ComputerName}: {update.Phase}; wykonano {update.Completed}/{update.Total}.");
             });

@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param([string]$DomainController = '')
 
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)

@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Parameter(Mandatory)]
     [ValidateSet('ResetPassword','Unlock','Enable','Disable','Move','SetProperties','AddToGroup','RemoveFromGroup','SetExpiration','ClearExpiration','PasswordNeverExpires','PasswordExpires','RequirePasswordChange')]
@@ -31,16 +31,23 @@ try {
         'ResetPassword' {
             if (-not $payload.PasswordBase64) { throw 'Nie przekazano nowego hasła.' }
             $passwordBytes = [Convert]::FromBase64String([string]$payload.PasswordBase64)
-            try { $plainPassword = [Text.Encoding]::UTF8.GetString($passwordBytes) }
-            finally { [Array]::Clear($passwordBytes, 0, $passwordBytes.Length) }
-            if ([string]::IsNullOrWhiteSpace($plainPassword)) { throw 'Nowe hasło nie może być puste.' }
-            $securePassword = ConvertTo-SecureString -String $plainPassword -AsPlainText -Force
-            Set-ADAccountPassword -Identity $user -Reset -NewPassword $securePassword @common -ErrorAction Stop
-            if (-not $user.PasswordNeverExpires) {
-                Set-ADUser -Identity $user -ChangePasswordAtLogon $true @common -ErrorAction Stop
-                $message = 'Hasło zresetowano; zmiana przy następnym logowaniu została wymuszona.'
-            } else { $message = 'Hasło zresetowano; konto ma ustawione hasło bezterminowe.' }
-            $plainPassword = $null; $securePassword.Dispose()
+            $plainPassword = $null
+            $securePassword = $null
+            try {
+                $plainPassword = [Text.Encoding]::UTF8.GetString($passwordBytes)
+                if ([string]::IsNullOrWhiteSpace($plainPassword)) { throw 'Nowe hasło nie może być puste.' }
+                $securePassword = ConvertTo-SecureString -String $plainPassword -AsPlainText -Force
+                Set-ADAccountPassword -Identity $user -Reset -NewPassword $securePassword @common -ErrorAction Stop
+                if (-not $user.PasswordNeverExpires) {
+                    Set-ADUser -Identity $user -ChangePasswordAtLogon $true @common -ErrorAction Stop
+                    $message = 'Hasło zresetowano; zmiana przy następnym logowaniu została wymuszona.'
+                } else { $message = 'Hasło zresetowano; konto ma ustawione hasło bezterminowe.' }
+            }
+            finally {
+                [Array]::Clear($passwordBytes, 0, $passwordBytes.Length)
+                $plainPassword = $null
+                if ($null -ne $securePassword) { $securePassword.Dispose() }
+            }
         }
         'Unlock' { Unlock-ADAccount -Identity $user @common -ErrorAction Stop; $message = 'Konto odblokowano.' }
         'Enable' { Enable-ADAccount -Identity $user @common -ErrorAction Stop; $message = 'Konto włączono.' }

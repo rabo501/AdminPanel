@@ -42,7 +42,7 @@ public partial class MonitoringViewModel : ObservableObject
             {
                 StatusText = $"Monitoring {item.ComputerName}: wykonano {item.Completed}/{item.Total}; aktywne zadania {item.ActiveCount}/{item.MaxConcurrency}.";
                 if (queueTaskId > 0)
-                    _ = _queue.UpdateProgressAsync(queueTaskId,
+                    _queue.ReportProgress(queueTaskId,
                         item.Total == 0 ? 0 : (int)Math.Round(item.Completed * 100.0 / item.Total),
                         $"Monitoring {item.ComputerName}; wykonano {item.Completed}/{item.Total}.");
             });

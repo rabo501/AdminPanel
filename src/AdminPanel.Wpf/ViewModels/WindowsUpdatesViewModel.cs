@@ -164,7 +164,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                 }
 
                 if (queueTaskId > 0)
-                    _ = _taskQueue.UpdateProgressAsync(queueTaskId,
+                    _taskQueue.ReportProgress(queueTaskId,
                         update.Total == 0 ? 0 : (int)Math.Round(update.Completed * 100.0 / update.Total),
                         $"{update.ComputerName}: {update.Phase}; wykonano {update.Completed}/{update.Total}.");
             });
@@ -333,7 +333,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                 ScanProgressText = $"Wykonano {item.Completed} z {item.Total} · aktywne {item.ActiveCount} · limit {item.MaxConcurrency}";
                 StatusText = $"{item.ComputerName}: {item.Message}";
                 if (queueTaskId > 0)
-                    _ = _taskQueue.UpdateProgressAsync(queueTaskId,
+                    _taskQueue.ReportProgress(queueTaskId,
                         item.Total <= 0 ? 0 : (int)Math.Round(item.Completed * 100.0 / item.Total),
                         $"{item.ComputerName}: {item.Message}");
             });

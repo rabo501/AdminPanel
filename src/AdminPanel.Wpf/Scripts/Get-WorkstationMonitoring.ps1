@@ -1,7 +1,8 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
+    [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$')]
     [string]$ComputerName,
     [ValidateRange(5,50)]
     [int]$DiskWarningThresholdPercent = 15
@@ -13,7 +14,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 try {
     $data = Invoke-Command -ComputerName $ComputerName -ErrorAction Stop -ScriptBlock {
-        param($threshold)
+        param($threshold, $targetComputer)
         $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
         $cpu = @(Get-CimInstance -ClassName Win32_Processor -ErrorAction Stop | Where-Object { $null -ne $_.LoadPercentage })
         $cpuLoad = if ($cpu.Count -gt 0) { [math]::Round(($cpu | Measure-Object LoadPercentage -Average).Average, 1) } else { 0 }
@@ -45,7 +46,7 @@ try {
             $criticalEvents = @(Get-WinEvent -FilterHashtable @{ LogName='System'; Level=1,2; StartTime=(Get-Date).AddHours(-24) } -MaxEvents 500 -ErrorAction SilentlyContinue).Count
         } catch { }
         [pscustomobject]@{
-            ComputerName = $env:COMPUTERNAME
+            ComputerName = $targetComputer
             Success = $true
             Status = 'Online'
             CollectedAt = (Get-Date).ToString('o')
@@ -57,7 +58,7 @@ try {
             CriticalEvents24h = $criticalEvents
             ErrorMessage = ''
         }
-    } -ArgumentList $DiskWarningThresholdPercent
+    } -ArgumentList $DiskWarningThresholdPercent, $ComputerName
 
     ConvertTo-Json -InputObject $data -Depth 6 -Compress
 }

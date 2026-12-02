@@ -93,7 +93,7 @@ public partial class WindowsUpdateComplianceViewModel : ObservableObject
             FileName = $"AdminPanel_Zgodnosc_WindowsUpdate_{DateTime.Now:yyyyMMdd_HHmm}.csv"
         };
         if (dialog.ShowDialog() != true) return;
-        static string Csv(string? value) => "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
+        static string Csv(string? value) => InputValidation.CsvEscape(value);
         var lines = new List<string> { "Komputer;Status skanu;Oczekujące aktualizacje;Weryfikacja restartu;Wymagany restart;Czas skanu;Szczegóły" };
         lines.AddRange(Computers.Select(x => string.Join(";", Csv(x.ComputerName), Csv(x.ScanStatus),
             x.PendingUpdates.ToString(System.Globalization.CultureInfo.InvariantCulture), Csv(x.RebootCheckSucceeded ? "Sprawdzono" : "Niepotwierdzono"),

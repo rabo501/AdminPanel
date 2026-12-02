@@ -356,7 +356,7 @@ public partial class AdUsersViewModel : ObservableObject
     private async Task MoveAsync()
     {
         if (SelectedUser is null || SelectedOrganizationalUnit is null || IsBusy) return;
-        if (SelectedUser.DistinguishedName.EndsWith(SelectedOrganizationalUnit.DistinguishedName, StringComparison.OrdinalIgnoreCase))
+        if (SelectedUser.ParentDistinguishedName.Equals(SelectedOrganizationalUnit.DistinguishedName, StringComparison.OrdinalIgnoreCase))
         {
             StatusText = "Użytkownik znajduje się już w wybranej jednostce OU.";
             return;
@@ -587,7 +587,9 @@ public partial class AdUsersViewModel : ObservableObject
                 Title = SelectedUser.Title,
                 Office = SelectedUser.Office,
                 Company = SelectedUser.Company,
-                TargetOu = SelectedUser.OrganizationalUnit,
+                TargetOu = SelectedUser.ParentDistinguishedName.StartsWith("OU=", StringComparison.OrdinalIgnoreCase)
+                    ? SelectedUser.ParentDistinguishedName
+                    : SelectedUser.OrganizationalUnit,
                 GroupsCsv = string.Join(";", SelectedUser.Groups),
                 Description = $"Szablon utworzony z konta {SelectedUser.SamAccountName}"
             };
@@ -618,7 +620,9 @@ public partial class AdUsersViewModel : ObservableObject
         if (!string.IsNullOrWhiteSpace(SelectedUserTemplate.TargetOu))
         {
             SelectedOrganizationalUnit = OrganizationalUnits.FirstOrDefault(
-                x => x.DistinguishedName.Equals(SelectedUserTemplate.TargetOu, StringComparison.OrdinalIgnoreCase));
+                x => x.DistinguishedName.Equals(SelectedUserTemplate.TargetOu, StringComparison.OrdinalIgnoreCase))
+                ?? OrganizationalUnits.FirstOrDefault(
+                    x => InputValidation.ExtractOuPathDisplay(x.DistinguishedName).Equals(SelectedUserTemplate.TargetOu, StringComparison.OrdinalIgnoreCase));
         }
         StatusText = $"Zastosowano szablon „{SelectedUserTemplate.Name}” w formularzu tworzenia użytkownika.";
     }

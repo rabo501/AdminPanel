@@ -192,16 +192,16 @@ public partial class DashboardViewModel : ObservableObject
         };
         if (dialog.ShowDialog() != true) return;
 
-        static string Csv(string? value) => "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
+        static string Csv(string? value) => InputValidation.CsvEscape(value);
 
         var snapshot = _lastSnapshot;
         var lines = new List<string>
         {
             "Sekcja;Komputer/operacja;Status;Szczegóły",
-            $"Podsumowanie;Komputery w AD;{snapshot.TotalComputers};Aktywne konta: {snapshot.EnabledComputers}; Serwery: {snapshot.TotalServers}",
-            $"Podsumowanie;Dostępne komputery;{snapshot.OnlineComputers};Niedostępne: {snapshot.OfflineComputers}; Serwery online: {snapshot.OnlineServers}/{snapshot.TotalServers}",
-            $"Podsumowanie;Komputery z aktualizacjami;{snapshot.ComputersWithUpdates};Liczba aktualizacji: {snapshot.AvailableUpdates}",
-            $"Podsumowanie;Oczekujące restarty;{snapshot.RebootPendingComputers};Restart nie został wykonany",
+            string.Join(";", Csv("Podsumowanie"), Csv("Komputery w AD"), Csv(snapshot.TotalComputers.ToString(System.Globalization.CultureInfo.InvariantCulture)), Csv($"Aktywne konta: {snapshot.EnabledComputers}; Serwery: {snapshot.TotalServers}")),
+            string.Join(";", Csv("Podsumowanie"), Csv("Dostępne komputery"), Csv(snapshot.OnlineComputers.ToString(System.Globalization.CultureInfo.InvariantCulture)), Csv($"Niedostępne: {snapshot.OfflineComputers}; Serwery online: {snapshot.OnlineServers}/{snapshot.TotalServers}")),
+            string.Join(";", Csv("Podsumowanie"), Csv("Komputery z aktualizacjami"), Csv(snapshot.ComputersWithUpdates.ToString(System.Globalization.CultureInfo.InvariantCulture)), Csv($"Liczba aktualizacji: {snapshot.AvailableUpdates}")),
+            string.Join(";", Csv("Podsumowanie"), Csv("Oczekujące restarty"), Csv(snapshot.RebootPendingComputers.ToString(System.Globalization.CultureInfo.InvariantCulture)), Csv("Restart nie został wykonany")),
             "Inwentaryzacja;Komputer;Status;System;Build;Restart wymagany"
         };
 

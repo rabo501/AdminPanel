@@ -26,10 +26,16 @@ public partial class PowerShellConsoleWindow : Window
 
     public void PrepopulateTargets(string[] targets)
     {
-        if (targets.Length == 0)
+        var sanitized = targets
+            .Where(t => !string.IsNullOrWhiteSpace(t))
+            .Select(t => new string(t.Trim().Where(c => !char.IsControl(c)).ToArray()))
+            .Where(t => t.Length > 0)
+            .ToArray();
+
+        if (sanitized.Length == 0)
             return;
 
-        var escaped = string.Join(", ", targets.Select(t => $"'{t.Replace("'", "''")}'"));
+        var escaped = string.Join(", ", sanitized.Select(t => $"'{t.Replace("'", "''")}'"));
         ScriptEditor.Text =
             $"# Wybrane hosty z bieżącego widoku\n$Targets = @({escaped})\n\n" +
             ScriptEditor.Text;

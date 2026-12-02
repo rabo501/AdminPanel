@@ -17,16 +17,7 @@ public sealed class AuditLogService
         _configuration = configuration;
     }
 
-    private SqliteConnection CreateConnection()
-    {
-        var builder = new SqliteConnectionStringBuilder
-        {
-            DataSource = _database.DatabasePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared
-        };
-        return new SqliteConnection(builder.ToString());
-    }
+    private SqliteConnection CreateConnection() => InputValidation.CreateSqliteConnection(_database.DatabasePath);
 
     public async Task WriteAsync(
         string action,
@@ -112,9 +103,8 @@ public sealed class AuditLogService
 
     public static string BuildCsv(IEnumerable<AuditEntry> entries)
     {
-        static string Csv(string? value) => "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
         var sb = new StringBuilder();
-        sb.AppendLine(string.Join(",", new[] { "Id", "Czas UTC", "Użytkownik", "Operacja", "Cel", "Status", "Szczegóły" }.Select(Csv)));
+        sb.AppendLine(string.Join(",", new[] { "Id", "Czas UTC", "Użytkownik", "Operacja", "Cel", "Status", "Szczegóły" }.Select(InputValidation.CsvEscape)));
         foreach (var entry in entries)
         {
             sb.AppendLine(string.Join(",", new[]
@@ -126,7 +116,7 @@ public sealed class AuditLogService
                 entry.Target,
                 entry.Status,
                 entry.Details
-            }.Select(Csv)));
+            }.Select(InputValidation.CsvEscape)));
         }
         return sb.ToString();
     }

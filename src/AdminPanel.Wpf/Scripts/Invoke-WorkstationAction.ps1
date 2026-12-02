@@ -1,7 +1,8 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
+    [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$')]
     [string]$ComputerName,
 
     [Parameter(Mandatory = $true)]
@@ -46,14 +47,18 @@ try {
         switch ($act) {
             'Restart' {
                 $safeDelay = [Math]::Max(5, [Math]::Min(3600, [int]$delay))
-                $safeReason = if ([string]::IsNullOrWhiteSpace($reasonText)) { 'Restart zainicjowany przez administratora' } else { $reasonText.Replace('"', '') }
+                $cleanReason = if ([string]::IsNullOrWhiteSpace($reasonText)) { 'Restart zainicjowany przez administratora' } else { ($reasonText -replace '[\r\n\0"]', ' ').Trim() }
+                if ([string]::IsNullOrWhiteSpace($cleanReason)) { $cleanReason = 'Restart zainicjowany przez administratora' }
+                $safeReason = if ($cleanReason.Length -gt 512) { $cleanReason.Substring(0, 512) } else { $cleanReason }
                 $null = & shutdown.exe /r /t $safeDelay /c $safeReason 2>&1
                 if ($LASTEXITCODE -ne 0) { throw "shutdown.exe zakończył się kodem $LASTEXITCODE" }
                 return "Zaplanowano restart za $safeDelay s."
             }
             'Shutdown' {
                 $safeDelay = [Math]::Max(5, [Math]::Min(3600, [int]$delay))
-                $safeReason = if ([string]::IsNullOrWhiteSpace($reasonText)) { 'Wyłączenie zainicjowane przez administratora' } else { $reasonText.Replace('"', '') }
+                $cleanReason = if ([string]::IsNullOrWhiteSpace($reasonText)) { 'Wyłączenie zainicjowane przez administratora' } else { ($reasonText -replace '[\r\n\0"]', ' ').Trim() }
+                if ([string]::IsNullOrWhiteSpace($cleanReason)) { $cleanReason = 'Wyłączenie zainicjowane przez administratora' }
+                $safeReason = if ($cleanReason.Length -gt 512) { $cleanReason.Substring(0, 512) } else { $cleanReason }
                 $null = & shutdown.exe /s /t $safeDelay /c $safeReason 2>&1
                 if ($LASTEXITCODE -ne 0) { throw "shutdown.exe zakończył się kodem $LASTEXITCODE" }
                 return "Zaplanowano wyłączenie systemu za $safeDelay s."
@@ -67,10 +72,11 @@ try {
                 return $output
             }
             'SendMessage' {
-                if ([string]::IsNullOrWhiteSpace($reasonText)) {
+                $cleanMsg = if ($null -eq $reasonText) { '' } else { ($reasonText -replace '[\r\n\0"]', ' ').Trim() }
+                if ([string]::IsNullOrWhiteSpace($cleanMsg)) {
                     throw 'Treść komunikatu nie może być pusta.'
                 }
-                $safeMsg = $reasonText.Replace('"', "'").Trim()
+                $safeMsg = if ($cleanMsg.Length -gt 512) { $cleanMsg.Substring(0, 512) } else { $cleanMsg }
                 $out = (& msg.exe * /TIME:120 $safeMsg 2>&1 | Out-String).Trim()
                 if ($LASTEXITCODE -ne 0) {
                     if ($out -match 'not exist|nie istnieje|Brak') {
@@ -124,7 +130,9 @@ try {
                 $pkg = $target.Trim()
                 if ($pkg.StartsWith('winget:', [StringComparison]::OrdinalIgnoreCase)) {
                     $wingetId = $pkg.Substring(7).Trim()
-                    if ([string]::IsNullOrWhiteSpace($wingetId)) { throw 'Nie podano identyfikatora paczki winget.' }
+                    if ([string]::IsNullOrWhiteSpace($wingetId) -or $wingetId -notmatch '^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$') {
+                        throw 'Nieprawidłowy identyfikator paczki winget.'
+                    }
                     $wingetExe = Get-Command winget.exe -ErrorAction SilentlyContinue
                     if (-not $wingetExe) { throw 'Na stacji docelowej nie znaleziono narzędzia winget.exe.' }
                     $out = (& winget.exe install --id $wingetId --exact --silent --accept-package-agreements --accept-source-agreements 2>&1 | Out-String).Trim()
@@ -133,12 +141,29 @@ try {
                     }
                     return "Zainstalowano paczkę winget: $wingetId."
                 }
-                if (-not (Test-Path -LiteralPath $pkg)) {
+                if ($pkg -match '["|&;`$<>]' -or $pkg -match '[\r\n\0]') {
+                    throw 'Ścieżka instalatora zawiera niedozwolone znaki.'
+                }
+                if (-not [System.IO.Path]::IsPathRooted($pkg)) {
+                    throw 'Ścieżka instalatora musi być pełną ścieżką lokalną lub UNC.'
+                }
+                $ext = [System.IO.Path]::GetExtension($pkg).ToLowerInvariant()
+                if ($ext -notin @('.msi', '.exe')) {
+                    throw 'Dozwolone są wyłącznie instalatory z rozszerzeniem .msi lub .exe.'
+                }
+                if (-not (Test-Path -LiteralPath $pkg -PathType Leaf)) {
                     throw "Nie znaleziono pliku instalatora pod ścieżką: $pkg (sprawdź uprawnienia dostępu sieciowego)."
                 }
-                if ($pkg.EndsWith('.msi', [StringComparison]::OrdinalIgnoreCase)) {
-                    $extraArgs = if ([string]::IsNullOrWhiteSpace($reasonText)) { '' } else { $reasonText.Trim() }
-                    $msiArgs = "/i `"$pkg`" /qn /norestart $extraArgs".Trim()
+                $extraTokens = @()
+                if (-not [string]::IsNullOrWhiteSpace($reasonText)) {
+                    $rawExtra = $reasonText.Trim()
+                    if ($rawExtra -match '["|&;`$<>]' -or $rawExtra -match '[\r\n\0]') {
+                        throw 'Dodatkowe argumenty instalatora zawierają niedozwolone znaki.'
+                    }
+                    $extraTokens = @($rawExtra -split '\s+' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+                }
+                if ($ext -eq '.msi') {
+                    [string[]]$msiArgs = @('/i', "`"$pkg`"", '/qn', '/norestart') + $extraTokens
                     $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList $msiArgs -Wait -PassThru -ErrorAction Stop
                     if ($proc.ExitCode -notin @(0, 3010)) {
                         throw "Instalacja MSI zakończyła się kodem $($proc.ExitCode)."
@@ -146,7 +171,7 @@ try {
                     $rebootNote = if ($proc.ExitCode -eq 3010) { ' (wymagany restart)' } else { '' }
                     return "Zainstalowano pakiet MSI: $pkg$rebootNote."
                 }
-                $exeArgs = if ([string]::IsNullOrWhiteSpace($reasonText)) { '/S' } else { $reasonText.Trim() }
+                [string[]]$exeArgs = if ($extraTokens.Count -gt 0) { $extraTokens } else { @('/S') }
                 $exeProc = Start-Process -FilePath $pkg -ArgumentList $exeArgs -Wait -PassThru -ErrorAction Stop
                 if ($exeProc.ExitCode -notin @(0, 3010)) {
                     throw "Instalator zakończył się kodem $($exeProc.ExitCode)."
@@ -205,16 +230,19 @@ try {
                 return "Zakończono proces $procName (PID $procId)."
             }
             'ServiceStart' {
+                if ([string]::IsNullOrWhiteSpace($target) -or $target -notmatch '^[a-zA-Z0-9_.$ -]{1,256}$') { throw 'Nieprawidłowa nazwa usługi.' }
                 Start-Service -Name $target -ErrorAction Stop
                 $svc = Get-Service -Name $target -ErrorAction Stop
                 return "Uruchomiono usługę $($svc.Name) (stan: $($svc.Status))."
             }
             'ServiceStop' {
+                if ([string]::IsNullOrWhiteSpace($target) -or $target -notmatch '^[a-zA-Z0-9_.$ -]{1,256}$') { throw 'Nieprawidłowa nazwa usługi.' }
                 Stop-Service -Name $target -Force -ErrorAction Stop
                 $svc = Get-Service -Name $target -ErrorAction Stop
                 return "Zatrzymano usługę $($svc.Name) (stan: $($svc.Status))."
             }
             'ServiceRestart' {
+                if ([string]::IsNullOrWhiteSpace($target) -or $target -notmatch '^[a-zA-Z0-9_.$ -]{1,256}$') { throw 'Nieprawidłowa nazwa usługi.' }
                 Restart-Service -Name $target -Force -ErrorAction Stop
                 $svc = Get-Service -Name $target -ErrorAction Stop
                 return "Zrestartowano usługę $($svc.Name) (stan: $($svc.Status))."

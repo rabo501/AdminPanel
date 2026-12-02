@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -12,9 +13,13 @@ namespace AdminPanel.Services;
 /// <summary>Szybkie akcje zdalne i głęboka diagnostyka stacji roboczych/serwerów.</summary>
 public sealed class WorkstationActionService
 {
-    private static readonly Regex SafeComputerName = new(
-        @"^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+    private static readonly HashSet<string> AllowedActions = new(StringComparer.Ordinal)
+    {
+        "Restart", "Shutdown", "GpUpdate", "ClearTempCache", "LogoffSession",
+        "KillProcess", "ServiceStart", "ServiceStop", "ServiceRestart", "TestConnectivity",
+        "SendMessage", "RestartPrintSpooler", "FlushDns", "GetGpResult",
+        "InstallPackage", "CleanOldUserProfiles", "CloseSmbOpenFile"
+    };
 
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
@@ -35,10 +40,79 @@ public sealed class WorkstationActionService
         _settings = settings;
     }
 
-    private static void ValidateHost(string computerName)
+    private static string ValidateHost(string computerName) => InputValidation.ValidateComputerName(computerName);
+
+    private static (string CleanReason, string CleanTargetId) ValidateActionInputs(string action, string reason, string targetId)
     {
-        if (string.IsNullOrWhiteSpace(computerName) || !SafeComputerName.IsMatch(computerName.Trim()))
-            throw new ArgumentException($"Nieprawidłowa nazwa komputera: {computerName}");
+        if (string.IsNullOrWhiteSpace(action) || !AllowedActions.Contains(action))
+            throw new ArgumentOutOfRangeException(nameof(action), "Niedozwolona akcja zdalna.");
+
+        var cleanReason = InputValidation.ValidateSingleLineText(reason, 500, nameof(reason));
+        var cleanTarget = (targetId ?? string.Empty).Trim();
+        if (InputValidation.ContainsControlChars(cleanTarget))
+            throw new ArgumentException("Parametr docelowy zawiera niedozwolone znaki sterujące.", nameof(targetId));
+
+        switch (action)
+        {
+            case "KillProcess":
+                if (!int.TryParse(cleanTarget, NumberStyles.None, CultureInfo.InvariantCulture, out var pid) || pid <= 0)
+                    throw new ArgumentException("Identyfikator procesu (PID) musi być dodatnią liczbą całkowitą.", nameof(targetId));
+                cleanTarget = pid.ToString(CultureInfo.InvariantCulture);
+                break;
+
+            case "CloseSmbOpenFile":
+                if (!ulong.TryParse(cleanTarget, NumberStyles.None, CultureInfo.InvariantCulture, out var fid))
+                    throw new ArgumentException("Identyfikator pliku SMB musi być liczbą całkowitą bez znaku.", nameof(targetId));
+                cleanTarget = fid.ToString(CultureInfo.InvariantCulture);
+                break;
+
+            case "LogoffSession":
+                if (!string.IsNullOrEmpty(cleanTarget))
+                {
+                    if (!int.TryParse(cleanTarget, NumberStyles.None, CultureInfo.InvariantCulture, out var sid) || sid < 0)
+                        throw new ArgumentException("Identyfikator sesji musi być nieujemną liczbą całkowitą.", nameof(targetId));
+                    cleanTarget = sid.ToString(CultureInfo.InvariantCulture);
+                }
+                break;
+
+            case "ServiceStart":
+            case "ServiceStop":
+            case "ServiceRestart":
+                cleanTarget = InputValidation.ValidateServiceName(cleanTarget, nameof(targetId));
+                break;
+
+            case "SendMessage":
+                if (string.IsNullOrWhiteSpace(cleanReason))
+                    throw new ArgumentException("Treść komunikatu nie może być pusta.", nameof(reason));
+                break;
+
+            case "InstallPackage":
+                if (string.IsNullOrWhiteSpace(cleanTarget))
+                    throw new ArgumentException("Podaj ścieżkę instalatora (.msi / .exe) lub identyfikator winget:NazwaPaczki.", nameof(targetId));
+                if (cleanTarget.StartsWith("winget:", StringComparison.OrdinalIgnoreCase))
+                {
+                    var wingetId = cleanTarget[7..].Trim();
+                    if (!InputValidation.SafeWingetIdRegex.IsMatch(wingetId))
+                        throw new ArgumentException("Identyfikator pakietu winget zawiera niedozwolone znaki.", nameof(targetId));
+                    cleanTarget = "winget:" + wingetId;
+                }
+                else
+                {
+                    if (!Path.IsPathFullyQualified(cleanTarget) ||
+                        (!cleanTarget.EndsWith(".msi", StringComparison.OrdinalIgnoreCase) &&
+                         !cleanTarget.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)))
+                    {
+                        throw new ArgumentException("Instalator musi mieć pełną ścieżkę lokalną lub UNC oraz rozszerzenie .msi lub .exe.", nameof(targetId));
+                    }
+                    if (cleanTarget.IndexOfAny(['"', ';', '|', '&', '`']) >= 0)
+                        throw new ArgumentException("Ścieżka instalatora zawiera niedozwolone znaki.", nameof(targetId));
+                }
+                if (cleanReason.IndexOfAny(['"', ';', '|', '&', '`', '$', '<', '>']) >= 0)
+                    throw new ArgumentException("Parametry instalatora zawierają niedozwolone znaki.", nameof(reason));
+                break;
+        }
+
+        return (cleanReason, cleanTarget);
     }
 
     public async Task<WorkstationActionResult> ExecuteActionAsync(
@@ -49,25 +123,25 @@ public sealed class WorkstationActionService
         string targetId = "",
         CancellationToken cancellationToken = default)
     {
-        ValidateHost(computerName);
-        var host = computerName.Trim();
+        var host = ValidateHost(computerName);
+        var (cleanReason, cleanTarget) = ValidateActionInputs(action, reason, targetId);
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Invoke-WorkstationAction.ps1");
 
         var args = new List<string>
         {
             "-ComputerName", host,
             "-Action", action,
-            "-DelaySeconds", Math.Clamp(delaySeconds, 5, 3600).ToString(CultureInfo.InvariantCulture)
+            "-DelaySeconds", Math.Clamp(delaySeconds, 5, 3650).ToString(CultureInfo.InvariantCulture)
         };
-        if (!string.IsNullOrWhiteSpace(reason))
+        if (!string.IsNullOrWhiteSpace(cleanReason))
         {
             args.Add("-Reason");
-            args.Add(reason.Trim());
+            args.Add(cleanReason);
         }
-        if (!string.IsNullOrWhiteSpace(targetId))
+        if (!string.IsNullOrWhiteSpace(cleanTarget))
         {
             args.Add("-TargetId");
-            args.Add(targetId.Trim());
+            args.Add(cleanTarget);
         }
 
         try
@@ -110,8 +184,7 @@ public sealed class WorkstationActionService
         string computerName,
         CancellationToken cancellationToken = default)
     {
-        ValidateHost(computerName);
-        var host = computerName.Trim();
+        var host = ValidateHost(computerName);
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-WorkstationDiagnostics.ps1");
 
         var result = await _powerShell.RunScriptFileAsync(scriptPath, ["-ComputerName", host], cancellationToken);
@@ -140,8 +213,7 @@ public sealed class WorkstationActionService
 
     public async Task<string> SendWakeOnLanAsync(string computerName, string? knownMacAddresses = null, CancellationToken cancellationToken = default)
     {
-        ValidateHost(computerName);
-        var host = computerName.Trim();
+        var host = ValidateHost(computerName);
         var macSource = string.IsNullOrWhiteSpace(knownMacAddresses)
             ? await _cache.GetMacAddressesAsync(host, cancellationToken)
             : knownMacAddresses;
@@ -177,51 +249,67 @@ public sealed class WorkstationActionService
 
     public async Task LaunchRemoteDesktopAsync(string computerName)
     {
-        ValidateHost(computerName);
-        var host = computerName.Trim();
-        var client = _settings.RemoteDesktopClientPath;
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = client,
-            Arguments = $"/v:{host}",
-            UseShellExecute = true
-        });
-        await _audit.WriteAsync("Uruchomienie sesji RDP", host, "Sukces", $"Klient: {client}", CancellationToken.None);
+        var host = ValidateHost(computerName);
+        var clientPath = InputValidation.ResolveRemoteDesktopExecutable(_settings.RemoteDesktopClientPath);
+        StartExternalTool(clientPath, [$"/v:{host}"], "klienta RDP");
+
+        await _audit.WriteAsync("Uruchomienie sesji RDP", host, "Sukces", $"Klient: {clientPath}", CancellationToken.None);
     }
 
     public async Task LaunchRemoteAssistanceAsync(string computerName)
     {
-        ValidateHost(computerName);
-        var host = computerName.Trim();
-
-        // Nie polegamy na wyszukiwaniu msra.exe przez PATH/ShellExecute.
-        // Sysnative pozwala 32-bitowemu procesowi dotrzeć do natywnego System32.
-        var windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
-        var systemDirectory = Environment.GetFolderPath(Environment.SpecialFolder.System);
-        var candidates = new List<string>();
-        if (Environment.Is64BitOperatingSystem && !Environment.Is64BitProcess)
-            candidates.Add(Path.Combine(windowsDirectory, "Sysnative", "msra.exe"));
-        candidates.Add(Path.Combine(systemDirectory, "msra.exe"));
-        candidates.Add(Path.Combine(windowsDirectory, "System32", "msra.exe"));
-
-        var msraPath = candidates.Distinct(StringComparer.OrdinalIgnoreCase).FirstOrDefault(File.Exists);
-        if (msraPath is null)
-        {
-            throw new FileNotFoundException(
-                "Nie znaleziono msra.exe w katalogu systemowym Windows. Sprawdź, czy składnik Pomoc zdalna jest dostępny i zainstalowany w tej wersji systemu.",
-                candidates.FirstOrDefault() ?? "msra.exe");
-        }
-
-        var process = Process.Start(new ProcessStartInfo
-        {
-            FileName = msraPath,
-            Arguments = $"/offerra {host}",
-            UseShellExecute = true,
-            WorkingDirectory = Path.GetDirectoryName(msraPath)!
-        });
-        if (process is null)
-            throw new InvalidOperationException($"System nie uruchomił procesu Pomocy zdalnej: {msraPath}");
+        var host = ValidateHost(computerName);
+        var msraPath = InputValidation.ResolveSystemExecutable("msra.exe");
+        StartExternalTool(msraPath, ["/offerra", host], "Pomocy zdalnej (MSRA)");
 
         await _audit.WriteAsync("Uruchomienie Pomocy zdalnej (MSRA)", host, "Sukces", $"Program: {msraPath}; argument: /offerra {host}", CancellationToken.None);
+    }
+
+    private static void StartExternalTool(string executablePath, IReadOnlyList<string> arguments, string toolLabel)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = executablePath,
+            UseShellExecute = false,
+            WorkingDirectory = Path.GetDirectoryName(executablePath)!
+        };
+        foreach (var arg in arguments)
+            startInfo.ArgumentList.Add(arg);
+
+        try
+        {
+            using var process = Process.Start(startInfo);
+            if (process is null)
+                throw new InvalidOperationException($"System nie uruchomił procesu {toolLabel}: {executablePath}");
+        }
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 740)
+        {
+            var elevatedStartInfo = new ProcessStartInfo
+            {
+                FileName = executablePath,
+                UseShellExecute = true,
+                Verb = "runas",
+                WorkingDirectory = Path.GetDirectoryName(executablePath)!
+            };
+            foreach (var arg in arguments)
+                elevatedStartInfo.ArgumentList.Add(arg);
+
+            try
+            {
+                using var elevatedProcess = Process.Start(elevatedStartInfo);
+                if (elevatedProcess is null)
+                    throw new InvalidOperationException($"System nie uruchomił procesu {toolLabel}: {executablePath}");
+            }
+            catch (Win32Exception canceledEx) when (canceledEx.NativeErrorCode == 1223)
+            {
+                throw new InvalidOperationException($"Uruchomienie {toolLabel} zostało anulowane w oknie kontroli konta użytkownika (UAC).", canceledEx);
+            }
+            catch (Win32Exception elevationEx) when (elevationEx.NativeErrorCode == 740)
+            {
+                throw new InvalidOperationException(
+                    $"System Windows wymaga podniesienia uprawnień dla „{executablePath}” (błąd 740). Uruchom AdminPanel bezpośrednio jako administrator albo sprawdź zasady UAC / zgodności aplikacji (RUNASADMIN) dla tego pliku.",
+                    elevationEx);
+            }
+        }
     }
 }

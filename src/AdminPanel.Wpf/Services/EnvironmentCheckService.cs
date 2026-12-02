@@ -32,14 +32,20 @@ public sealed class EnvironmentCheckService
         var scriptsDirectory = Path.Combine(AppContext.BaseDirectory, "Scripts");
         var requiredScripts = new[]
         {
-            "Get-ADComputers.ps1", "Get-ADUsers.ps1", "Get-ADGroups.ps1", "Set-ADUserManagement.ps1",
-            "Set-ADUserProperties.ps1", "New-ADUser.ps1", "Get-WorkstationInventory.ps1",
+            "Get-ADComputers.ps1", "Set-ADComputerManagement.ps1",
+            "Get-ADUsers.ps1", "Get-ADGroups.ps1", "Get-ADGroupMembers.ps1",
+            "Set-ADUserManagement.ps1", "Set-ADUserProperties.ps1", "New-ADUser.ps1",
+            "Invoke-ADUserOffboarding.ps1",
+            "Get-WorkstationInventory.ps1", "Get-WorkstationDiagnostics.ps1", "Invoke-WorkstationAction.ps1",
             "Get-WindowsUpdates.ps1", "Install-WindowsUpdates.ps1", "Invoke-WindowsUpdateLocalTask.ps1",
-            "Get-WorkstationMonitoring.ps1", "Get-ADGpoInventory.ps1", "Get-ADGpoReport.ps1", "Get-ADSecurityAudit.ps1", "Get-ADLapsStatus.ps1", "Get-ADLapsPassword.ps1"
+            "Get-WorkstationMonitoring.ps1",
+            "Get-ServerHealth.ps1", "Get-DomainControllersHealth.ps1", "Invoke-ServerMaintenancePrePost.ps1",
+            "Get-ADGpoInventory.ps1", "Get-ADGpoReport.ps1",
+            "Get-ADSecurityAudit.ps1", "Get-ADLapsStatus.ps1", "Get-ADLapsPassword.ps1"
         };
         var missingScripts = requiredScripts.Where(name => !File.Exists(Path.Combine(scriptsDirectory, name))).ToArray();
         items.Add(new("Skrypty administracyjne", missingScripts.Length == 0 ? "OK" : "Brak",
-            missingScripts.Length == 0 ? $"Znaleziono wszystkie {requiredScripts.Length} wymagane skrypty." :
+            missingScripts.Length == 0 ? $"Znaleziono wszystkie {requiredScripts.Length} wymaganych skryptów." :
                 "Brak plików: " + string.Join(", ", missingScripts), true));
 
         if (!File.Exists(windowsPowerShell))
@@ -82,7 +88,7 @@ public sealed class EnvironmentCheckService
                 }
                 $remoteWinrm = 'NIE SPRAWDZONO'
                 try {
-                    $dcName = '__CONFIGURED_DC__'
+                    $dcName = $env:ADMINPANEL_DC
                     if ([string]::IsNullOrWhiteSpace($dcName)) {
                         $dc = Get-ADDomainController -Discover -Service PrimaryDC -ErrorAction Stop
                         # HostName może być zwrócone jako ADPropertyValueCollection.
@@ -102,7 +108,7 @@ public sealed class EnvironmentCheckService
                     $remoteWinrm = 'OK: ' + $dcName
                 } catch { $remoteWinrm = 'BRAK: ' + $_.Exception.Message }
                 $executionPolicy = (Get-ExecutionPolicy).ToString()
-                $scriptDir = '__SCRIPT_DIR__'
+                $scriptDir = $env:ADMINPANEL_SCRIPT_DIR
                 $motwFiles = @()
                 try {
                     $motwFiles = @(Get-ChildItem -LiteralPath $scriptDir -Filter '*.ps1' -File -ErrorAction Stop |
@@ -112,10 +118,8 @@ public sealed class EnvironmentCheckService
                 $motwText = if ($motwFiles.Count -gt 0) { $motwFiles -join '; ' } else { 'BRAK' }
                 [pscustomobject]@{ PowerShellVersion=$PSVersionTable.PSVersion.ToString(); ADModule=$ad; LapsModule=$lapsModule; WinRM=$winrm; Domain=$domain; Cim=$cim; RemoteWinRM=$remoteWinrm; ExecutionPolicy=$executionPolicy; MarkOfTheWeb=$motwText; GroupPolicyModule=$gpModule } | ConvertTo-Json -Compress
                 """;
-            var configuredDc = (_configuration["ActiveDirectory:DomainController"] ?? string.Empty).Replace("'", "''", StringComparison.Ordinal);
-            script = script.Replace("__CONFIGURED_DC__", configuredDc, StringComparison.Ordinal);
-            var scriptDirectory = Path.Combine(AppContext.BaseDirectory, "Scripts").Replace("'", "''", StringComparison.Ordinal);
-            script = script.Replace("__SCRIPT_DIR__", scriptDirectory, StringComparison.Ordinal);
+            var configuredDc = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
+            var scriptDirectory = Path.Combine(AppContext.BaseDirectory, "Scripts");
             var start = new ProcessStartInfo
             {
                 FileName = windowsPowerShell,
@@ -126,6 +130,8 @@ public sealed class EnvironmentCheckService
                 StandardOutputEncoding = Encoding.UTF8,
                 StandardErrorEncoding = Encoding.UTF8
             };
+            start.EnvironmentVariables["ADMINPANEL_DC"] = configuredDc;
+            start.EnvironmentVariables["ADMINPANEL_SCRIPT_DIR"] = scriptDirectory;
             start.ArgumentList.Add("-NoLogo");
             start.ArgumentList.Add("-NoProfile");
             start.ArgumentList.Add("-NonInteractive");
@@ -189,7 +195,7 @@ public sealed class EnvironmentCheckService
                 markOfTheWeb == "BRAK" ? "Nie wykryto znaczników Zone.Identifier w skryptach aplikacji." :
                     $"Wykryto znaczniki Zone.Identifier: {markOfTheWeb}. Przy RemoteSigned mogą blokować uruchomienie skryptów; należy usunąć znacznik wyłącznie po zweryfikowaniu pochodzenia plików i zgodnie z polityką organizacji.", true));
             items.Add(new("WinRM", winrm.StartsWith("OK", StringComparison.Ordinal) ? "OK" : "Ostrzeżenie",
-                winrm.StartsWith("OK", StringComparison.Ordinal)
+                winrm.StartsWith("OK: ", StringComparison.Ordinal) && winrm.Length > 4
                     ? $"Usługa WinRM jest zainstalowana (stan: {winrm[4..]}). Do zdalnych operacji wymagany jest również poprawnie skonfigurowany WinRM na stacjach docelowych."
                     : winrm, true));
             items.Add(new("Członkostwo w domenie", domain.StartsWith("TAK", StringComparison.Ordinal) ? "OK" : "Ostrzeżenie",

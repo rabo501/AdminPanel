@@ -39,15 +39,16 @@ public sealed class ActiveDirectoryUserService
     public async Task<IReadOnlyList<AdGroup>> SearchGroupsAsync(string searchText, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(searchText);
+        var cleanSearch = InputValidation.ValidateSingleLineText(searchText, 256, nameof(searchText));
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADGroups.ps1");
-        var arguments = new List<string> { "-SearchText", searchText.Trim() };
-        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        var arguments = new List<string> { "-SearchText", cleanSearch };
+        var domainController = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
         if (!string.IsNullOrWhiteSpace(domainController))
         {
             arguments.Add("-DomainController");
             arguments.Add(domainController);
         }
-        var searchBase = _configuration["ActiveDirectory:SearchBase"]?.Trim();
+        var searchBase = InputValidation.ValidateOptionalDistinguishedName(_configuration["ActiveDirectory:SearchBase"], "SearchBase");
         if (!string.IsNullOrWhiteSpace(searchBase))
         {
             arguments.Add("-SearchBase");
@@ -85,16 +86,14 @@ public sealed class ActiveDirectoryUserService
         CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        ArgumentException.ThrowIfNullOrWhiteSpace(samAccountName);
-        ArgumentException.ThrowIfNullOrWhiteSpace(targetOu);
-        if (!System.Text.RegularExpressions.Regex.IsMatch(samAccountName, @"^[a-zA-Z0-9._-]{1,20}$"))
-            throw new ArgumentException("Login musi mieć 1–20 znaków: litery, cyfry, kropka, podkreślenie lub łącznik.");
-        if (!targetOu.StartsWith("OU=", StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("Wybierz prawidłową jednostkę OU.");
+        var cleanSam = InputValidation.ValidateSamAccountName(samAccountName, nameof(samAccountName));
+        var cleanOu = InputValidation.ValidateDistinguishedName(targetOu, nameof(targetOu), requireOuPrefix: true);
+        if (!string.IsNullOrWhiteSpace(templateIdentity))
+            InputValidation.ValidateSamAccountName(templateIdentity, nameof(templateIdentity));
 
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "New-ADUser.ps1");
         var arguments = new List<string>();
-        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        var domainController = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
         if (!string.IsNullOrWhiteSpace(domainController))
         {
             arguments.Add("-DomainController");
@@ -180,24 +179,24 @@ public sealed class ActiveDirectoryUserService
         SecureString? newPassword = null,
         CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(samAccountName);
+        var cleanSam = InputValidation.ValidateSamAccountName(samAccountName, nameof(samAccountName));
 
         var allowedActions = new[] { "ResetPassword", "Unlock", "Enable", "Disable", "Move" };
         if (!allowedActions.Contains(action, StringComparer.Ordinal))
             throw new ArgumentOutOfRangeException(nameof(action), "Niedozwolona operacja na koncie AD.");
 
-        if (action == "Move" &&
-            (string.IsNullOrWhiteSpace(targetOu) ||
-             !targetOu.StartsWith("OU=", StringComparison.OrdinalIgnoreCase) ||
-             !targetOu.Contains(",DC=", StringComparison.OrdinalIgnoreCase)))
+        string? validatedOu = null;
+        if (action == "Move")
         {
-            throw new ArgumentException("Nieprawidłowy identyfikator docelowej jednostki OU.", nameof(targetOu));
+            validatedOu = InputValidation.ValidateDistinguishedName(targetOu, nameof(targetOu), requireOuPrefix: true);
+            if (!validatedOu.Contains(",DC=", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Nieprawidłowy identyfikator docelowej jednostki OU.", nameof(targetOu));
         }
 
         if (action == "ResetPassword" && (newPassword is null || newPassword.Length < 1))
             throw new ArgumentException("Wprowadź nowe hasło.", nameof(newPassword));
 
-        return ExecuteCoreAsync(action, samAccountName, targetOu, newPassword, cancellationToken);
+        return ExecuteCoreAsync(action, cleanSam, validatedOu, newPassword, cancellationToken);
     }
 
     private async Task ExecuteCoreAsync(
@@ -219,7 +218,7 @@ public sealed class ActiveDirectoryUserService
             arguments.Add(targetOu);
         }
 
-        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        var domainController = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
         if (!string.IsNullOrWhiteSpace(domainController))
         {
             arguments.Add("-DomainController");
@@ -230,23 +229,20 @@ public sealed class ActiveDirectoryUserService
         if (action == "ResetPassword")
         {
             var passwordPointer = IntPtr.Zero;
+            var charBuffer = new char[newPassword!.Length];
+            byte[]? passwordBytes = null;
             try
             {
-                passwordPointer = Marshal.SecureStringToGlobalAllocUnicode(newPassword!);
-                var plainPassword = Marshal.PtrToStringUni(passwordPointer) ?? string.Empty;
-                var passwordBytes = Encoding.UTF8.GetBytes(plainPassword);
-                try
-                {
-                    standardInput = JsonSerializer.Serialize(new { PasswordBase64 = Convert.ToBase64String(passwordBytes) });
-                }
-                finally
-                {
-                    CryptographicOperations.ZeroMemory(passwordBytes);
-                    plainPassword = string.Empty;
-                }
+                passwordPointer = Marshal.SecureStringToGlobalAllocUnicode(newPassword);
+                Marshal.Copy(passwordPointer, charBuffer, 0, charBuffer.Length);
+                passwordBytes = Encoding.UTF8.GetBytes(charBuffer);
+                standardInput = JsonSerializer.Serialize(new { PasswordBase64 = Convert.ToBase64String(passwordBytes) });
             }
             finally
             {
+                Array.Clear(charBuffer, 0, charBuffer.Length);
+                if (passwordBytes is not null)
+                    CryptographicOperations.ZeroMemory(passwordBytes);
                 if (passwordPointer != IntPtr.Zero)
                     Marshal.ZeroFreeGlobalAllocUnicode(passwordPointer);
             }
@@ -302,7 +298,7 @@ public sealed class ActiveDirectoryUserService
         IReadOnlyDictionary<string, string?> payload,
         CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(samAccountName);
+        var cleanSam = InputValidation.ValidateSamAccountName(samAccountName, nameof(samAccountName));
         var allowed = new HashSet<string>(StringComparer.Ordinal)
         {
             "SetProperties", "AddToGroup", "RemoveFromGroup", "SetExpiration",
@@ -316,9 +312,9 @@ public sealed class ActiveDirectoryUserService
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts",
             isPropertyUpdate ? "Set-ADUserProperties.ps1" : "Set-ADUserManagement.ps1");
         var arguments = isPropertyUpdate
-            ? new List<string> { "-Identity", samAccountName }
-            : new List<string> { "-Action", action, "-Identity", samAccountName };
-        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
+            ? new List<string> { "-Identity", cleanSam }
+            : new List<string> { "-Action", action, "-Identity", cleanSam };
+        var domainController = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
         if (!string.IsNullOrWhiteSpace(domainController))
         {
             arguments.Add("-DomainController");
@@ -365,8 +361,8 @@ public sealed class ActiveDirectoryUserService
     private List<string> GetDirectoryArguments()
     {
         var arguments = new List<string>();
-        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
-        var searchBase = _configuration["ActiveDirectory:SearchBase"]?.Trim();
+        var domainController = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
+        var searchBase = InputValidation.ValidateOptionalDistinguishedName(_configuration["ActiveDirectory:SearchBase"], "SearchBase");
 
         if (!string.IsNullOrWhiteSpace(domainController))
         {
@@ -405,11 +401,12 @@ public sealed class ActiveDirectoryUserService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        ArgumentException.ThrowIfNullOrWhiteSpace(request.SamAccountName);
+        var cleanSam = InputValidation.ValidateSamAccountName(request.SamAccountName, nameof(request));
+        var validatedOu = InputValidation.ValidateOptionalDistinguishedName(request.TargetOu, nameof(request), requireOuPrefix: true);
 
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Invoke-ADUserOffboarding.ps1");
-        var arguments = new List<string> { "-Identity", request.SamAccountName.Trim() };
-        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        var arguments = new List<string> { "-Identity", cleanSam };
+        var domainController = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
         if (!string.IsNullOrWhiteSpace(domainController))
         {
             arguments.Add("-DomainController");
@@ -422,8 +419,8 @@ public sealed class ActiveDirectoryUserService
             request.ScramblePassword,
             request.RemoveFromAllGroups,
             request.HideFromAddressList,
-            request.TargetOu,
-            request.DescriptionNote
+            TargetOu = validatedOu,
+            DescriptionNote = InputValidation.ValidateSingleLineText(request.DescriptionNote, 500, nameof(request))
         });
 
         try
@@ -479,13 +476,16 @@ public sealed class ActiveDirectoryUserService
         bool recursive,
         CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(groupIdentity);
+        var cleanIdentity = InputValidation.ValidateSingleLineText(groupIdentity, 512, nameof(groupIdentity));
+        if (string.IsNullOrWhiteSpace(cleanIdentity))
+            throw new ArgumentException("Identyfikator grupy nie może być pusty.", nameof(groupIdentity));
+
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADGroupMembers.ps1");
-        var arguments = new List<string> { "-Identity", groupIdentity.Trim() };
+        var arguments = new List<string> { "-Identity", cleanIdentity };
         if (recursive)
             arguments.Add("-Recursive");
 
-        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        var domainController = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
         if (!string.IsNullOrWhiteSpace(domainController))
         {
             arguments.Add("-DomainController");

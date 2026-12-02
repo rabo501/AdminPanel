@@ -59,14 +59,14 @@ public sealed class DirectorySecurityService
 
     public async Task<LapsPasswordResult> RevealLapsPasswordAsync(string computerName, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(computerName);
+        var host = InputValidation.ValidateComputerName(computerName, nameof(computerName));
         // Rejestrujemy próbę przed odczytem sekretu. W audycie nie zapisujemy hasła.
-        await _audit.WriteAsync("Odczyt hasła LAPS – próba", computerName, "Ostrzeżenie",
+        await _audit.WriteAsync("Odczyt hasła LAPS – próba", host, "Ostrzeżenie",
             "Administrator zażądał jawnego odczytu hasła. Sekret nie jest zapisywany w audycie.");
         try
         {
             var path = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADLapsPassword.ps1");
-            var args = new List<string> { "-Identity", computerName.Trim() };
+            var args = new List<string> { "-Identity", host };
             AddDomainController(args);
             var result = await _powerShell.RunScriptFileAsync(path, args, cancellationToken);
             if (!result.Success)
@@ -92,13 +92,13 @@ public sealed class DirectorySecurityService
     private void AddDirectoryArgs(List<string> args)
     {
         AddDomainController(args);
-        var searchBase = _configuration["ActiveDirectory:SearchBase"]?.Trim();
+        var searchBase = InputValidation.ValidateOptionalDistinguishedName(_configuration["ActiveDirectory:SearchBase"], "SearchBase");
         if (!string.IsNullOrWhiteSpace(searchBase)) { args.Add("-SearchBase"); args.Add(searchBase); }
     }
 
     private void AddDomainController(List<string> args)
     {
-        var dc = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        var dc = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
         if (!string.IsNullOrWhiteSpace(dc)) { args.Add("-DomainController"); args.Add(dc); }
     }
 
