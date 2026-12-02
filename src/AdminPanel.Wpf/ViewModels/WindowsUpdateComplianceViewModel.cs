@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -92,14 +93,14 @@ public partial class WindowsUpdateComplianceViewModel : ObservableObject
             FileName = $"AdminPanel_Zgodnosc_WindowsUpdate_{DateTime.Now:yyyyMMdd_HHmm}.csv"
         };
         if (dialog.ShowDialog() != true) return;
-        static string Csv(string? value) => "\"" + (value ?? string.Empty).Replace("\"", "\"\"") + "\"";
+        static string Csv(string? value) => "\\\"" + (value ?? string.Empty).Replace("\\\"", "\\\"\\\"") + "\\\"";
         var lines = new List<string> { "Komputer;Status skanu;Oczekujące aktualizacje;Weryfikacja restartu;Wymagany restart;Czas skanu;Szczegóły" };
         lines.AddRange(Computers.Select(x => string.Join(";", Csv(x.ComputerName), Csv(x.ScanStatus),
             x.PendingUpdates.ToString(System.Globalization.CultureInfo.InvariantCulture), Csv(x.RebootCheckSucceeded ? "Sprawdzono" : "Niepotwierdzono"),
             Csv(x.RebootPending ? "Tak" : "Nie"), Csv(x.ScannedAt), Csv(x.Details))));
         try
         {
-            await File.WriteAllTextAsync(dialog.FileName, "\uFEFF" + string.Join(Environment.NewLine, lines), System.Text.Encoding.UTF8);
+            await File.WriteAllTextAsync(dialog.FileName, "\\uFEFF" + string.Join(Environment.NewLine, lines), System.Text.Encoding.UTF8);
             StatusText = "Raport zapisano: " + dialog.FileName;
         }
         catch (Exception ex) { StatusText = "Eksport nie powiódł się: " + ex.Message; }
