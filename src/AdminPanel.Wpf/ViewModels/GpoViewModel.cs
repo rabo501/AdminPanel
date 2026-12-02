@@ -50,7 +50,10 @@ public partial class GpoViewModel : ObservableObject
                 var id = Guid.TryParse(x.Id, out var gpoId) ? gpoId.ToString("D") : x.Id.Trim('{', '}');
                 return !linkedIds.Contains(id);
             });
-            DomainText = $"Domena: {snapshot.Domain} • kontroler: {snapshot.DomainController} • odczyt: {DateTime.TryParse(snapshot.GeneratedAt, out var dt) ? dt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : snapshot.GeneratedAt}";
+            var generatedAt = DateTime.TryParse(snapshot.GeneratedAt, out var dt)
+                ? dt.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
+                : snapshot.GeneratedAt;
+            DomainText = $"Domena: {snapshot.Domain} • kontroler: {snapshot.DomainController} • odczyt: {generatedAt}";
             StatusText = $"Odczytano {GpoCount} zasad i {LinkCount} powiązań. {Warnings.Count} ostrzeżeń.";
         }
         catch (Exception ex) { StatusText = "Nie udało się odczytać GPO: " + ex.Message; }
