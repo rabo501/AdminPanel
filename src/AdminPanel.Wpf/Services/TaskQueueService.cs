@@ -167,24 +167,45 @@ public sealed class TaskQueueService
                 continue;
             }
 
-            await SetStatusAsync(entry.Id, "W trakcie", "Rozpoczęto wykonywanie zadania.", 1, true, false);
+            if (!await TrySetStatusAsync(entry.Id, "W trakcie", "Rozpoczęto wykonywanie zadania.", 1, true, false))
+            {
+                entry.Completion.TrySetException(new InvalidOperationException("Nie udało się zapisać stanu rozpoczęcia zadania."));
+                continue;
+            }
             try
             {
                 await entry.Action(entry.Id, stopToken);
-                await SetStatusAsync(entry.Id, "Zakończono", "Zadanie zakończone.", 100, false, true);
+                await TrySetStatusAsync(entry.Id, "Zakończono", "Zadanie zakończone.", 100, false, true);
                 entry.Completion.TrySetResult(true);
             }
             catch (OperationCanceledException)
             {
-                await SetStatusAsync(entry.Id, "Anulowano", "Zadanie zostało anulowane.", 0, false, true);
+                await TrySetStatusAsync(entry.Id, "Anulowano", "Zadanie zostało anulowane.", 0, false, true);
                 entry.Completion.TrySetCanceled();
             }
             catch (Exception ex)
             {
-                await SetStatusAsync(entry.Id, "Błąd", ex.Message, 0, false, true);
+                await TrySetStatusAsync(entry.Id, "Błąd", ex.Message, 0, false, true);
                 entry.Completion.TrySetException(ex);
-                await _audit.WriteAsync("Błąd zadania w kolejce", entry.Id.ToString(), "Błąd", ex.ToString(), CancellationToken.None);
+                try
+                {
+                    await _audit.WriteAsync("Błąd zadania w kolejce", entry.Id.ToString(), "Błąd", ex.ToString(), CancellationToken.None);
+                }
+                catch { }
             }
+        }
+    }
+
+    private async Task<bool> TrySetStatusAsync(long id, string status, string message, int progress, bool setStarted, bool setCompleted)
+    {
+        try
+        {
+            await SetStatusAsync(id, status, message, progress, setStarted, setCompleted);
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 

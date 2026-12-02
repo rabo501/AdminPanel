@@ -2,11 +2,12 @@ namespace AdminPanel.Models;
 
 public sealed class SecurityAuditSnapshot
 {
+    private readonly List<SecurityFinding> _findings = [];
     public string Domain { get; init; } = string.Empty;
     public string DomainController { get; init; } = string.Empty;
     public DateTime ScannedAt { get; init; }
     public int InactiveDays { get; init; }
-    public List<SecurityFinding> Findings { get; init; } = [];
+    public List<SecurityFinding> Findings { get => _findings; init => _findings = value ?? []; }
     public int CriticalCount => Findings.Count(x => x.Severity == "Krytyczny");
     public int HighCount => Findings.Count(x => x.Severity == "Wysoki");
     public int MediumCount => Findings.Count(x => x.Severity == "Średni");
@@ -23,7 +24,8 @@ public sealed class SecurityFinding
 
 public sealed class LapsStatusSnapshot
 {
-    public List<LapsComputerStatus> Computers { get; init; } = [];
+    private readonly List<LapsComputerStatus> _computers = [];
+    public List<LapsComputerStatus> Computers { get => _computers; init => _computers = value ?? []; }
     public DateTime ScannedAt { get; init; }
 }
 

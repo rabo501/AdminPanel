@@ -21,11 +21,12 @@ try {
         $totalGb = [math]::Round([double]$os.TotalVisibleMemorySize / 1MB, 2)
         $freeGb = [math]::Round([double]$os.FreePhysicalMemory / 1MB, 2)
         $disks = @(Get-CimInstance -ClassName Win32_LogicalDisk -Filter 'DriveType=3' -ErrorAction Stop | ForEach-Object {
-            $pct = if ($_.Size -gt 0) { [math]::Round(([double]$_.FreeSpace / [double]$_.Size) * 100, 1) } else { 0 }
+            $hasSize = $null -ne $_.Size -and [double]$_.Size -gt 0 -and $null -ne $_.FreeSpace
+            $pct = if ($hasSize) { [math]::Round(([double]$_.FreeSpace / [double]$_.Size) * 100, 1) } else { 0 }
             [pscustomobject]@{
                 DeviceId = [string]$_.DeviceID
-                SizeGb = [math]::Round([double]$_.Size / 1GB, 1)
-                FreeGb = [math]::Round([double]$_.FreeSpace / 1GB, 1)
+                SizeGb = if ($null -ne $_.Size) { [math]::Round([double]$_.Size / 1GB, 1) } else { 0 }
+                FreeGb = if ($null -ne $_.FreeSpace) { [math]::Round([double]$_.FreeSpace / 1GB, 1) } else { 0 }
                 FreePercent = $pct
                 IsWarning = ($pct -lt $threshold)
             }

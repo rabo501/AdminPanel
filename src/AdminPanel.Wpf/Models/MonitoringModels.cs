@@ -2,6 +2,9 @@ namespace AdminPanel.Models;
 
 public sealed class WorkstationMonitoringResult
 {
+    private readonly List<DiskMonitoringInfo> _disks = [];
+    private readonly List<ServiceMonitoringInfo> _services = [];
+
     public string ComputerName { get; init; } = string.Empty;
     public bool Success { get; init; }
     public string Status { get; init; } = "Nieznany";
@@ -10,8 +13,8 @@ public sealed class WorkstationMonitoringResult
     public double MemoryTotalGb { get; init; }
     public double MemoryFreeGb { get; init; }
     public double MemoryUsedPercent => MemoryTotalGb <= 0 ? 0 : Math.Clamp((MemoryTotalGb - MemoryFreeGb) / MemoryTotalGb * 100, 0, 100);
-    public List<DiskMonitoringInfo> Disks { get; init; } = [];
-    public List<ServiceMonitoringInfo> Services { get; init; } = [];
+    public List<DiskMonitoringInfo> Disks { get => _disks; init => _disks = value ?? []; }
+    public List<ServiceMonitoringInfo> Services { get => _services; init => _services = value ?? []; }
     public int CriticalEvents24h { get; init; }
     public string ErrorMessage { get; init; } = string.Empty;
     public bool HasWarning => !Success || CpuLoadPercent >= 90 || MemoryUsedPercent >= 90 || CriticalEvents24h > 0 || Disks.Any(x => x.IsWarning) || Services.Any(x => x.IsWarning);

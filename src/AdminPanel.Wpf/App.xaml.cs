@@ -1,4 +1,6 @@
+using System.IO;
 using System.Windows;
+using System.Windows.Threading;
 using AdminPanel.Services;
 using AdminPanel.ViewModels;
 using AdminPanel.Views;
@@ -15,6 +17,9 @@ public partial class App : Application
 
     private async void Application_Startup(object sender, StartupEventArgs e)
     {
+        DispatcherUnhandledException += OnDispatcherUnhandledException;
+        TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+
         try
         {
             _host = Host.CreateDefaultBuilder()
@@ -140,5 +145,37 @@ public partial class App : Application
                 _host.Dispose();
             }
         }
+    }
+
+    private static void WriteCrashLog(string source, Exception exception)
+    {
+        try
+        {
+            var dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "AdminPanel");
+            Directory.CreateDirectory(dir);
+            var logPath = Path.Combine(dir, "crash.log");
+            var entry = $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] [{source}] {exception}{Environment.NewLine}{new string('-', 60)}{Environment.NewLine}";
+            File.AppendAllText(logPath, entry);
+        }
+        catch { }
+    }
+
+    private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
+    {
+        WriteCrashLog("Dispatcher", e.Exception);
+        MessageBox.Show(
+            $"Wystąpił nieoczekiwany błąd interfejsu:\n\n{e.Exception.Message}\n\nSzczegóły zapisano w %LOCALAPPDATA%\\AdminPanel\\crash.log.",
+            "Błąd aplikacji AdminPanel",
+            MessageBoxButton.OK,
+            MessageBoxImage.Error);
+        e.Handled = true;
+    }
+
+    private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
+    {
+        WriteCrashLog("UnobservedTask", e.Exception);
+        e.SetObserved();
     }
 }
