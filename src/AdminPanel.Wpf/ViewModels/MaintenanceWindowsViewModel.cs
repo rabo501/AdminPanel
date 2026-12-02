@@ -64,10 +64,11 @@ public partial class MaintenanceWindowsViewModel : ObservableObject
         try
         {
             await _service.SaveAsync(SelectedWindow);
+            var savedId = SelectedWindow.Id;
             var refreshed = await _service.GetAllAsync();
             Windows.Clear();
             foreach (var item in refreshed) Windows.Add(item);
-            SelectedWindow = Windows.FirstOrDefault(x => x.Id == SelectedWindow?.Id) ?? Windows.LastOrDefault();
+            SelectedWindow = Windows.FirstOrDefault(x => x.Id == savedId) ?? Windows.LastOrDefault();
             StatusText = "Okno serwisowe zostało zapisane w lokalnej bazie AdminPanel.";
         }
         catch (Exception ex) { StatusText = $"Nie udało się zapisać okna: {ex.Message}"; }

@@ -1,3 +1,5 @@
+using AdminPanel.Services;
+
 namespace AdminPanel.Models;
 
 public sealed class AdUser
@@ -51,14 +53,9 @@ public sealed class AdUser
             ? parsed.ToLocalTime().ToString("dd.MM.yyyy HH:mm")
             : value;
     }
-    public string OrganizationalUnit
-    {
-        get
-        {
-            var parts = DistinguishedName.Split(',');
-            return string.Join(",", parts.Where(x => x.StartsWith("OU=", StringComparison.OrdinalIgnoreCase)));
-        }
-    }
+    public string OrganizationalUnit => InputValidation.ExtractOuPathDisplay(DistinguishedName);
+
+    public string ParentDistinguishedName => InputValidation.GetParentDistinguishedName(DistinguishedName);
 }
 
 public sealed class AdOrganizationalUnit

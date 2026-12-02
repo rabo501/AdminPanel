@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using AdminPanel.Models;
+using AdminPanel.Services;
 using AdminPanel.ViewModels;
 using Microsoft.Win32;
 
@@ -102,7 +103,7 @@ public partial class AdGroupExplorerWindow : Window
         if (dialog.ShowDialog(this) != true)
             return;
 
-        static string Csv(string? v) => "\"" + (v ?? string.Empty).Replace("\"", "\"\"") + "\"";
+        static string Csv(string? v) => InputValidation.CsvEscape(v);
         var sb = new StringBuilder();
         sb.AppendLine("Grupa,Nazwa,Login,Typ,Stan,Email,DistinguishedName");
         foreach (var m in _currentResult.Members)

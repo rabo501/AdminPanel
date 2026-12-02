@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
     [string]$DomainController
 )
@@ -19,6 +19,20 @@ try {
 
     foreach ($dc in $dcs) {
         $hostName = [string]$dc.HostName
+        if ([string]::IsNullOrWhiteSpace($hostName) -or $hostName -notmatch '^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$') {
+            $results += [pscustomobject]@{
+                Name = [string]$dc.Name
+                HostName = $hostName
+                Site = [string]$dc.Site
+                IpAddress = [string]$dc.IPv4Address
+                IsGlobalCatalog = [bool]$dc.IsGlobalCatalog
+                ReplicationStatus = 'Błąd walidacji'
+                TimeStatus = 'Pominięto'
+                CoreServicesStatus = 'Pominięto'
+                Details = 'Nieprawidłowa nazwa hosta kontrolera domeny.'
+            }
+            continue
+        }
         $replStatus = 'OK'
         $replDetails = 'Brak błędów replikacji'
         try {

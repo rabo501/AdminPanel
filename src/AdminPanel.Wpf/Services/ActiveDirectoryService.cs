@@ -8,6 +8,11 @@ namespace AdminPanel.Services;
 /// <summary>Odczyt i zarządzanie obiektami komputerów Active Directory.</summary>
 public sealed class ActiveDirectoryService
 {
+    private static readonly HashSet<string> AllowedComputerActions = new(StringComparer.Ordinal)
+    {
+        "Enable", "Disable", "Move"
+    };
+
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
     private readonly PowerShellRunner _powerShell;
@@ -27,8 +32,8 @@ public sealed class ActiveDirectoryService
     public async Task<AdDirectorySnapshot> GetComputersAsync(CancellationToken cancellationToken = default)
     {
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADComputers.ps1");
-        var domainController = _configuration["ActiveDirectory:DomainController"]?.Trim() ?? string.Empty;
-        var searchBase = _configuration["ActiveDirectory:SearchBase"]?.Trim() ?? string.Empty;
+        var domainController = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
+        var searchBase = InputValidation.ValidateOptionalDistinguishedName(_configuration["ActiveDirectory:SearchBase"], "SearchBase");
 
         var arguments = new List<string>();
         if (!string.IsNullOrWhiteSpace(domainController))
@@ -84,16 +89,23 @@ public sealed class ActiveDirectoryService
         string? targetOu = null,
         CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(computerName);
+        if (string.IsNullOrWhiteSpace(action) || !AllowedComputerActions.Contains(action))
+            throw new ArgumentOutOfRangeException(nameof(action), "Niedozwolona operacja na komputerze AD.");
+
+        var identity = InputValidation.ValidateComputerName(computerName, nameof(computerName));
+        var validatedOu = action == "Move"
+            ? InputValidation.ValidateDistinguishedName(targetOu, nameof(targetOu), requireOuPrefix: true)
+            : InputValidation.ValidateOptionalDistinguishedName(targetOu, nameof(targetOu), requireOuPrefix: true);
+
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Set-ADComputerManagement.ps1");
-        var args = new List<string> { "-Action", action, "-Identity", computerName.Trim() };
-        if (!string.IsNullOrWhiteSpace(targetOu))
+        var args = new List<string> { "-Action", action, "-Identity", identity };
+        if (!string.IsNullOrWhiteSpace(validatedOu))
         {
             args.Add("-TargetOu");
-            args.Add(targetOu.Trim());
+            args.Add(validatedOu);
         }
 
-        var dc = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        var dc = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
         if (!string.IsNullOrWhiteSpace(dc))
         {
             args.Add("-DomainController");
@@ -114,22 +126,22 @@ public sealed class ActiveDirectoryService
             var parsed = JsonSerializer.Deserialize<AdComputerActionResponse>(result.StandardOutput, JsonOptions)
                 ?? throw new InvalidOperationException("Nie udało się potwierdzić operacji AD.");
 
-            await _audit.WriteAsync($"AD Komputer – {action}", computerName, "Sukces", parsed.Message, CancellationToken.None);
+            await _audit.WriteAsync($"AD Komputer – {action}", identity, "Sukces", parsed.Message, CancellationToken.None);
             return parsed.Message;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            await _audit.WriteAsync($"AD Komputer – {action}", computerName, "Błąd", ex.Message, CancellationToken.None);
+            await _audit.WriteAsync($"AD Komputer – {action}", identity, "Błąd", ex.Message, CancellationToken.None);
             throw;
         }
     }
 
     public async Task<ComputerRecoveryInfo> GetRecoveryKeysAsync(string computerName, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(computerName);
+        var identity = InputValidation.ValidateComputerName(computerName, nameof(computerName));
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Set-ADComputerManagement.ps1");
-        var args = new List<string> { "-Action", "GetRecoveryKeys", "-Identity", computerName.Trim() };
-        var dc = _configuration["ActiveDirectory:DomainController"]?.Trim();
+        var args = new List<string> { "-Action", "GetRecoveryKeys", "-Identity", identity };
+        var dc = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
         if (!string.IsNullOrWhiteSpace(dc))
         {
             args.Add("-DomainController");
@@ -142,7 +154,7 @@ public sealed class ActiveDirectoryService
             var err = string.IsNullOrWhiteSpace(result.StandardError)
                 ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
                 : result.StandardError.Trim();
-            await _audit.WriteAsync("Odczyt kluczy odzyskiwania BitLocker", computerName, "Błąd", err, CancellationToken.None);
+            await _audit.WriteAsync("Odczyt kluczy odzyskiwania BitLocker", identity, "Błąd", err, CancellationToken.None);
             throw new InvalidOperationException(err);
         }
 
@@ -151,7 +163,7 @@ public sealed class ActiveDirectoryService
 
         await _audit.WriteAsync(
             "Odczyt kluczy odzyskiwania BitLocker",
-            computerName,
+            identity,
             "Sukces",
             info.BitLockerSummary,
             CancellationToken.None);

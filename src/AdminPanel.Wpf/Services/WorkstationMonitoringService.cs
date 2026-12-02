@@ -1,8 +1,8 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using AdminPanel.Models;
-using Microsoft.Extensions.Configuration;
 
 namespace AdminPanel.Services;
 
@@ -13,16 +13,14 @@ public sealed class WorkstationMonitoringService
 {
     private readonly PowerShellRunner _powerShell;
     private readonly AuditLogService _audit;
-    private readonly int _maxConcurrency;
-    private readonly int _diskThreshold;
+    private readonly ApplicationSettingsService _settings;
     private static readonly JsonSerializerOptions JsonOptions = new() { PropertyNameCaseInsensitive = true };
 
-    public WorkstationMonitoringService(PowerShellRunner powerShell, AuditLogService audit, IConfiguration configuration)
+    public WorkstationMonitoringService(PowerShellRunner powerShell, AuditLogService audit, ApplicationSettingsService settings)
     {
         _powerShell = powerShell;
         _audit = audit;
-        _maxConcurrency = int.TryParse(configuration["Application:DefaultMaxConcurrentRemoteTasks"], out var limit) ? Math.Clamp(limit, 1, 20) : 5;
-        _diskThreshold = int.TryParse(configuration["Alerts:DiskWarningThresholdPercent"], out var threshold) ? Math.Clamp(threshold, 5, 50) : 15;
+        _settings = settings;
     }
 
     public async Task<IReadOnlyList<WorkstationMonitoringResult>> ScanAsync(IEnumerable<string> computerNames, IProgress<WorkstationMonitoringProgress>? progress = null, CancellationToken cancellationToken = default)
@@ -30,19 +28,26 @@ public sealed class WorkstationMonitoringService
         var names = computerNames.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim())
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (names.Length == 0) return [];
-        using var semaphore = new SemaphoreSlim(_maxConcurrency, _maxConcurrency);
+
+        foreach (var name in names)
+            InputValidation.ValidateComputerName(name, nameof(computerNames));
+
+        var maxConcurrency = _settings.MaxConcurrentTasks;
+        var diskThreshold = _settings.DiskWarningThresholdPercent;
+
+        using var semaphore = new SemaphoreSlim(maxConcurrency, maxConcurrency);
         var active = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
         var completed = 0;
         var tasks = names.Select(async host =>
         {
             await semaphore.WaitAsync(cancellationToken);
             active.TryAdd(host, 0);
-            progress?.Report(new WorkstationMonitoringProgress(Volatile.Read(ref completed), names.Length, host, active.Count, _maxConcurrency));
+            progress?.Report(new WorkstationMonitoringProgress(Volatile.Read(ref completed), names.Length, host, active.Count, maxConcurrency));
             try
             {
                 var path = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-WorkstationMonitoring.ps1");
                 var result = await _powerShell.RunScriptFileAsync(path,
-                    ["-ComputerName", host, "-DiskWarningThresholdPercent", _diskThreshold.ToString(System.Globalization.CultureInfo.InvariantCulture)],
+                    ["-ComputerName", host, "-DiskWarningThresholdPercent", diskThreshold.ToString(CultureInfo.InvariantCulture)],
                     cancellationToken);
                 if (string.IsNullOrWhiteSpace(result.StandardOutput))
                     return new WorkstationMonitoringResult { ComputerName = host, Status = "Błąd", ErrorMessage = result.StandardError };
@@ -55,7 +60,7 @@ public sealed class WorkstationMonitoringService
             {
                 active.TryRemove(host, out _);
                 var finished = Interlocked.Increment(ref completed);
-                progress?.Report(new WorkstationMonitoringProgress(finished, names.Length, host, active.Count, _maxConcurrency));
+                progress?.Report(new WorkstationMonitoringProgress(finished, names.Length, host, active.Count, maxConcurrency));
                 semaphore.Release();
             }
         }).ToArray();

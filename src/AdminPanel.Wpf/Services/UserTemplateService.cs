@@ -14,13 +14,7 @@ public sealed class UserTemplateService
         _database = database;
     }
 
-    private SqliteConnection CreateConnection() => new(
-        new SqliteConnectionStringBuilder
-        {
-            DataSource = _database.DatabasePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared
-        }.ToString());
+    private SqliteConnection CreateConnection() => InputValidation.CreateSqliteConnection(_database.DatabasePath);
 
     public async Task<IReadOnlyList<UserTemplate>> GetAllAsync(CancellationToken cancellationToken = default)
     {

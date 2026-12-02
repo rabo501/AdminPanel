@@ -74,7 +74,9 @@ public partial class LapsViewModel : ObservableObject
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(60), cancellationToken);
-            await Application.Current.Dispatcher.InvokeAsync(ClearSecret);
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is not null)
+                await dispatcher.InvokeAsync(ClearSecret);
             StatusText = "Hasło LAPS zostało automatycznie ukryte.";
         }
         catch (OperationCanceledException) { }

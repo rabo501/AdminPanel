@@ -1,4 +1,4 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param([Parameter(Mandatory)][string]$Identity,[string]$DomainController)
 # PowerShell 5.1: jawne UTF-8 dla przekierowanych strumieni aplikacji.
 [Console]::InputEncoding = New-Object System.Text.UTF8Encoding($false)

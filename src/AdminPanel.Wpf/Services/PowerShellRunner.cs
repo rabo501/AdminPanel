@@ -11,6 +11,7 @@ namespace AdminPanel.Services;
 /// </summary>
 public sealed class PowerShellRunner
 {
+    private static readonly SemaphoreSlim BomRepairLock = new(1, 1);
     private readonly AuditLogService _auditLog;
 
     public PowerShellRunner(AuditLogService auditLog) => _auditLog = auditLog;
@@ -70,6 +71,88 @@ public sealed class PowerShellRunner
         }
     }
 
+    private static string ValidateScriptPath(string scriptPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(scriptPath);
+        var fullPath = Path.GetFullPath(scriptPath);
+        if (!fullPath.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase))
+            throw new UnauthorizedAccessException("Dozwolone jest uruchamianie wyłącznie plików .ps1.");
+
+        var allowedScriptsDir = EnsureTrailingSeparator(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "Scripts")));
+        var allowedTempDir = EnsureTrailingSeparator(Path.GetFullPath(Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "AdminPanel",
+            "TemporaryScripts")));
+
+        if (!fullPath.StartsWith(allowedScriptsDir, StringComparison.OrdinalIgnoreCase) &&
+            !fullPath.StartsWith(allowedTempDir, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new UnauthorizedAccessException($"Skrypt znajduje się poza dozwolonymi katalogami aplikacji: {fullPath}");
+        }
+
+        if (!File.Exists(fullPath))
+            throw new FileNotFoundException("Nie znaleziono pliku skryptu.", fullPath);
+
+        return fullPath;
+    }
+
+    private static string EnsureTrailingSeparator(string path) =>
+        path.EndsWith(Path.DirectorySeparatorChar) ? path : path + Path.DirectorySeparatorChar;
+
+    private static async Task<(string PathToExecute, string? TempCopyToDelete)> EnsureScriptHasUtf8BomAsync(
+        string validatedPath,
+        CancellationToken cancellationToken)
+    {
+        if (HasUtf8Bom(validatedPath))
+            return (validatedPath, null);
+
+        await BomRepairLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (HasUtf8Bom(validatedPath))
+                return (validatedPath, null);
+
+            var rawBytes = await File.ReadAllBytesAsync(validatedPath, cancellationToken);
+            string text;
+            try
+            {
+                text = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetString(rawBytes);
+            }
+            catch (DecoderFallbackException)
+            {
+                text = Encoding.Default.GetString(rawBytes);
+            }
+
+            try
+            {
+                await File.WriteAllTextAsync(validatedPath, text, new UTF8Encoding(true), cancellationToken);
+                return (validatedPath, null);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+            {
+                var tempDir = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "AdminPanel",
+                    "TemporaryScripts");
+                Directory.CreateDirectory(tempDir);
+                var tempPath = Path.Combine(tempDir, $"Bom-{Guid.NewGuid():N}-{Path.GetFileName(validatedPath)}");
+                await File.WriteAllTextAsync(tempPath, text, new UTF8Encoding(true), cancellationToken);
+                return (tempPath, tempPath);
+            }
+        }
+        finally
+        {
+            BomRepairLock.Release();
+        }
+    }
+
+    private static bool HasUtf8Bom(string path)
+    {
+        Span<byte> header = stackalloc byte[3];
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        return stream.Read(header) == 3 && header[0] == 0xEF && header[1] == 0xBB && header[2] == 0xBF;
+    }
+
     private async Task<PowerShellResult> RunInteractiveScriptFileAsync(
         string scriptPath,
         ChannelReader<string> input,
@@ -79,8 +162,8 @@ public sealed class PowerShellRunner
         var scriptName = Path.GetFileName(scriptPath);
         if (!OperatingSystem.IsWindows())
             throw new PlatformNotSupportedException("PowerShell 5.1 runner wymaga Windows.");
-        if (!File.Exists(scriptPath))
-            throw new FileNotFoundException("Nie znaleziono pliku skryptu.", scriptPath);
+        var validatedPath = ValidateScriptPath(scriptPath);
+        var (executionPath, tempCopyToDelete) = await EnsureScriptHasUtf8BomAsync(validatedPath, cancellationToken);
 
         var startInfo = new ProcessStartInfo
         {
@@ -99,7 +182,7 @@ public sealed class PowerShellRunner
         startInfo.ArgumentList.Add("-NoProfile");
         // Celowo bez -NonInteractive: skrypt może używać Read-Host i promptów hosta.
         startInfo.ArgumentList.Add("-File");
-        startInfo.ArgumentList.Add(Path.GetFullPath(scriptPath));
+        startInfo.ArgumentList.Add(executionPath);
 
         using var process = new Process { StartInfo = startInfo };
         var stopwatch = Stopwatch.StartNew();
@@ -173,6 +256,11 @@ public sealed class PowerShellRunner
             catch { }
             throw;
         }
+        finally
+        {
+            if (tempCopyToDelete is not null)
+                try { if (File.Exists(tempCopyToDelete)) File.Delete(tempCopyToDelete); } catch { }
+        }
     }
 
     public async Task<PowerShellResult> RunScriptFileAsync(
@@ -187,8 +275,8 @@ public sealed class PowerShellRunner
         {
             if (!OperatingSystem.IsWindows())
                 throw new PlatformNotSupportedException("PowerShell 5.1 runner wymaga Windows.");
-            if (!File.Exists(scriptPath))
-                throw new FileNotFoundException("Nie znaleziono pliku skryptu.", scriptPath);
+            var validatedPath = ValidateScriptPath(scriptPath);
+            var (executionPath, tempCopyToDelete) = await EnsureScriptHasUtf8BomAsync(validatedPath, cancellationToken);
 
             var startInfo = new ProcessStartInfo
             {
@@ -208,32 +296,40 @@ public sealed class PowerShellRunner
             if (standardInput is not null)
                 startInfo.StandardInputEncoding = new UTF8Encoding(false);
             startInfo.ArgumentList.Add("-File");
-            startInfo.ArgumentList.Add(Path.GetFullPath(scriptPath));
+            startInfo.ArgumentList.Add(executionPath);
             if (arguments is not null)
                 foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
 
-            using var process = new Process { StartInfo = startInfo };
-            var stopwatch = Stopwatch.StartNew();
-            process.Start();
-            if (standardInput is not null)
+            try
             {
-                await process.StandardInput.WriteAsync(standardInput.AsMemory(), cancellationToken);
-                await process.StandardInput.FlushAsync(cancellationToken);
-                process.StandardInput.Close();
+                using var process = new Process { StartInfo = startInfo };
+                var stopwatch = Stopwatch.StartNew();
+                process.Start();
+                if (standardInput is not null)
+                {
+                    await process.StandardInput.WriteAsync(standardInput.AsMemory(), cancellationToken);
+                    await process.StandardInput.FlushAsync(cancellationToken);
+                    process.StandardInput.Close();
+                }
+                var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
+                var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
+                try { await process.WaitForExitAsync(cancellationToken); }
+                catch (OperationCanceledException)
+                {
+                    try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
+                    await process.WaitForExitAsync(CancellationToken.None);
+                    throw;
+                }
+                var stdout = await stdoutTask;
+                var stderr = await stderrTask;
+                stopwatch.Stop();
+                result = new PowerShellResult(process.ExitCode == 0, stdout, stderr, process.ExitCode, stopwatch.Elapsed);
             }
-            var stdoutTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
-            var stderrTask = process.StandardError.ReadToEndAsync(cancellationToken);
-            try { await process.WaitForExitAsync(cancellationToken); }
-            catch (OperationCanceledException)
+            finally
             {
-                try { if (!process.HasExited) process.Kill(entireProcessTree: true); } catch { }
-                await process.WaitForExitAsync(CancellationToken.None);
-                throw;
+                if (tempCopyToDelete is not null)
+                    try { if (File.Exists(tempCopyToDelete)) File.Delete(tempCopyToDelete); } catch { }
             }
-            var stdout = await stdoutTask;
-            var stderr = await stderrTask;
-            stopwatch.Stop();
-            result = new PowerShellResult(process.ExitCode == 0, stdout, stderr, process.ExitCode, stopwatch.Elapsed);
         }
         catch (Exception ex)
         {

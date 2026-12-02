@@ -1,9 +1,7 @@
 using System.Collections.Concurrent;
 using System.IO;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using AdminPanel.Models;
-using Microsoft.Extensions.Configuration;
 
 namespace AdminPanel.Services;
 
@@ -21,27 +19,21 @@ public sealed record WorkstationScanProgress(
 /// </summary>
 public sealed class WorkstationInventoryService
 {
-    private static readonly Regex SafeComputerName = new(
-        @"^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$",
-        RegexOptions.Compiled | RegexOptions.CultureInvariant);
-
     private readonly PowerShellRunner _powerShell;
     private readonly AuditLogService _audit;
     private readonly HostInventoryCacheService _cache;
-    private readonly int _maxConcurrency;
+    private readonly ApplicationSettingsService _settings;
 
     public WorkstationInventoryService(
         PowerShellRunner powerShell,
         AuditLogService audit,
         HostInventoryCacheService cache,
-        IConfiguration configuration)
+        ApplicationSettingsService settings)
     {
         _powerShell = powerShell;
         _audit = audit;
         _cache = cache;
-        _maxConcurrency = int.TryParse(configuration["Application:DefaultMaxConcurrentRemoteTasks"], out var limit)
-            ? Math.Clamp(limit, 1, 20)
-            : 5;
+        _settings = settings;
     }
 
     public async Task<IReadOnlyList<WorkstationInventory>> ScanAsync(
@@ -58,12 +50,12 @@ public sealed class WorkstationInventoryService
         if (names.Length == 0)
             return [];
 
-        var invalidName = names.FirstOrDefault(name => !SafeComputerName.IsMatch(name));
-        if (invalidName is not null)
-            throw new ArgumentException($"Nieprawidłowa nazwa komputera: {invalidName}");
+        foreach (var name in names)
+            InputValidation.ValidateComputerName(name, nameof(computerNames));
 
+        var maxConcurrency = _settings.MaxConcurrentTasks;
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-WorkstationInventory.ps1");
-        using var semaphore = new SemaphoreSlim(_maxConcurrency, _maxConcurrency);
+        using var semaphore = new SemaphoreSlim(maxConcurrency, maxConcurrency);
         var active = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
         var completed = 0;
 
@@ -73,7 +65,7 @@ public sealed class WorkstationInventoryService
             active.TryAdd(name, 0);
             progress?.Report(new WorkstationScanProgress(
                 Volatile.Read(ref completed), names.Length, name, "Skanowanie",
-                active.Count, _maxConcurrency));
+                active.Count, maxConcurrency));
 
             try
             {
@@ -133,7 +125,7 @@ public sealed class WorkstationInventoryService
                 var finished = Interlocked.Increment(ref completed);
                 progress?.Report(new WorkstationScanProgress(
                     finished, names.Length, name, "Zakończono",
-                    active.Count, _maxConcurrency));
+                    active.Count, maxConcurrency));
                 semaphore.Release();
             }
         }).ToArray();
@@ -146,7 +138,7 @@ public sealed class WorkstationInventoryService
             "Zdalna inwentaryzacja stacji roboczych",
             string.Join(", ", names),
             "Zakończono",
-            $"Liczba: {results.Length}; dostępne: {online}; niedostępne/błędy: {unavailable}; limit równoległości: {_maxConcurrency}.",
+            $"Liczba: {results.Length}; dostępne: {online}; niedostępne/błędy: {unavailable}; limit równoległości: {maxConcurrency}.",
             CancellationToken.None);
 
         return results;

@@ -21,16 +21,7 @@ public sealed class DashboardCacheService
         _database = database;
     }
 
-    private SqliteConnection CreateConnection()
-    {
-        var builder = new SqliteConnectionStringBuilder
-        {
-            DataSource = _database.DatabasePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared
-        };
-        return new SqliteConnection(builder.ToString());
-    }
+    private SqliteConnection CreateConnection() => InputValidation.CreateSqliteConnection(_database.DatabasePath);
 
     public async Task SaveAsync(DashboardSnapshot snapshot, CancellationToken cancellationToken = default)
     {

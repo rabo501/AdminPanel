@@ -168,7 +168,7 @@ public partial class ServersViewModel : ObservableObject
                 ScanProgressText = $"{update.Completed} / {update.Total} ({ScanProgress}%)";
                 StatusText = $"{update.Phase}: {update.ComputerName} ({update.Completed}/{update.Total})";
                 if (queueTaskId > 0)
-                    _ = _taskQueue.UpdateProgressAsync(queueTaskId, ScanProgress, StatusText);
+                    _taskQueue.ReportProgress(queueTaskId, ScanProgress, StatusText);
             });
 
             await _taskQueue.EnqueueAndWaitAsync(

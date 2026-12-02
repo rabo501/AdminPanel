@@ -1,4 +1,5 @@
 using System.Globalization;
+using AdminPanel.Services;
 
 namespace AdminPanel.Models;
 
@@ -16,16 +17,7 @@ public sealed class AdComputer
 
     public string RoleLabel => IsServer ? "Serwer" : "Stacja robocza";
 
-    public string OrganizationalUnit
-    {
-        get
-        {
-            if (string.IsNullOrWhiteSpace(DistinguishedName))
-                return string.Empty;
-            var parts = DistinguishedName.Split(',');
-            return string.Join(",", parts.Where(x => x.StartsWith("OU=", StringComparison.OrdinalIgnoreCase)));
-        }
-    }
+    public string OrganizationalUnit => InputValidation.ExtractOuPathDisplay(DistinguishedName);
 
     public DateTimeOffset? LastLogonParsed =>
         DateTimeOffset.TryParse(LastLogonDate, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var parsed)

@@ -102,7 +102,7 @@ public sealed class MaintenanceScheduleService
                     var progress = new Progress<WindowsUpdateScanProgress>(p =>
                     {
                         var percent = p.Total == 0 ? 10 : 10 + (int)Math.Round(p.Completed * 85.0 / p.Total);
-                        _ = _queue.UpdateProgressAsync(taskId, percent,
+                        _queue.ReportProgress(taskId, percent,
                             $"{p.ComputerName}: {p.Phase}; wykonano {p.Completed}/{p.Total}; aktywne {p.ActiveCount}/{p.MaxConcurrency}.");
                     });
                     var results = await _updates.ScanAsync(hosts, progress, taskToken);
@@ -166,12 +166,7 @@ public sealed class MaintenanceScheduleService
 
     private async Task<bool> TryRegisterOccurrenceAsync(long windowId, DateTime occurrence, CancellationToken cancellationToken)
     {
-        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = _database.DatabasePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared
-        }.ToString());
+        await using var connection = InputValidation.CreateSqliteConnection(_database.DatabasePath);
         await connection.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = """
@@ -186,12 +181,7 @@ public sealed class MaintenanceScheduleService
 
     private async Task SetScheduledTaskIdAsync(long windowId, DateTime occurrence, long taskId, CancellationToken cancellationToken)
     {
-        await using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = _database.DatabasePath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Cache = SqliteCacheMode.Shared
-        }.ToString());
+        await using var connection = InputValidation.CreateSqliteConnection(_database.DatabasePath);
         await connection.OpenAsync(cancellationToken);
         await using var command = connection.CreateCommand();
         command.CommandText = "UPDATE ScheduledWindowRuns SET TaskId=$task WHERE WindowId=$window AND OccurrenceStart=$occurrence;";

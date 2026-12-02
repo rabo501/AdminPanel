@@ -26,18 +26,16 @@ public sealed class TaskQueueService
     private Task? _worker;
     private bool _stopping;
 
+    private CancellationTokenSource? _stopCts;
+    private readonly SemaphoreSlim _dbLock = new(1, 1);
+
     public TaskQueueService(DatabaseInitializer database, AuditLogService audit)
     {
         _database = database;
         _audit = audit;
     }
 
-    private SqliteConnection CreateConnection() => new(new SqliteConnectionStringBuilder
-    {
-        DataSource = _database.DatabasePath,
-        Mode = SqliteOpenMode.ReadWriteCreate,
-        Cache = SqliteCacheMode.Shared
-    }.ToString());
+    private SqliteConnection CreateConnection() => InputValidation.CreateSqliteConnection(_database.DatabasePath);
 
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
@@ -59,7 +57,9 @@ public sealed class TaskQueueService
         {
             if (_worker is not null) return;
             _stopping = false;
-            _worker = Task.Run(ProcessLoopAsync);
+            _stopCts?.Dispose();
+            _stopCts = new CancellationTokenSource();
+            _worker = Task.Run(() => ProcessLoopAsync(_stopCts.Token));
         }
     }
 
@@ -84,9 +84,17 @@ public sealed class TaskQueueService
         ArgumentException.ThrowIfNullOrWhiteSpace(title);
         ArgumentNullException.ThrowIfNull(action);
 
-        long id;
-        await using (var connection = CreateConnection())
+        lock (_sync)
         {
+            if (_stopping || _worker is null)
+                throw new InvalidOperationException("Kolejka zadań nie została uruchomiona.");
+        }
+
+        long id;
+        await _dbLock.WaitAsync(cancellationToken);
+        try
+        {
+            await using var connection = CreateConnection();
             await connection.OpenAsync(cancellationToken);
             await using var command = connection.CreateCommand();
             command.CommandText = """
@@ -103,14 +111,30 @@ public sealed class TaskQueueService
             idCommand.CommandText = "SELECT last_insert_rowid();";
             id = (long)(await idCommand.ExecuteScalarAsync(cancellationToken) ?? 0L);
         }
+        finally
+        {
+            _dbLock.Release();
+        }
 
         var entry = new QueueEntry { Id = id, Action = action };
         lock (_sync)
         {
             if (_stopping || _worker is null)
-                throw new InvalidOperationException("Kolejka zadań nie została uruchomiona.");
-            _queue.Enqueue(entry);
+            {
+                entry.Cancelled = true;
+            }
+            else
+            {
+                _queue.Enqueue(entry);
+            }
         }
+
+        if (entry.Cancelled)
+        {
+            await SetStatusAsync(id, "Anulowano", "Kolejka została zatrzymana przed uruchomieniem zadania.", 0, false, true);
+            throw new InvalidOperationException("Kolejka zadań nie została uruchomiona.");
+        }
+
         _signal.Release();
         await _audit.WriteAsync("Dodanie zadania do kolejki", target, "Oczekuje", $"ID {id}; {taskType}; {title}", CancellationToken.None);
 
@@ -119,7 +143,7 @@ public sealed class TaskQueueService
         return id;
     }
 
-    private async Task ProcessLoopAsync()
+    private async Task ProcessLoopAsync(CancellationToken stopToken)
     {
         while (true)
         {
@@ -133,12 +157,20 @@ public sealed class TaskQueueService
                 else if (_stopping) return;
             }
             if (entry is null) continue;
-            if (entry.Cancelled) continue;
+            if (entry.Cancelled || stopToken.IsCancellationRequested)
+            {
+                if (!entry.Cancelled)
+                {
+                    await SetStatusAsync(entry.Id, "Anulowano", "Aplikacja została zamknięta przed uruchomieniem zadania.", 0, false, true);
+                    entry.Completion.TrySetCanceled();
+                }
+                continue;
+            }
 
             await SetStatusAsync(entry.Id, "W trakcie", "Rozpoczęto wykonywanie zadania.", 1, true, false);
             try
             {
-                await entry.Action(entry.Id, CancellationToken.None);
+                await entry.Action(entry.Id, stopToken);
                 await SetStatusAsync(entry.Id, "Zakończono", "Zadanie zakończone.", 100, false, true);
                 entry.Completion.TrySetResult(true);
             }
@@ -156,39 +188,71 @@ public sealed class TaskQueueService
         }
     }
 
+    public void ReportProgress(long id, int progress, string message)
+    {
+        _ = UpdateProgressSafeAsync(id, progress, message);
+    }
+
+    private async Task UpdateProgressSafeAsync(long id, int progress, string message)
+    {
+        try
+        {
+            await UpdateProgressAsync(id, progress, message);
+        }
+        catch
+        {
+        }
+    }
+
     public async Task UpdateProgressAsync(long id, int progress, string message)
     {
-        await using var connection = CreateConnection();
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE TaskQueueItems SET Progress=$progress, Message=$message WHERE Id=$id AND Status='W trakcie';";
-        command.Parameters.AddWithValue("$progress", Math.Clamp(progress, 0, 100));
-        command.Parameters.AddWithValue("$message", message ?? string.Empty);
-        command.Parameters.AddWithValue("$id", id);
-        await command.ExecuteNonQueryAsync();
+        await _dbLock.WaitAsync();
+        try
+        {
+            await using var connection = CreateConnection();
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "UPDATE TaskQueueItems SET Progress=$progress, Message=$message WHERE Id=$id AND Status='W trakcie';";
+            command.Parameters.AddWithValue("$progress", Math.Clamp(progress, 0, 100));
+            command.Parameters.AddWithValue("$message", message ?? string.Empty);
+            command.Parameters.AddWithValue("$id", id);
+            await command.ExecuteNonQueryAsync();
+        }
+        finally
+        {
+            _dbLock.Release();
+        }
     }
 
     private async Task SetStatusAsync(long id, string status, string message, int progress, bool setStarted, bool setCompleted)
     {
-        await using var connection = CreateConnection();
-        await connection.OpenAsync();
-        await using var command = connection.CreateCommand();
-        command.CommandText = """
-            UPDATE TaskQueueItems SET Status=$status,
-                Message=CASE WHEN $status='Zakończono' AND $message='Zadanie zakończone.' THEN Message ELSE $message END,
-                Progress=$progress,
-                StartedUtc=CASE WHEN $started=1 THEN $now ELSE StartedUtc END,
-                CompletedUtc=CASE WHEN $completed=1 THEN $now ELSE CompletedUtc END
-            WHERE Id=$id;
-            """;
-        command.Parameters.AddWithValue("$status", status);
-        command.Parameters.AddWithValue("$message", message ?? string.Empty);
-        command.Parameters.AddWithValue("$progress", progress);
-        command.Parameters.AddWithValue("$started", setStarted ? 1 : 0);
-        command.Parameters.AddWithValue("$completed", setCompleted ? 1 : 0);
-        command.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("O"));
-        command.Parameters.AddWithValue("$id", id);
-        await command.ExecuteNonQueryAsync();
+        await _dbLock.WaitAsync();
+        try
+        {
+            await using var connection = CreateConnection();
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = """
+                UPDATE TaskQueueItems SET Status=$status,
+                    Message=CASE WHEN $status='Zakończono' AND $message='Zadanie zakończone.' THEN Message ELSE $message END,
+                    Progress=$progress,
+                    StartedUtc=CASE WHEN $started=1 THEN $now ELSE StartedUtc END,
+                    CompletedUtc=CASE WHEN $completed=1 THEN $now ELSE CompletedUtc END
+                WHERE Id=$id;
+                """;
+            command.Parameters.AddWithValue("$status", status);
+            command.Parameters.AddWithValue("$message", message ?? string.Empty);
+            command.Parameters.AddWithValue("$progress", progress);
+            command.Parameters.AddWithValue("$started", setStarted ? 1 : 0);
+            command.Parameters.AddWithValue("$completed", setCompleted ? 1 : 0);
+            command.Parameters.AddWithValue("$now", DateTime.UtcNow.ToString("O"));
+            command.Parameters.AddWithValue("$id", id);
+            await command.ExecuteNonQueryAsync();
+        }
+        finally
+        {
+            _dbLock.Release();
+        }
     }
 
     public async Task<IReadOnlyList<TaskQueueItem>> GetRecentAsync(int limit = 200, CancellationToken cancellationToken = default)
@@ -235,21 +299,31 @@ public sealed class TaskQueueService
     public async Task StopAsync()
     {
         QueueEntry[] pending;
+        Task? worker;
+        CancellationTokenSource? stopCts;
         lock (_sync)
         {
             if (_worker is null) return;
             _stopping = true;
+            worker = _worker;
+            stopCts = _stopCts;
             pending = _queue.ToArray();
             _queue.Clear();
             foreach (var entry in pending) entry.Cancelled = true;
         }
+        stopCts?.Cancel();
         foreach (var entry in pending)
         {
             await SetStatusAsync(entry.Id, "Anulowano", "Aplikacja została zamknięta; zadanie nie zostało uruchomione.", 0, false, true);
             entry.Completion.TrySetCanceled();
         }
         _signal.Release();
-        if (_worker is not null) await _worker;
-        _worker = null;
+        await worker.WaitAsync(TimeSpan.FromSeconds(5)).ContinueWith(_ => { }, TaskScheduler.Default);
+        stopCts?.Dispose();
+        lock (_sync)
+        {
+            _worker = null;
+            _stopCts = null;
+        }
     }
 }

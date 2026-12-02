@@ -78,7 +78,7 @@ public partial class ApplicationSettingsViewModel : ObservableObject
                 InactiveAccountDays,
                 RemoteDesktopClientPath);
 
-            StatusText = "Ustawienia zapisano w bazie. Progi, OU i narzędzia działają od razu; zmiana limitu równoległości dla istniejących serwisów wymaga ponownego uruchomienia.";
+            StatusText = "Ustawienia zapisano w bazie. Nowe limity równoległości, progi alertów, OU i narzędzia obowiązują od razu.";
         }
         catch (Exception ex)
         {
