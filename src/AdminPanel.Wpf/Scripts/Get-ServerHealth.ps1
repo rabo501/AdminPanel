@@ -89,22 +89,25 @@ try {
             }
         )
 
-        $failedTasks = @(
-            Get-ScheduledTask -ErrorAction SilentlyContinue |
-            Where-Object { $_.State -ne 'Disabled' } |
-            ForEach-Object {
-                $info = Get-ScheduledTaskInfo -InputObject $_ -ErrorAction SilentlyContinue
-                if ($info -and $info.LastTaskResult -ne 0 -and $info.LastTaskResult -ne 267009 -and $info.LastTaskResult -ne 267011) {
-                    [pscustomobject]@{
-                        TaskName = [string]$_.TaskName
-                        TaskPath = [string]$_.TaskPath
-                        State = [string]$_.State
-                        LastRunTime = if ($info.LastRunTime) { $info.LastRunTime.ToString('yyyy-MM-dd HH:mm') } else { '' }
-                        LastTaskResult = [int]$info.LastTaskResult
+        $failedTasks = @()
+        try {
+            $failedTasks = @(
+                Get-ScheduledTask -ErrorAction SilentlyContinue |
+                Where-Object { $_.State -ne 'Disabled' } |
+                ForEach-Object {
+                    $info = Get-ScheduledTaskInfo -InputObject $_ -ErrorAction SilentlyContinue
+                    if ($info -and $info.LastTaskResult -ne 0 -and $info.LastTaskResult -ne 267009 -and $info.LastTaskResult -ne 267011) {
+                        [pscustomobject]@{
+                            TaskName = [string]$_.TaskName
+                            TaskPath = [string]$_.TaskPath
+                            State = [string]$_.State
+                            LastRunTime = if ($info.LastRunTime) { $info.LastRunTime.ToString('yyyy-MM-dd HH:mm') } else { '' }
+                            LastTaskResult = [int64]$info.LastTaskResult
+                        }
                     }
-                }
-            } | Select-Object -First 30
-        )
+                } | Select-Object -First 30
+            )
+        } catch { }
 
         $rdpSessions = @()
         try {

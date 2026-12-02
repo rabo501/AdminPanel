@@ -28,7 +28,7 @@ public sealed class ServerScheduledTaskInfo
     public string TaskPath { get; init; } = string.Empty;
     public string State { get; init; } = string.Empty;
     public string LastRunTime { get; init; } = string.Empty;
-    public int LastTaskResult { get; init; }
+    public long LastTaskResult { get; init; }
 }
 
 public sealed class ServerSessionInfo
@@ -65,6 +65,15 @@ public sealed class DomainControllerHealthInfo
 
 public sealed class ServerHealthSnapshot
 {
+    private readonly List<ServerDiskInfo> _disks = [];
+    private readonly List<RemoteServiceInfo> _allServices = [];
+    private readonly List<RemoteServiceInfo> _stoppedAutoServices = [];
+    private readonly List<ServerCertificateInfo> _expiringCertificates = [];
+    private readonly List<ServerScheduledTaskInfo> _failedScheduledTasks = [];
+    private readonly List<ServerSessionInfo> _activeRdpSessions = [];
+    private readonly List<ServerSmbOpenFileInfo> _smbOpenFiles = [];
+    private readonly List<RemoteEventLogEntry> _recentEvents = [];
+
     public string ComputerName { get; init; } = string.Empty;
     public string Status { get; init; } = "Nieznany";
     public string OperatingSystem { get; init; } = string.Empty;
@@ -77,14 +86,14 @@ public sealed class ServerHealthSnapshot
     public string MacAddresses { get; init; } = string.Empty;
     public int SmbSessionsCount { get; init; }
     public string RolesSummary { get; init; } = string.Empty;
-    public List<ServerDiskInfo> Disks { get; init; } = [];
-    public List<RemoteServiceInfo> AllServices { get; init; } = [];
-    public List<RemoteServiceInfo> StoppedAutoServices { get; init; } = [];
-    public List<ServerCertificateInfo> ExpiringCertificates { get; init; } = [];
-    public List<ServerScheduledTaskInfo> FailedScheduledTasks { get; init; } = [];
-    public List<ServerSessionInfo> ActiveRdpSessions { get; init; } = [];
-    public List<ServerSmbOpenFileInfo> SmbOpenFiles { get; init; } = [];
-    public List<RemoteEventLogEntry> RecentEvents { get; init; } = [];
+    public List<ServerDiskInfo> Disks { get => _disks; init => _disks = value ?? []; }
+    public List<RemoteServiceInfo> AllServices { get => _allServices; init => _allServices = value ?? []; }
+    public List<RemoteServiceInfo> StoppedAutoServices { get => _stoppedAutoServices; init => _stoppedAutoServices = value ?? []; }
+    public List<ServerCertificateInfo> ExpiringCertificates { get => _expiringCertificates; init => _expiringCertificates = value ?? []; }
+    public List<ServerScheduledTaskInfo> FailedScheduledTasks { get => _failedScheduledTasks; init => _failedScheduledTasks = value ?? []; }
+    public List<ServerSessionInfo> ActiveRdpSessions { get => _activeRdpSessions; init => _activeRdpSessions = value ?? []; }
+    public List<ServerSmbOpenFileInfo> SmbOpenFiles { get => _smbOpenFiles; init => _smbOpenFiles = value ?? []; }
+    public List<RemoteEventLogEntry> RecentEvents { get => _recentEvents; init => _recentEvents = value ?? []; }
     public string ErrorMessage { get; init; } = string.Empty;
     public DateTime? ScannedAtLocal { get; set; }
 
@@ -111,9 +120,9 @@ public sealed partial class ServerTarget : ObservableObject
     [ObservableProperty] private ServerHealthSnapshot? health;
 
     public string HealthStatus => Health?.Status ?? "Nieprzeskanowano";
-    public int StoppedAutoServicesCount => Health?.StoppedAutoServices.Count ?? 0;
-    public int ExpiringCertsCount => Health?.ExpiringCertificates.Count ?? 0;
-    public int FailedTasksCount => Health?.FailedScheduledTasks.Count ?? 0;
+    public int StoppedAutoServicesCount => Health?.StoppedAutoServices?.Count ?? 0;
+    public int ExpiringCertsCount => Health?.ExpiringCertificates?.Count ?? 0;
+    public int FailedTasksCount => Health?.FailedScheduledTasks?.Count ?? 0;
     public int LowDiskAlertsCount => Health?.LowDiskAlertsCount ?? 0;
 
     partial void OnHealthChanged(ServerHealthSnapshot? value)

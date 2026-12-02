@@ -29,9 +29,6 @@ public sealed class WorkstationMonitoringService
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (names.Length == 0) return [];
 
-        foreach (var name in names)
-            InputValidation.ValidateComputerName(name, nameof(computerNames));
-
         var maxConcurrency = _settings.MaxConcurrentTasks;
         var diskThreshold = _settings.DiskWarningThresholdPercent;
 
@@ -45,14 +42,37 @@ public sealed class WorkstationMonitoringService
             progress?.Report(new WorkstationMonitoringProgress(Volatile.Read(ref completed), names.Length, host, active.Count, maxConcurrency));
             try
             {
+                var safeHost = InputValidation.ValidateComputerName(host, nameof(computerNames));
                 var path = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-WorkstationMonitoring.ps1");
                 var result = await _powerShell.RunScriptFileAsync(path,
-                    ["-ComputerName", host, "-DiskWarningThresholdPercent", diskThreshold.ToString(CultureInfo.InvariantCulture)],
+                    ["-ComputerName", safeHost, "-DiskWarningThresholdPercent", diskThreshold.ToString(CultureInfo.InvariantCulture)],
                     cancellationToken);
                 if (string.IsNullOrWhiteSpace(result.StandardOutput))
-                    return new WorkstationMonitoringResult { ComputerName = host, Status = "Błąd", ErrorMessage = result.StandardError };
+                    return new WorkstationMonitoringResult { ComputerName = safeHost, Status = "Błąd", ErrorMessage = result.StandardError };
+
                 var parsed = JsonSerializer.Deserialize<WorkstationMonitoringResult>(result.StandardOutput, JsonOptions);
-                return parsed ?? new WorkstationMonitoringResult { ComputerName = host, Status = "Błąd", ErrorMessage = "Pusta odpowiedź monitoringu." };
+                if (parsed is null)
+                    return new WorkstationMonitoringResult { ComputerName = safeHost, Status = "Błąd", ErrorMessage = "Pusta odpowiedź monitoringu." };
+
+                if (string.IsNullOrWhiteSpace(parsed.ComputerName))
+                {
+                    return new WorkstationMonitoringResult
+                    {
+                        ComputerName = safeHost,
+                        Success = parsed.Success,
+                        Status = parsed.Status,
+                        CollectedAt = parsed.CollectedAt,
+                        CpuLoadPercent = parsed.CpuLoadPercent,
+                        MemoryTotalGb = parsed.MemoryTotalGb,
+                        MemoryFreeGb = parsed.MemoryFreeGb,
+                        Disks = parsed.Disks,
+                        Services = parsed.Services,
+                        CriticalEvents24h = parsed.CriticalEvents24h,
+                        ErrorMessage = parsed.ErrorMessage
+                    };
+                }
+
+                return parsed;
             }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { return new WorkstationMonitoringResult { ComputerName = host, Status = "Błąd", ErrorMessage = ex.Message }; }
@@ -66,8 +86,12 @@ public sealed class WorkstationMonitoringService
         }).ToArray();
 
         var results = await Task.WhenAll(tasks);
-        await _audit.WriteAsync("Monitoring stacji roboczych", string.Join(", ", names), "Zakończono",
-            $"Komputery: {results.Length}; dostępne: {results.Count(x => x.Success)}; problemy: {results.Count(x => x.HasWarning)}.", CancellationToken.None);
+        try
+        {
+            await _audit.WriteAsync("Monitoring stacji roboczych", string.Join(", ", names), "Zakończono",
+                $"Komputery: {results.Length}; dostępne: {results.Count(x => x.Success)}; problemy: {results.Count(x => x.HasWarning)}.", CancellationToken.None);
+        }
+        catch { }
         return results;
     }
 }
