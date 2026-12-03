@@ -49,6 +49,7 @@
                         <TextBlock Text="KONTEKST URUCHOMIENIA" Foreground="#91A2BA" FontSize="9" FontWeight="Bold"/>
                         <TextBlock Text="{Binding CurrentIdentity}" Foreground="White" FontSize="12" Margin="0,6,0,0"/>
                         <TextBlock Text="Windows PowerShell 5.1" Foreground="#AAB8CC" FontSize="10"/>
+                        <Button Content="O programie" Click="About_Click" Margin="0,10,0,0" Padding="8,5" HorizontalAlignment="Stretch" Background="#31445F" Foreground="White" BorderThickness="0" Cursor="Hand"/>
                     </StackPanel>
                 </Border>
             </DockPanel>
