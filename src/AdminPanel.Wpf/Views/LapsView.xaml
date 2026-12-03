@@ -4,7 +4,7 @@
  <Grid>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <DockPanel Grid.Row="0" Margin="0,0,0,12">
-   <TextBox Width="260" Height="34" Padding="8,5" VerticalContentAlignment="Center" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filtruj po nazwie komputera"/>
+   <TextBox Width="220" Height="34" Padding="8,5" VerticalContentAlignment="Center" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filtruj po nazwie komputera"/>
    <Button DockPanel.Dock="Right" Content="Sprawdź stan LAPS" Command="{Binding RefreshCommand}" Padding="16,8"/>
   </DockPanel>
   <Grid Grid.Row="1">
