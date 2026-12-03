@@ -684,6 +684,9 @@ public partial class AdUsersViewModel : ObservableObject
     public Task<AdGroupMembersResult> GetGroupMembersDirectAsync(string groupIdentity, bool recursive, CancellationToken cancellationToken = default)
         => _service.GetGroupMembersAsync(groupIdentity, recursive, cancellationToken);
 
+    public Task<string> RemoveDirectGroupMembersAsync(string groupDistinguishedName, IReadOnlyCollection<string> memberDistinguishedNames, CancellationToken cancellationToken = default)
+        => _service.RemoveDirectGroupMembersAsync(groupDistinguishedName, memberDistinguishedNames, cancellationToken);
+
     public async Task<(int Created, int Failed, string Summary)> ImportCsvUsersAsync(
         IReadOnlyList<CsvUserImportRow> rows,
         string targetOu,
