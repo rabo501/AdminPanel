@@ -97,7 +97,7 @@ public partial class App : Application
             var window = _host.Services.GetRequiredService<MainWindow>();
             window.Show();
 
-            _ = CompleteStartupAsync(database);
+            _ = CompleteStartupAsync(database, window);
         }
         catch (Exception ex)
         {
@@ -110,7 +110,7 @@ public partial class App : Application
         }
     }
 
-    private async Task CompleteStartupAsync(DatabaseInitializer database)
+    private async Task CompleteStartupAsync(DatabaseInitializer database, MainWindow window)
     {
         try
         {
@@ -130,7 +130,7 @@ public partial class App : Application
                 auditHistory.LoadAsync(),
                 dashboard.LoadCachedAsync());
 
-            if (environmentCheck.ProblemCount > 0 && !HasShutdownStarted)
+            if (environmentCheck.ProblemCount > 0 && window.IsVisible)
             {
                 MessageBox.Show(
                     $"Wykryto {environmentCheck.ProblemCount} brakujących lub wymagających uwagi składników środowiska.\n\n" +
