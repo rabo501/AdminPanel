@@ -25,8 +25,11 @@ public sealed class AdGroupMember
     public string DistinguishedName { get; init; } = string.Empty;
     public string StatusLabel { get; init; } = "—";
     public string EmailAddress { get; init; } = string.Empty;
+    public bool Enabled { get; init; }
+    public bool LockedOut { get; init; }
+    public string LastLogonDate { get; init; } = string.Empty;
 }
-
+    
 public sealed class AdGroupMembersResult
 {
     public string GroupName { get; init; } = string.Empty;
