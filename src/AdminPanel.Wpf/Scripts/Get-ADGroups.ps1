@@ -17,13 +17,13 @@ try {
     $trimmed = $SearchText.Trim()
     if ([string]::IsNullOrWhiteSpace($trimmed)) { throw 'Fraza wyszukiwania grupy nie może być pusta.' }
 
-    # LDAP filter escaping (RFC 4515). Use the string/string overload explicitly:
-    # Replace(char, char) rejects the two-character replacement sequence '\\00'.
-    $ldapSafe = $trimmed.Replace('\', '\\5c')
-    $ldapSafe = $ldapSafe.Replace('*', '\\2a')
-    $ldapSafe = $ldapSafe.Replace('(', '\\28')
-    $ldapSafe = $ldapSafe.Replace(')', '\\29')
-    $ldapSafe = $ldapSafe.Replace([string][char]0, '\\00')
+    # LDAP filter escaping (RFC 4515). Use the string/string overload explicitly.
+    # Replace(char, char) rejects the two-character replacement sequence '\00'.
+    $ldapSafe = $trimmed.Replace('\', '\5c')
+    $ldapSafe = $ldapSafe.Replace('*', '\2a')
+    $ldapSafe = $ldapSafe.Replace('(', '\28')
+    $ldapSafe = $ldapSafe.Replace(')', '\29')
+    $ldapSafe = $ldapSafe.Replace([string][char]0, '\00')
 
     $ldapFilter = "(|(name=*$ldapSafe*)(sAMAccountName=*$ldapSafe*))"
     $parameters = @{ LDAPFilter = $ldapFilter; Properties = @('Description','GroupCategory','GroupScope','Members'); ResultSetSize = 200; ErrorAction = 'Stop' }
