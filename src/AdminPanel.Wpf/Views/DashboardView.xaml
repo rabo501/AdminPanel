@@ -9,12 +9,12 @@
                     <TextBlock Text="{Binding DomainText}" Foreground="#64748B" Margin="0,5,0,0"/>
                     <TextBlock Text="{Binding RefreshedAtText}" Foreground="#94A3B8" FontSize="10" Margin="0,3,0,0"/>
                 </StackPanel>
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                     <Button Content="Eksportuj raport CSV" Command="{Binding ExportReportCommand}"
                             Padding="12,9" Margin="0,0,8,0"/>
                     <Button Content="Odśwież stan infrastruktury" Command="{Binding RefreshCommand}"
                             Padding="14,9" Background="#1D4ED8" Foreground="White"/>
-                </StackPanel>
+                </WrapPanel>
             </DockPanel>
 
             <Border Background="#EFF6FF" CornerRadius="7" Padding="12" Margin="0,0,0,14">
