@@ -16,10 +16,10 @@
                 <TextBlock Text="Inwentaryzacja, wsparcie Helpdesk i diagnostyka stacji roboczych" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
                 <TextBlock Text="Odczyt CIM/WinRM, pomoc zdalna (RDP/MSRA), komunikaty, naprawa Spooler/DNS, instalacja paczek, gpresult oraz podgląd procesów i usług." FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
             </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                 <Button Content="Wczytaj z AD" Command="{Binding LoadFromAdCommand}" Padding="12,8" Margin="0,0,8,0"/>
                 <Button Content="Skanuj zaznaczone" Command="{Binding ScanSelectedCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White"/>
-            </StackPanel>
+            </WrapPanel>
         </DockPanel>
 
         <Grid Grid.Row="1" Margin="0,0,0,8">
