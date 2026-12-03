@@ -2,11 +2,11 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Konsola PowerShell 5.1 – AdminPanel"
-        Width="1180" Height="760" MinWidth="920" MinHeight="580"
+        Width="1180" Height="760" MinWidth="700" MinHeight="460"
         WindowStartupLocation="CenterOwner" Background="#F4F6FA">
     <Grid Margin="16">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="290"/>
+            <ColumnDefinition Width="240"/>
             <ColumnDefinition Width="12"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
