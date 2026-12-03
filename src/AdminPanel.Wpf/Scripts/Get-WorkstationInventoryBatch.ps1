@@ -85,6 +85,11 @@ try {
     })
 }
 catch { $results = @() }
+# Invoke-Command dodaje PSComputerName z nazwą hosta używaną do połączenia
+# (często FQDN), dlatego używamy jej jako klucza zgodnego z listą wejściową.
+foreach ($item in $results) {
+    if ($item.PSComputerName) { $item.ComputerName = [string]$item.PSComputerName }
+}
 $known = @{}
 foreach ($item in $results) {
     if (-not [string]::IsNullOrWhiteSpace($item.ComputerName)) { $known[$item.ComputerName.ToUpperInvariant()] = $true }
