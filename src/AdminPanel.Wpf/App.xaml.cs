@@ -87,37 +87,17 @@ public partial class App : Application
             var applicationSettings = _host.Services.GetRequiredService<ApplicationSettingsService>();
             await applicationSettings.LoadAsync();
 
-            var environmentCheck = _host.Services.GetRequiredService<EnvironmentCheckViewModel>();
-            await environmentCheck.RunAsync();
-            if (environmentCheck.ProblemCount > 0)
-            {
-                MessageBox.Show(
-                    $"Wykryto {environmentCheck.ProblemCount} brakujących lub wymagających uwagi składników środowiska.\n\n" +
-                    "AdminPanel uruchomi się, ale część funkcji może być niedostępna. Szczegóły znajdziesz w module „Stan środowiska”.",
-                    "Kontrola wymaga uwagi",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-            }
-
             var taskQueue = _host.Services.GetRequiredService<TaskQueueService>();
             await taskQueue.StartAsync();
 
             _host.Services.GetRequiredService<MaintenanceScheduleService>().Start();
 
-            var audit = _host.Services.GetRequiredService<AuditLogService>();
-            await audit.WriteAsync(
-                "Uruchomienie aplikacji",
-                Environment.MachineName,
-                "Sukces",
-                $"Baza danych: {database.DatabasePath}");
-
-            await _host.Services.GetRequiredService<AuditLogViewModel>().LoadAsync();
-
-            var dashboard = _host.Services.GetRequiredService<DashboardViewModel>();
-            await dashboard.LoadCachedAsync();
-
+            // Pokazujemy główne okno bez oczekiwania na kontrolę domeny/WinRM,
+            // historię audytu i odczyt snapshotu pulpitu.
             var window = _host.Services.GetRequiredService<MainWindow>();
             window.Show();
+
+            _ = CompleteStartupAsync(database);
         }
         catch (Exception ex)
         {
@@ -127,6 +107,42 @@ public partial class App : Application
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
             Shutdown(-1);
+        }
+    }
+
+    private async Task CompleteStartupAsync(DatabaseInitializer database)
+    {
+        try
+        {
+            var audit = _host!.Services.GetRequiredService<AuditLogService>();
+            await audit.WriteAsync(
+                "Uruchomienie aplikacji",
+                Environment.MachineName,
+                "Sukces",
+                $"Baza danych: {database.DatabasePath}");
+
+            var environmentCheck = _host.Services.GetRequiredService<EnvironmentCheckViewModel>();
+            var auditHistory = _host.Services.GetRequiredService<AuditLogViewModel>();
+            var dashboard = _host.Services.GetRequiredService<DashboardViewModel>();
+
+            await Task.WhenAll(
+                environmentCheck.RunAsync(),
+                auditHistory.LoadAsync(),
+                dashboard.LoadCachedAsync());
+
+            if (environmentCheck.ProblemCount > 0 && !HasShutdownStarted)
+            {
+                MessageBox.Show(
+                    $"Wykryto {environmentCheck.ProblemCount} brakujących lub wymagających uwagi składników środowiska.\n\n" +
+                    "AdminPanel uruchomił się, ale część funkcji może być niedostępna. Szczegóły znajdziesz w module „Stan środowiska”.",
+                    "Kontrola wymaga uwagi",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            WriteCrashLog("StartupBackground", ex);
         }
     }
 
