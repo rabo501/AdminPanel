@@ -102,7 +102,7 @@ public partial class AdGroupExplorerWindow : Window
         var cutoff = DateTime.Now.AddDays(-90);
         var filtered = _currentResult.Members.Where(member => filter switch
         {
-            "Disabled" => member.ObjectClass.Equals("user", StringComparison.OrdinalIgnoreCase) && !member.Enabled,
+            "Disabled" => member.ObjectClass.Equals("user", StringComparison.OrdinalIgnoreCase) && member.StatusLabel.Equals("Wyłączone", StringComparison.OrdinalIgnoreCase),
             "Locked" => member.ObjectClass.Equals("user", StringComparison.OrdinalIgnoreCase) && member.LockedOut,
             "Inactive" => member.ObjectClass.Equals("user", StringComparison.OrdinalIgnoreCase) &&
                 (string.IsNullOrWhiteSpace(member.LastLogonDate) ||
@@ -114,6 +114,11 @@ public partial class AdGroupExplorerWindow : Window
 
         MembersGrid.ItemsSource = filtered;
         MemberSelectionText.Text = $"Wyświetlono: {filtered.Count} / {_currentResult.Members.Count}";
+    }
+
+    private void MembersGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        MemberSelectionText.Text = $"Zaznaczono: {MembersGrid.SelectedItems.Count}";
     }
 
     private async void RemoveSelectedMembers_Click(object sender, RoutedEventArgs e)
