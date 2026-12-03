@@ -7,6 +7,14 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>AdminPanel</RootNamespace>
     <AssemblyName>AdminPanel</AssemblyName>
+    <Version>1.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <InformationalVersion>1.0</InformationalVersion>
+    <Product>AdminPanel – Zarządzanie infrastrukturą IT</Product>
+    <Authors>Rafał Bonna</Authors>
+    <Description>AdminPanel – narzędzie do zarządzania infrastrukturą IT.</Description>
+    <Copyright>Copyright © Rafał Bonna</Copyright>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
