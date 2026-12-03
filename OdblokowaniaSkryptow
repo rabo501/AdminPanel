@@ -9,3 +9,7 @@ Samo odblokowanie pliku (Unblock-File) usuwa blokadę pobranego pliku, ale nie z
 Get-ExecutionPolicy -List
 W razie potrzeby dla bieżącego użytkownika można ustawić np. RemoteSigned (pozwala na uruchamianie lokalnych skryptów oraz pobranych skryptów podpisanych cyfrowo):
 Set-ExecutionPolicy -Scope CurrentUser -ExecutionPolicy RemoteSigned
+
+
+Aby odblokować wszystkie pliki również w podkatalogach
+Get-ChildItem -Path . -Recurse -File | Unblock-File

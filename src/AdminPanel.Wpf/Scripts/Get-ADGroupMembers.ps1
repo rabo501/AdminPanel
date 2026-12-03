@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
@@ -29,24 +29,33 @@ try {
         Get-ADGroupMember @memberParams |
         Sort-Object ObjectClass, Name |
         ForEach-Object {
-            $enabledText = '—'
+            $enabled = $false
+            $lockedOut = $false
+            $lastLogon = ''
             $mail = ''
+            $status = '—'
             if ($_.objectClass -eq 'user') {
                 try {
-                    $adUser = Get-ADUser -Identity $_.DistinguishedName -Properties mail @common -ErrorAction SilentlyContinue
+                    $adUser = Get-ADUser -Identity $_.DistinguishedName -Properties mail, Enabled, LockedOut, LastLogonDate @common -ErrorAction Stop
                     if ($adUser) {
-                        $enabledText = if ($adUser.Enabled) { 'Aktywne' } else { 'Wyłączone' }
+                        $enabled = [bool]$adUser.Enabled
+                        $lockedOut = [bool]$adUser.LockedOut
                         $mail = [string]$adUser.mail
+                        $lastLogon = if ($adUser.LastLogonDate) { $adUser.LastLogonDate.ToString('o') } else { '' }
+                        $status = if (-not $enabled) { 'Wyłączone' } elseif ($lockedOut) { 'Zablokowane' } else { 'Aktywne' }
                     }
-                } catch { }
+                } catch { $status = 'Nie można odczytać' }
             }
             [pscustomobject]@{
                 Name = [string]$_.Name
                 SamAccountName = [string]$_.SamAccountName
                 ObjectClass = [string]$_.objectClass
                 DistinguishedName = [string]$_.DistinguishedName
-                StatusLabel = $enabledText
+                StatusLabel = $status
                 EmailAddress = $mail
+                Enabled = $enabled
+                LockedOut = $lockedOut
+                LastLogonDate = $lastLogon
             }
         }
     )
