@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:AdminPanel.ViewModels"
         Title="AdminPanel – Zarządzanie infrastrukturą IT"
-        Width="1280" Height="800" MinWidth="780" MinHeight="520"
+        Width="1280" Height="720" MinWidth="780" MinHeight="520"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource WindowBrush}">
     <Grid>
