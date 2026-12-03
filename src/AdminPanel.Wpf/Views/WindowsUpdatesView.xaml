@@ -29,7 +29,6 @@
                 <Button Content="Wyczyść" Command="{Binding ClearSelectionCommand}" Padding="9,5" Margin="0,0,14,0"/>
                 <CheckBox Content="Pre/Post-Check usług automatycznych" IsChecked="{Binding RunPrePostServiceCheck}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <CheckBox Content="Restartuj po instalacji (60s)" IsChecked="{Binding RestartServersAfterInstall}" VerticalAlignment="Center"/>
-            </WrapPanel>
             <Border Background="White" CornerRadius="7" Padding="10,6" Margin="6,0">
                 <StackPanel><TextBlock Text="SPRAWDZONE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ScannedComputerCount}" FontSize="17" FontWeight="Bold"/></StackPanel>
             </Border>
