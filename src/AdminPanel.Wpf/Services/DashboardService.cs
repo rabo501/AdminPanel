@@ -57,8 +57,31 @@ public sealed class DashboardService
 
         var inventory = await _inventory.ScanAsync(targets, cancellationToken: cancellationToken);
         var updates = await _updates.ScanAsync(targets, cancellationToken: cancellationToken);
-        var recent = await _audit.GetRecentAsync(10, cancellationToken);
-        var windows = await _maintenance.GetAllAsync(cancellationToken);
+        // Po zakończeniu dwóch ciężkich skanów pobieramy niezależne dane uzupełniające
+        // równolegle. Nie uruchamiamy równocześnie inwentaryzacji i Windows Update,
+        // aby nie zwiększać skokowo obciążenia stacji i kontrolera domeny.
+        async Task<AdUserDirectorySnapshot?> LoadUsersSafelyAsync()
+        {
+            try { return await _users.GetUsersAsync(cancellationToken); }
+            catch { return null; }
+        }
+
+        async Task<Dictionary<string, ServerHealthSnapshot>> LoadServersSafelyAsync()
+        {
+            try { return await _hostCache.LoadServersAsync(cancellationToken); }
+            catch { return new Dictionary<string, ServerHealthSnapshot>(StringComparer.OrdinalIgnoreCase); }
+        }
+
+        var recentTask = _audit.GetRecentAsync(10, cancellationToken);
+        var windowsTask = _maintenance.GetAllAsync(cancellationToken);
+        var usersTask = LoadUsersSafelyAsync();
+        var serversTask = LoadServersSafelyAsync();
+        await Task.WhenAll(recentTask, windowsTask, usersTask, serversTask);
+
+        var recent = await recentTask;
+        var windows = await windowsTask;
+        var userSnapshot = await usersTask;
+        var cachedServers = await serversTask;
         var upcoming = windows.Select(x => new { Window = x, Next = x.NextOccurrence })
             .Where(x => x.Next.HasValue)
             .OrderBy(x => x.Next)
@@ -71,9 +94,8 @@ public sealed class DashboardService
         var expiredPasswordsCount = 0;
         var expiringCertificatesCount = 0;
 
-        try
+        if (userSnapshot is not null)
         {
-            var userSnapshot = await _users.GetUsersAsync(cancellationToken);
             var now = DateTimeOffset.Now;
             foreach (var u in userSnapshot.Users.Where(x => x.Enabled))
             {
@@ -97,27 +119,21 @@ public sealed class DashboardService
                 }
             }
         }
-        catch { }
 
-        try
+        var certWindow = Math.Max(7, _settings.CertificateExpiryDays);
+        foreach (var srv in cachedServers.Values)
         {
-            var certWindow = Math.Max(7, _settings.CertificateExpiryDays);
-            var cachedServers = await _hostCache.LoadServersAsync(cancellationToken);
-            foreach (var srv in cachedServers.Values)
+            foreach (var cert in srv.ExpiringCertificates.Where(c => c.DaysRemaining <= certWindow))
             {
-                foreach (var cert in srv.ExpiringCertificates.Where(c => c.DaysRemaining <= certWindow))
-                {
-                    expiringCertificatesCount++;
-                    expiryAlerts.Add(new ExpiryAlertItem(
-                        "Certyfikat serwera",
-                        srv.ComputerName,
-                        cert.Subject,
-                        cert.DaysRemaining,
-                        cert.NotAfter));
-                }
+                expiringCertificatesCount++;
+                expiryAlerts.Add(new ExpiryAlertItem(
+                    "Certyfikat serwera",
+                    srv.ComputerName,
+                    cert.Subject,
+                    cert.DaysRemaining,
+                    cert.NotAfter));
             }
         }
-        catch { }
 
         var sortedAlerts = expiryAlerts
             .OrderBy(x => x.DaysRemaining)
