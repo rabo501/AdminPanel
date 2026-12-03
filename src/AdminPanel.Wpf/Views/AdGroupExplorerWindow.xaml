@@ -77,14 +77,14 @@
                 </WrapPanel>
 
                 <DataGrid x:Name="MembersGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0"
-                          SelectionMode="Extended" SelectionUnit="FullRow"
+                          SelectionMode="Extended" SelectionUnit="FullRow" SelectionChanged="MembersGrid_SelectionChanged"
                           Background="White" BorderBrush="#DCE2EA" AlternatingRowBackground="#F8FAFC">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Nazwa" Binding="{Binding Name}" Width="1.2*"/>
                         <DataGridTextColumn Header="Login" Binding="{Binding SamAccountName}" Width="0.9*"/>
                         <DataGridTextColumn Header="Typ" Binding="{Binding ObjectClass}" Width="65"/>
                         <DataGridTextColumn Header="Stan konta" Binding="{Binding StatusLabel}" Width="105"/>
-                        <DataGridTextColumn Header="Ostatnie logowanie" Binding="{Binding LastLogonDate, StringFormat={}{0:dd.MM.yyyy}}" Width="115"/>
+                        <DataGridTextColumn Header="Ostatnie logowanie" Binding="{Binding LastLogonDateDisplay}" Width="115"/>
                         <DataGridTextColumn Header="E-mail" Binding="{Binding EmailAddress}" Width="1.1*"/>
                         <DataGridTextColumn Header="DN" Binding="{Binding DistinguishedName}" Width="1.5*"/>
                     </DataGrid.Columns>
