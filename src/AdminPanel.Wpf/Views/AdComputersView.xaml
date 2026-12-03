@@ -21,39 +21,30 @@
                     Padding="18,9" VerticalAlignment="Center"/>
         </DockPanel>
 
-        <Grid Grid.Row="1" Margin="0,0,0,12">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="180"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <TextBox Grid.Column="0" Height="36" VerticalContentAlignment="Center" Padding="10,4"
+        <WrapPanel Margin="0,0,0,12">
+                <TextBox Width="230" Height="34" VerticalContentAlignment="Center" Padding="8,4" Margin="0,0,6,6"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                      ToolTip="Szukaj po nazwie, DNS, systemie lub jednostce organizacyjnej"/>
-            <ComboBox Grid.Column="1" Height="36" Margin="8,0,0,0" Padding="8,6"
+            <ComboBox Width="165" Height="34" Margin="0,0,6,6" Padding="7,5"
                       ItemsSource="{Binding CategoryFilters}"
                       SelectedItem="{Binding SelectedCategoryFilter}"
                       ToolTip="Filtruj kategorię komputerów"/>
-            <Border Grid.Column="2" Background="White" CornerRadius="7" Padding="12,7" Margin="10,0,0,0">
+            <Border Background="White" CornerRadius="7" Padding="12,7" Margin="10,0,0,0">
                 <StackPanel><TextBlock Text="WSZYSTKIE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ComputerCount}" FontSize="18" FontWeight="Bold"/></StackPanel>
             </Border>
-            <Border Grid.Column="3" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
+            <Border Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
                 <StackPanel><TextBlock Text="WŁĄCZONE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding EnabledCount}" FontSize="18" FontWeight="Bold" Foreground="#15803D"/></StackPanel>
             </Border>
-            <Border Grid.Column="4" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
+            <Border Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
                 <StackPanel><TextBlock Text="WYŁĄCZONE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding DisabledCount}" FontSize="18" FontWeight="Bold" Foreground="#B45309"/></StackPanel>
             </Border>
-            <Border Grid.Column="5" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
+            <Border Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
                 <StackPanel><TextBlock Text="SERWERY" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ServerCount}" FontSize="18" FontWeight="Bold" Foreground="#1D4ED8"/></StackPanel>
             </Border>
-            <Border Grid.Column="6" Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
+            <Border Background="White" CornerRadius="7" Padding="12,7" Margin="8,0,0,0">
                 <StackPanel><TextBlock Text="NIEAKTYWNE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding StaleCount}" FontSize="18" FontWeight="Bold" Foreground="#B91C1C"/></StackPanel>
             </Border>
-        </Grid>
+        </WrapPanel>
 
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
