@@ -29,9 +29,6 @@ public sealed class ActiveDirectoryUserService
         _configuration = configuration;
     }
 
-
-
-
     public Task LogUserExportAsync(int count, string filePath, CancellationToken cancellationToken = default)
         => _audit.WriteAsync("Eksport raportu użytkowników AD", filePath, "Sukces",
             $"Wyeksportowano {count} rekordów do pliku CSV.", cancellationToken);
@@ -207,11 +204,7 @@ public sealed class ActiveDirectoryUserService
         CancellationToken cancellationToken)
     {
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Set-ADUserManagement.ps1");
-        var arguments = new List<string>
-        {
-            "-Action", action,
-            "-Identity", samAccountName
-        };
+        var arguments = new List<string> { "-Action", action, "-Identity", samAccountName };
         if (!string.IsNullOrWhiteSpace(targetOu))
         {
             arguments.Add("-TargetOu");
@@ -307,7 +300,6 @@ public sealed class ActiveDirectoryUserService
         if (!allowed.Contains(action))
             throw new ArgumentOutOfRangeException(nameof(action), "Niedozwolona operacja administracyjna.");
 
-        // Edycja atrybutów ma osobny skrypt bez parametru Action i bez ścieżki resetowania hasła.
         var isPropertyUpdate = action == "SetProperties";
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts",
             isPropertyUpdate ? "Set-ADUserProperties.ps1" : "Set-ADUserManagement.ps1");
@@ -516,4 +508,78 @@ public sealed class ActiveDirectoryUserService
         return parsed;
     }
 
+    public async Task<string> RemoveDirectGroupMembersAsync(
+        string groupDistinguishedName,
+        IReadOnlyCollection<string> memberDistinguishedNames,
+        CancellationToken cancellationToken = default)
+    {
+        var groupDn = InputValidation.ValidateSingleLineText(groupDistinguishedName, 2048, nameof(groupDistinguishedName));
+        if (string.IsNullOrWhiteSpace(groupDn))
+            throw new ArgumentException("Nie wskazano grupy AD.", nameof(groupDistinguishedName));
+        ArgumentNullException.ThrowIfNull(memberDistinguishedNames);
+        var memberDns = memberDistinguishedNames
+            .Select(x => InputValidation.ValidateSingleLineText(x, 2048, nameof(memberDistinguishedNames)))
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        if (memberDns.Length == 0 || memberDns.Length > 200)
+            throw new ArgumentException("Zaznacz od 1 do 200 kont użytkowników.", nameof(memberDistinguishedNames));
+
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Remove-ADGroupMembers.ps1");
+        var arguments = new List<string> { "-GroupIdentity", groupDn };
+        var domainController = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
+        if (!string.IsNullOrWhiteSpace(domainController))
+        {
+            arguments.Add("-DomainController");
+            arguments.Add(domainController);
+        }
+
+        var standardInput = JsonSerializer.Serialize(new { DistinguishedNames = memberDns });
+        try
+        {
+            var result = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken, standardInput);
+            if (!result.Success)
+            {
+                var error = string.IsNullOrWhiteSpace(result.StandardError)
+                    ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
+                    : result.StandardError.Trim();
+                throw new InvalidOperationException(error);
+            }
+
+            var response = JsonSerializer.Deserialize<GroupMemberRemovalResponse>(
+                result.StandardOutput,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                ?? throw new InvalidOperationException("Nie udało się potwierdzić usunięcia członków grupy.");
+
+            if (!response.Success)
+                throw new InvalidOperationException(response.Message);
+
+            await _audit.WriteAsync(
+                "Active Directory – usunięcie członków grupy",
+                response.GroupName,
+                "Sukces",
+                $"Usunięto {response.RemovedCount} kont: {string.Join(", ", response.Removed)}.",
+                CancellationToken.None);
+            return response.Message;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            await _audit.WriteAsync(
+                "Active Directory – usunięcie członków grupy",
+                groupDn,
+                "Błąd",
+                ex.Message,
+                CancellationToken.None);
+            throw;
+        }
+    }
+
+    private sealed class GroupMemberRemovalResponse
+    {
+        public bool Success { get; init; }
+        public string GroupName { get; init; } = string.Empty;
+        public int RemovedCount { get; init; }
+        public List<string> Removed { get; init; } = [];
+        public string Message { get; init; } = string.Empty;
+    }
 }
