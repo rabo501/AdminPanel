@@ -3,26 +3,26 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:AdminPanel.ViewModels"
         Title="AdminPanel – Zarządzanie infrastrukturą IT"
-        Width="1360" Height="860" MinWidth="1060" MinHeight="680"
+        Width="1280" Height="800" MinWidth="780" MinHeight="520"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource WindowBrush}">
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="245"/>
+            <ColumnDefinition Width="205"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
         <Border Grid.Column="0" Background="{StaticResource SidebarBrush}">
             <DockPanel LastChildFill="False">
-                <StackPanel DockPanel.Dock="Top" Margin="22,24,18,22">
-                    <TextBlock Text="ADMINPANEL" Foreground="White" FontSize="21" FontWeight="Bold"/>
+                <StackPanel DockPanel.Dock="Top" Margin="14,16,12,16">
+                    <TextBlock Text="ADMINPANEL" Foreground="White" FontSize="19" FontWeight="Bold"/>
                     <TextBlock Text="Zarządzanie infrastrukturą IT" Foreground="#AAB8CC" FontSize="11" Margin="0,5,0,0"/>
                 </StackPanel>
 
                 <ScrollViewer DockPanel.Dock="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
-                    <TextBlock Text="OBSZAR ROBOCZY" Foreground="#8291A8" FontSize="10" FontWeight="Bold" Margin="22,0,0,10"/>
-                    <Button Content="  Pulpit główny" Command="{Binding NavigateDashboardCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="#263852"/>
+                    <TextBlock Text="OBSZAR ROBOCZY" Foreground="#8291A8" FontSize="10" FontWeight="Bold" Margin="14,0,0,8"/>
+                    <Button Content="  Pulpit główny" Command="{Binding NavigateDashboardCommand}" HorizontalContentAlignment="Left" Margin="6,2" Background="#263852"/>
                     <Button Content="  Active Directory – komputery" Command="{Binding NavigateAdCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Użytkownicy AD" Command="{Binding NavigateUsersCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Audyt bezpieczeństwa AD" Command="{Binding NavigateSecurityAuditCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
@@ -44,7 +44,7 @@
                 </StackPanel>
                 </ScrollViewer>
 
-                <Border DockPanel.Dock="Bottom" Margin="18" Padding="12" Background="#223149" CornerRadius="8">
+                <Border DockPanel.Dock="Bottom" Margin="10" Padding="9" Background="#223149" CornerRadius="8">
                     <StackPanel>
                         <TextBlock Text="KONTEKST URUCHOMIENIA" Foreground="#91A2BA" FontSize="9" FontWeight="Bold"/>
                         <TextBlock Text="{Binding CurrentIdentity}" Foreground="White" FontSize="12" Margin="0,6,0,0"/>
@@ -54,26 +54,26 @@
             </DockPanel>
         </Border>
 
-        <Grid Grid.Column="1" Margin="28,22,28,20">
+        <Grid Grid.Column="1" Margin="14,14,14,12">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <DockPanel Grid.Row="0" Margin="0,0,0,18">
+            <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="True">
                 <StackPanel>
-                    <TextBlock Text="{Binding PageTitle}" FontSize="25" FontWeight="Bold" Foreground="{StaticResource TextBrush}"/>
+                    <TextBlock Text="{Binding PageTitle}" FontSize="21" FontWeight="Bold" Foreground="{StaticResource TextBrush}"/>
                     <TextBlock Text="{Binding PageSubtitle}" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
-                <Border DockPanel.Dock="Right" Background="White" CornerRadius="16" Padding="12,7" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding EnvironmentLabel}" Foreground="#334155" FontSize="11"/>
+                <Border DockPanel.Dock="Right" Background="White" CornerRadius="12" Padding="8,5" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="220">
+                    <TextBlock Text="{Binding EnvironmentLabel}" Foreground="#334155" FontSize="10" TextWrapping="Wrap"/>
                 </Border>
             </DockPanel>
 
             <ContentControl Grid.Row="1" Content="{Binding CurrentView}"/>
 
-            <Border Grid.Row="2" Margin="0,14,0,0" Padding="0,10,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
+            <Border Grid.Row="2" Margin="0,8,0,0" Padding="0,7,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
                 <DockPanel>
                     <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                     <TextBlock DockPanel.Dock="Right" Text="AdminPanel • Gałąź Alpha" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
