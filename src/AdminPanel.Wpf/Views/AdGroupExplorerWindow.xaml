@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Eksplorator grup Active Directory"
-        Width="980" Height="640" MinWidth="650" MinHeight="430"
+        Width="1120" Height="720" MinWidth="720" MinHeight="480"
         WindowStartupLocation="CenterOwner" Background="#F4F6FA">
     <Grid Margin="16">
         <Grid.RowDefinitions>
@@ -12,10 +12,10 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+        <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="False">
             <StackPanel>
                 <TextBlock Text="Eksplorator grup i uprawnień AD" FontSize="19" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="Przeglądanie członków grup (bezpośrednich i zagnieżdżonych), szybki audyt grup uprzywilejowanych oraz eksport CSV." Foreground="#64748B" FontSize="11" Margin="0,3,0,0"/>
+                <TextBlock Text="Przeglądanie członków grup (bezpośrednich i zagnieżdżonych), filtrowanie kont oraz kontrolowane usuwanie członkostwa." Foreground="#64748B" FontSize="11" Margin="0,3,0,0"/>
             </StackPanel>
             <Button Content="Eksportuj skład grupy do CSV" Click="ExportMembers_Click" DockPanel.Dock="Right" Padding="12,8" Background="#0F766E" VerticalAlignment="Center"/>
         </DockPanel>
@@ -29,20 +29,20 @@
                 <Button Content="Schema Admins" Click="QuickGroup_Click" Tag="Schema Admins" Padding="9,5" Margin="0,0,6,0" Background="#7C2D12"/>
                 <Button Content="Account Operators" Click="QuickGroup_Click" Tag="Account Operators" Padding="9,5" Background="#475569"/>
             </WrapPanel>
-            <DockPanel>
-                <TextBox x:Name="GroupSearchBox" Width="220" Height="32" Padding="8,4" VerticalContentAlignment="Center" Margin="0,0,8,0"
+            <WrapPanel>
+                <TextBox x:Name="GroupSearchBox" Width="220" Height="32" Padding="8,4" VerticalContentAlignment="Center" Margin="0,0,8,6"
                          ToolTip="Wpisz fragment nazwy grupy AD"/>
-                <Button Content="Szukaj grupy" Click="SearchGroup_Click" Padding="12,6" Margin="0,0,10,0"/>
-                <CheckBox x:Name="RecursiveCheck" Content="Rozwiń zagnieżdżone (Recursive)" IsChecked="True" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                <Button Content="Wczytaj członków wybranej" Click="LoadMembers_Click" DockPanel.Dock="Right" Padding="12,6" Background="#1D4ED8"/>
-            </DockPanel>
+                <Button Content="Szukaj grupy" Click="SearchGroup_Click" Padding="12,6" Margin="0,0,10,6"/>
+                <CheckBox x:Name="RecursiveCheck" Content="Rozwiń zagnieżdżone (Recursive)" IsChecked="True" VerticalAlignment="Center" Margin="0,0,12,6"/>
+                <Button Content="Wczytaj członków wybranej" Click="LoadMembers_Click" Padding="12,6" Background="#1D4ED8" Margin="0,0,0,6"/>
+            </WrapPanel>
         </StackPanel>
 
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="0.9*"/>
+                <ColumnDefinition Width="0.85*"/>
                 <ColumnDefinition Width="12"/>
-                <ColumnDefinition Width="1.4*"/>
+                <ColumnDefinition Width="1.55*"/>
             </Grid.ColumnDefinitions>
 
             <DataGrid x:Name="GroupsGrid" Grid.Column="0" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0"
@@ -54,17 +54,42 @@
                 </DataGrid.Columns>
             </DataGrid>
 
-            <DataGrid x:Name="MembersGrid" Grid.Column="2" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0"
-                      Background="White" BorderBrush="#DCE2EA" AlternatingRowBackground="#F8FAFC">
-                <DataGrid.Columns>
-                    <DataGridTextColumn Header="Nazwa" Binding="{Binding Name}" Width="1.2*"/>
-                    <DataGridTextColumn Header="Login" Binding="{Binding SamAccountName}" Width="1.0*"/>
-                    <DataGridTextColumn Header="Typ" Binding="{Binding ObjectClass}" Width="75"/>
-                    <DataGridTextColumn Header="Stan konta" Binding="{Binding StatusLabel}" Width="85"/>
-                    <DataGridTextColumn Header="E-mail" Binding="{Binding EmailAddress}" Width="1.2*"/>
-                    <DataGridTextColumn Header="DN" Binding="{Binding DistinguishedName}" Width="1.6*"/>
-                </DataGrid.Columns>
-            </DataGrid>
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <WrapPanel Grid.Row="0" Margin="0,0,0,8" VerticalAlignment="Center">
+                    <TextBlock Text="Filtr członków:" VerticalAlignment="Center" Foreground="#475569" Margin="0,0,6,0"/>
+                    <ComboBox x:Name="MemberFilterCombo" Width="190" Height="30" SelectedIndex="0"
+                              SelectionChanged="MemberFilter_SelectionChanged" Margin="0,0,8,0">
+                        <ComboBoxItem Content="Wszyscy członkowie" Tag="All"/>
+                        <ComboBoxItem Content="Konta wyłączone" Tag="Disabled"/>
+                        <ComboBoxItem Content="Konta zablokowane" Tag="Locked"/>
+                        <ComboBoxItem Content="Nieaktywne (90 dni)" Tag="Inactive"/>
+                        <ComboBoxItem Content="Aktywne konta" Tag="Enabled"/>
+                        <ComboBoxItem Content="Grupy i inne obiekty" Tag="Other"/>
+                    </ComboBox>
+                    <Button Content="Usuń zaznaczone z grupy" Click="RemoveSelectedMembers_Click"
+                            Padding="11,6" Background="#B91C1C" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="MemberSelectionText" Text="Zaznaczono: 0" VerticalAlignment="Center"
+                               Foreground="#64748B" FontSize="11"/>
+                </WrapPanel>
+
+                <DataGrid x:Name="MembersGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True" RowHeaderWidth="0"
+                          SelectionMode="Extended" SelectionUnit="FullRow"
+                          Background="White" BorderBrush="#DCE2EA" AlternatingRowBackground="#F8FAFC">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Nazwa" Binding="{Binding Name}" Width="1.2*"/>
+                        <DataGridTextColumn Header="Login" Binding="{Binding SamAccountName}" Width="0.9*"/>
+                        <DataGridTextColumn Header="Typ" Binding="{Binding ObjectClass}" Width="65"/>
+                        <DataGridTextColumn Header="Stan konta" Binding="{Binding StatusLabel}" Width="105"/>
+                        <DataGridTextColumn Header="Ostatnie logowanie" Binding="{Binding LastLogonDate, StringFormat={}{0:dd.MM.yyyy}}" Width="115"/>
+                        <DataGridTextColumn Header="E-mail" Binding="{Binding EmailAddress}" Width="1.1*"/>
+                        <DataGridTextColumn Header="DN" Binding="{Binding DistinguishedName}" Width="1.5*"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
         </Grid>
 
         <Border Grid.Row="3" Background="#EFF6FF" CornerRadius="6" Padding="10" Margin="0,10,0,0">
