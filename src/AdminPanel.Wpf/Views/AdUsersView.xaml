@@ -9,7 +9,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+        <DockPanel Grid.Row="0" Margin="0,0,0,14" LastChildFill="False">
             <StackPanel>
                 <TextBlock Text="{Binding DomainName}" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
                 <TextBlock Text="{Binding DomainController, StringFormat='Kontroler domeny: {0}'}" FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
@@ -22,7 +22,7 @@
             </WrapPanel>
         </DockPanel>
 
-        <WrapPanel Margin="0,0,0,12">
+        <WrapPanel Grid.Row="1" Margin="0,0,0,12">
     
             <TextBox Width="230" Height="34" VerticalContentAlignment="Center" Padding="8,4" Margin="0,0,6,6"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
