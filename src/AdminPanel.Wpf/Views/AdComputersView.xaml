@@ -9,7 +9,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,14">
+        <DockPanel Grid.Row="0" Margin="0,0,0,14" LastChildFill="False">
             <StackPanel>
                 <TextBlock Text="{Binding DomainName}" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
                 <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
@@ -21,8 +21,8 @@
                     Padding="18,9" VerticalAlignment="Center"/>
         </DockPanel>
 
-        <WrapPanel Margin="0,0,0,12">
-                <TextBox Width="230" Height="34" VerticalContentAlignment="Center" Padding="8,4" Margin="0,0,6,6"
+        <WrapPanel Grid.Row="1" Margin="0,0,0,12">
+            <TextBox Width="230" Height="34" VerticalContentAlignment="Center" Padding="8,4" Margin="0,0,6,6"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                      ToolTip="Szukaj po nazwie, DNS, systemie lub jednostce organizacyjnej"/>
             <ComboBox Width="165" Height="34" Margin="0,0,6,6" Padding="7,5"
