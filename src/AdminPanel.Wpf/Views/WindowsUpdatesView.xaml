@@ -10,7 +10,7 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+        <DockPanel Grid.Row="0" Margin="0,0,0,12" LastChildFill="False">
             <StackPanel>
                 <TextBlock Text="Windows Update – przegląd aktualizacji" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
                 <TextBlock Text="Skanowanie i kontrolowana instalacja na wielu stacjach przez centralną kolejkę. Sterowniki i aktualizacje opcjonalne są domyślnie pomijane; restart nie jest wykonywany automatycznie." FontSize="11" Foreground="#64748B" Margin="0,4,0,0" TextWrapping="Wrap"/>
@@ -24,8 +24,7 @@
             </WrapPanel>
         </DockPanel>
 
-        <WrapPanel Margin="0,0,0,10">
-                <WrapPanel VerticalAlignment="Center">
+        <WrapPanel Grid.Row="1" Margin="0,0,0,10">
                 <Button Content="Zaznacz aktywne" Command="{Binding SelectAllCommand}" Padding="9,5" Margin="0,0,6,0"/>
                 <Button Content="Wyczyść" Command="{Binding ClearSelectionCommand}" Padding="9,5" Margin="0,0,14,0"/>
                 <CheckBox Content="Pre/Post-Check usług automatycznych" IsChecked="{Binding RunPrePostServiceCheck}" VerticalAlignment="Center" Margin="0,0,12,0"/>
