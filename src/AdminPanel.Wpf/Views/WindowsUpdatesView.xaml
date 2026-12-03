@@ -15,13 +15,13 @@
                 <TextBlock Text="Windows Update – przegląd aktualizacji" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
                 <TextBlock Text="Skanowanie i kontrolowana instalacja na wielu stacjach przez centralną kolejkę. Sterowniki i aktualizacje opcjonalne są domyślnie pomijane; restart nie jest wykonywany automatycznie." FontSize="11" Foreground="#64748B" Margin="0,4,0,0" TextWrapping="Wrap"/>
             </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
                 <Button Content="Wczytaj z AD" Command="{Binding LoadFromAdCommand}" Padding="12,8" Margin="0,0,8,0"/>
                 <Button Content="Sprawdź aktualizacje" Command="{Binding ScanSelectedCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White" Margin="0,0,8,0"/>
                 <Button Content="Instaluj zaznaczone" Command="{Binding InstallSelectedCommand}" Padding="14,8" Background="#B45309" Foreground="White" Margin="0,0,8,0"/>
                 <Button Content="Anuluj oczekujące" Command="{Binding CancelPendingInstallQueueCommand}"
                         IsEnabled="{Binding IsInstallQueueRunning}" Padding="12,8"/>
-            </StackPanel>
+            </WrapPanel>
         </DockPanel>
 
         <Grid Grid.Row="1" Margin="0,0,0,10">
