@@ -24,33 +24,26 @@
             </WrapPanel>
         </DockPanel>
 
-        <Grid Grid.Row="1" Margin="0,0,0,10">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-                <ColumnDefinition Width="Auto"/>
-            </Grid.ColumnDefinitions>
-            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+        <WrapPanel Margin="0,0,0,10">
+                <WrapPanel VerticalAlignment="Center">
                 <Button Content="Zaznacz aktywne" Command="{Binding SelectAllCommand}" Padding="9,5" Margin="0,0,6,0"/>
                 <Button Content="Wyczyść" Command="{Binding ClearSelectionCommand}" Padding="9,5" Margin="0,0,14,0"/>
                 <CheckBox Content="Pre/Post-Check usług automatycznych" IsChecked="{Binding RunPrePostServiceCheck}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <CheckBox Content="Restartuj po instalacji (60s)" IsChecked="{Binding RestartServersAfterInstall}" VerticalAlignment="Center"/>
-            </StackPanel>
-            <Border Grid.Column="1" Background="White" CornerRadius="7" Padding="10,6" Margin="6,0">
+            </WrapPanel>
+            <Border Background="White" CornerRadius="7" Padding="10,6" Margin="6,0">
                 <StackPanel><TextBlock Text="SPRAWDZONE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ScannedComputerCount}" FontSize="17" FontWeight="Bold"/></StackPanel>
             </Border>
-            <Border Grid.Column="2" Background="White" CornerRadius="7" Padding="10,6" Margin="6,0">
+            <Border Background="White" CornerRadius="7" Padding="10,6" Margin="6,0">
                 <StackPanel><TextBlock Text="Z AKTUALIZACJAMI" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ComputersWithUpdates}" FontSize="17" FontWeight="Bold" Foreground="#B45309"/></StackPanel>
             </Border>
-            <Border Grid.Column="3" Background="White" CornerRadius="7" Padding="10,6" Margin="6,0">
+            <Border Background="White" CornerRadius="7" Padding="10,6" Margin="6,0">
                 <StackPanel><TextBlock Text="AKTUALIZACJE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding UpdatesFound}" FontSize="17" FontWeight="Bold" Foreground="#1D4ED8"/></StackPanel>
             </Border>
-            <Border Grid.Column="4" Background="White" CornerRadius="7" Padding="10,6" Margin="6,0">
+            <Border Background="White" CornerRadius="7" Padding="10,6" Margin="6,0">
                 <StackPanel><TextBlock Text="BŁĘDY" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding UnavailableCount}" FontSize="17" FontWeight="Bold" Foreground="#B91C1C"/></StackPanel>
             </Border>
-        </Grid>
+        </WrapPanel>
 
         <GroupBox Grid.Row="2" Header="Stacje robocze – wybór do skanowania" Padding="6" Margin="0,0,0,8">
             <DataGrid ItemsSource="{Binding Computers}" AutoGenerateColumns="False"
