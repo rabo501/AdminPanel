@@ -3,16 +3,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="2*"/><RowDefinition Height="3*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock Text="Zasady grupy (GPO)" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="Odczyt listy zasad, ich statusu, wersji oraz powiązań z domeną i jednostkami OU. Moduł nie modyfikuje GPO." FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
+                <TextBlock Text="Odczyt listy zasad, ich statusu, wersji oraz powiązań z domeną i jednostkami OU. Moduł nie modyfikuje GPO." FontSize="11" Foreground="#64748B" Margin="0,8,0,0"/>
             </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
                 <Button Content="Raport ustawień wybranej GPO" Command="{Binding ExportSelectedReportCommand}" Padding="12,8" Margin="0,0,8,0"/>
                 <Button Content="Odśwież GPO" Command="{Binding RefreshCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White"/>
-            </StackPanel>
-        </DockPanel>
+            </WrapPanel>
+        </StackPanel>
         <DockPanel Grid.Row="1" Margin="0,0,0,8">
             <TextBlock Text="{Binding DomainText}" Foreground="#475569" VerticalAlignment="Center"/>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
