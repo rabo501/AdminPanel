@@ -13,7 +13,7 @@ public partial class MainViewModel : ObservableObject
     private readonly AdComputersViewModel _adComputers;
     private readonly AdUsersViewModel _adUsers;
     private readonly WorkstationsViewModel _workstations;
-    private readonly MonitoringViewModel _monitoring;
+    private readonly MonitoringViewModel _monitoring;\n    private readonly EventLogViewModel _eventLogs;\n    private readonly NetworkDiagnosticsViewModel _networkDiagnostics;
     private readonly GpoViewModel _gpo;
     private readonly WindowsUpdateComplianceViewModel _updateCompliance;
     private readonly ServersViewModel _servers;
@@ -44,7 +44,7 @@ public partial class MainViewModel : ObservableObject
         AdComputersViewModel adComputers,
         AdUsersViewModel adUsers,
         WorkstationsViewModel workstations,
-        MonitoringViewModel monitoring,
+        MonitoringViewModel monitoring,\n        EventLogViewModel eventLogs,\n        NetworkDiagnosticsViewModel networkDiagnostics,
         GpoViewModel gpo,
         WindowsUpdateComplianceViewModel updateCompliance,
         ServersViewModel servers,
@@ -63,7 +63,7 @@ public partial class MainViewModel : ObservableObject
         _adComputers = adComputers;
         _adUsers = adUsers;
         _workstations = workstations;
-        _monitoring = monitoring;
+        _monitoring = monitoring;\n        _eventLogs = eventLogs;\n        _networkDiagnostics = networkDiagnostics;
         _gpo = gpo;
         _updateCompliance = updateCompliance;
         _servers = servers;
