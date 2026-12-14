@@ -8,16 +8,16 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock Text="Głębokie oczyszczanie dysku" FontSize="20" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="Odzyskiwanie miejsca na dysku systemowym: pliki tymczasowe, cache Windows, magazyn składników i analiza pakietów sterowników." Foreground="#64748B" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <TextBlock Text="Odzyskiwanie miejsca na dysku systemowym: pliki tymczasowe, cache Windows, magazyn składników i analiza pakietów sterowników." Foreground="#64748B" Margin="0,8,0,0" TextWrapping="Wrap"/>
             </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
                 <TextBox Width="170" Text="{Binding ComputerName, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" Padding="7,5" Margin="0,0,6,0" ToolTip="Nazwa lokalnego lub zdalnego komputera; kropka oznacza komputer lokalny"/>
                 <Button Content="Analizuj" Command="{Binding ScanCommand}" Padding="12,7" Background="#1D4ED8" Foreground="White"/>
-            </StackPanel>
-        </DockPanel>
+            </WrapPanel>
+        </StackPanel>
         <Grid Grid.Row="1" Margin="0,0,0,10">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <Border Background="#EFF6FF" CornerRadius="6" Padding="10">
