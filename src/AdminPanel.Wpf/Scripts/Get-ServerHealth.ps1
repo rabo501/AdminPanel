@@ -202,7 +202,7 @@ catch {
 $results = @(
     foreach ($target in $targets) {
         $item = $resultsByName[$target]
-        if ($null -eq $item) { $item = $resultsByName[($target -split '\\.')[0]] }
+        if ($null -eq $item) { $item = $resultsByName[($target -split '\.')[0]] }
         if ($null -eq $item) {
             [pscustomobject]@{
                 ComputerName = $target; Status = 'Niedostępny'; OperatingSystem = ''
