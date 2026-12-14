@@ -1,5 +1,4 @@
 using System.Collections.ObjectModel;
-using System.Text;
 using System.Windows;
 using AdminPanel.Models;
 using AdminPanel.Services;
@@ -18,39 +17,37 @@ public partial class DiskCleanupViewModel : ObservableObject
     [ObservableProperty] private string statusText = "Wybierz komputer i rozpocznij analizę dysku.";
     [ObservableProperty] private string driveSummary = "Nie wykonano analizy.";
     [ObservableProperty] private string cleanupSummary = "";
-    [ObservableProperty] private bool isBusy;
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ScanCommand))]
+    [NotifyCanExecuteChangedFor(nameof(CleanSelectedCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RemoveSelectedDriverCommand))]
+    private bool isBusy;
     [ObservableProperty] private DiskCleanupDriver? selectedDriver;
     [ObservableProperty] private long freeBytes;
 
     public DiskCleanupViewModel(DiskCleanupService service) => _service = service;
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanStartOperation))]
     private async Task ScanAsync()
     {
         if (IsBusy) return;
         IsBusy = true;
-        StatusText = $"Analiza dysku systemowego na {ComputerName}…";
+        StatusText = $"Analizowanie dysku systemowego na {ComputerName}…";
+        CleanupSummary = "";
         try
         {
-            var result = await _service.ScanAsync(ComputerName);
-            Areas.Clear();
-            foreach (var area in result.Areas) Areas.Add(area);
-            Drivers.Clear();
-            foreach (var driver in result.Drivers.OrderByDescending(x => x.Candidate).ThenBy(x => x.Provider).ThenBy(x => x.PublishedName))
-                Drivers.Add(driver);
-            FreeBytes = result.FreeBytes;
-            DriveSummary = $"{result.Drive} — wolne {FormatBytes(result.FreeBytes)} z {FormatBytes(result.TotalBytes)}";
-            StatusText = $"Analiza zakończona: {result.Areas.Count(x => x.Bytes > 0)} kategorii zawiera dane; wykryto {result.DriverCandidates.Count} potencjalnie starszych pakietów sterowników.";
+            await Task.Yield(); // pozwól WPF odświeżyć status i wskaźnik pracy przed uruchomieniem PowerShell
+            await ScanCoreAsync();
         }
         catch (Exception ex) { StatusText = "Błąd analizy: " + ex.Message; }
         finally { IsBusy = false; }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanStartOperation))]
     private async Task CleanSelectedAsync()
     {
         if (IsBusy) return;
-        var selected = Areas.Where(x => x.IsSelected).Select(x => x.Id).ToArray();
+        var selected = Areas.Where(x => x.IsSelected).Select(x => x.Id).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (selected.Length == 0)
         {
             StatusText = "Zaznacz kategorie, które mają zostać oczyszczone.";
@@ -67,21 +64,35 @@ public partial class DiskCleanupViewModel : ObservableObject
         if (confirm != MessageBoxResult.Yes) return;
 
         IsBusy = true;
+        CleanupSummary = "";
+        StatusText = $"Przygotowywanie głębokiego oczyszczania na {ComputerName}…";
         try
         {
+            await Task.Yield(); // UI musi pokazać aktywny status zanim rozpocznie się proces PowerShell
+            StatusText = $"Trwa oczyszczanie {selected.Length} kategorii na {ComputerName}. To może potrwać kilka minut…";
+            await Task.Yield();
+
             var result = await _service.CleanAsync(ComputerName, selected);
             var total = result.Results.Sum(x => x.FreedBytes);
             var details = string.Join(Environment.NewLine, result.Results.Select(x => $"{x.Name}: {(x.FreedBytes > 0 ? FormatBytes(x.FreedBytes) : x.Message)}"));
             CleanupSummary = $"Zakończono. Wykryty odzysk: {FormatBytes(total)}{Environment.NewLine}{details}";
-            StatusText = "Oczyszczanie zakończone. Wykonaj ponowną analizę, aby sprawdzić aktualną ilość wolnego miejsca.";
-            IsBusy = false;
-            await ScanAsync();
+
+            StatusText = "Oczyszczanie zakończone. Ponownie analizuję dysk i aktualizuję listę…";
+            await Task.Yield();
+            await ScanCoreAsync();
+            StatusText = "Oczyszczanie i ponowna analiza zakończone.";
         }
-        catch (Exception ex) { StatusText = "Błąd oczyszczania: " + ex.Message; }
-        finally { IsBusy = false; }
+        catch (Exception ex)
+        {
+            StatusText = "Błąd oczyszczania: " + ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanStartOperation))]
     private async Task RemoveSelectedDriverAsync()
     {
         if (IsBusy || SelectedDriver is null) return;
@@ -100,14 +111,34 @@ public partial class DiskCleanupViewModel : ObservableObject
         if (confirm != MessageBoxResult.Yes) return;
 
         IsBusy = true;
+        StatusText = $"Usuwanie pakietu {driver.PublishedName} na {ComputerName}…";
         try
         {
+            await Task.Yield();
             StatusText = await _service.RemoveDriverAsync(ComputerName, driver.PublishedName);
-            IsBusy = false;
-            await ScanAsync();
+            StatusText += " Trwa ponowna analiza…";
+            await Task.Yield();
+            await ScanCoreAsync();
+            StatusText = "Usuwanie sterownika i ponowna analiza zakończone.";
         }
         catch (Exception ex) { StatusText = "Nie usunięto sterownika: " + ex.Message; }
         finally { IsBusy = false; }
+    }
+
+    private bool CanStartOperation() => !IsBusy;
+
+    private async Task ScanCoreAsync()
+    {
+        StatusText = $"Pobieranie informacji o dysku i plikach na {ComputerName}…";
+        var result = await _service.ScanAsync(ComputerName);
+        Areas.Clear();
+        foreach (var area in result.Areas) Areas.Add(area);
+        Drivers.Clear();
+        foreach (var driver in result.Drivers.OrderByDescending(x => x.Candidate).ThenBy(x => x.Provider).ThenBy(x => x.PublishedName))
+            Drivers.Add(driver);
+        FreeBytes = result.FreeBytes;
+        DriveSummary = $"{result.Drive} — wolne {FormatBytes(result.FreeBytes)} z {FormatBytes(result.TotalBytes)}";
+        StatusText = $"Analiza zakończona: {result.Areas.Count(x => x.Bytes > 0)} kategorii zawiera dane; wykryto {result.DriverCandidates.Count} potencjalnie starszych pakietów sterowników.";
     }
 
     [RelayCommand]
