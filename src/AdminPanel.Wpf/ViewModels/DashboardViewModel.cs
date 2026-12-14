@@ -1,3 +1,4 @@
+using System.Windows;
 using AdminPanel.Collections;
 using AdminPanel.Models;
 using AdminPanel.Services;
@@ -19,6 +20,7 @@ public partial class DashboardViewModel : ObservableObject
     public RangeObservableCollection<UpcomingMaintenanceWindow> UpcomingWindows { get; } = [];
 
     private DashboardSnapshot? _lastSnapshot;
+    private readonly HashSet<long> _runningTaskIds = [];
 
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private bool hasCachedData;
@@ -41,18 +43,52 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private int totalExpiryAlertsCount;
     [ObservableProperty] private int scanProgress;
     [ObservableProperty] private string scanProgressText = string.Empty;
+    [ObservableProperty] private int runningBackgroundTasksCount;
 
     public DashboardViewModel(DashboardService dashboardService, TaskQueueService taskQueue, IDialogService dialogs)
     {
         _dashboardService = dashboardService;
         _taskQueue = taskQueue;
         _dialogs = dialogs;
+        _taskQueue.TaskUpdated += OnTaskUpdated;
+    }
+
+    private void OnTaskUpdated(TaskProgressUpdate update)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(() => ApplyTaskUpdate(update));
+            return;
+        }
+
+        ApplyTaskUpdate(update);
+    }
+
+    private void ApplyTaskUpdate(TaskProgressUpdate update)
+    {
+        if (update.Status == "W trakcie")
+            _runningTaskIds.Add(update.Id);
+        else if (update.Status is "Zakończono" or "Błąd" or "Anulowano" or "Przerwano")
+            _runningTaskIds.Remove(update.Id);
+
+        RunningBackgroundTasksCount = _runningTaskIds.Count;
+    }
+
+    private async Task LoadRunningTasksAsync(CancellationToken cancellationToken)
+    {
+        var tasks = await _taskQueue.GetRecentAsync(1000, cancellationToken);
+        _runningTaskIds.Clear();
+        foreach (var task in tasks.Where(x => x.Status == "W trakcie"))
+            _runningTaskIds.Add(task.Id);
+        RunningBackgroundTasksCount = _runningTaskIds.Count;
     }
 
     public async Task LoadCachedAsync(CancellationToken cancellationToken = default)
     {
         try
         {
+            await LoadRunningTasksAsync(cancellationToken);
             var snapshot = await _dashboardService.GetCachedSnapshotAsync(cancellationToken);
             if (snapshot is null)
             {
