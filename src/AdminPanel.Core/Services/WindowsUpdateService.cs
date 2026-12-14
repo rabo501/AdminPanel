@@ -311,10 +311,11 @@ public sealed class WindowsUpdateService
                         MaxConcurrency = maxConcurrency
                     }));
 
-                // Żądanie administratora anuluje również aktywne wywołanie PowerShell/WinRM.
-                // Błąd pojedynczej stacji nadal zatrzymuje tylko zadania oczekujące w kolejce.
+                // Instalacja działa jako odrębne zadanie SYSTEM na stacji docelowej.
+                // Anulowanie kolejki pomija oczekujące komputery, ale nie raportuje przerwania
+                // aktywnej instalacji, której proces WUA jest już niezależny od klienta WinRM.
                 result = await InstallSelectedAsync(
-                    job.ComputerName, job.Updates, nestedProgress, cancellationToken);
+                    job.ComputerName, job.Updates, nestedProgress, CancellationToken.None);
 
                 // Po poważnym błędzie zatrzymujemy kolejne, jeszcze nierozpoczęte
                 // stacje. Instalacje już aktywne kończą się bez przerywania WUA.
