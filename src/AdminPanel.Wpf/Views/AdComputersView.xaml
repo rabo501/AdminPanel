@@ -9,17 +9,17 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,14" LastChildFill="False">
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock Text="{Binding DomainName}" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
-                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
                     <TextBlock Text="Kontroler domeny: " FontSize="11" Foreground="#64748B"/>
                     <TextBlock Text="{Binding DomainController}" FontSize="11" Foreground="#64748B"/>
-                </StackPanel>
+                </WrapPanel>
             </StackPanel>
-            <Button DockPanel.Dock="Right" Content="Odśwież listę" Command="{Binding RefreshCommand}"
+            <Button Content="Odśwież listę" Command="{Binding RefreshCommand}"
                     Padding="18,9" VerticalAlignment="Center"/>
-        </DockPanel>
+        </StackPanel>
 
         <WrapPanel Grid.Row="1" Margin="0,0,0,12">
             <TextBox Width="230" Height="34" VerticalContentAlignment="Center" Padding="8,4" Margin="0,0,6,6"
