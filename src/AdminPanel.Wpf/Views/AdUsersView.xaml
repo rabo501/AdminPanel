@@ -9,12 +9,12 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,16">
+        <StackPanel Grid.Row="0" Margin="0,0,0,8">
             <StackPanel>
                 <TextBlock Text="{Binding DomainName}" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="{Binding DomainController, StringFormat='Kontroler domeny: {0}'}" FontSize="11" Foreground="#64748B" Margin="0,8,0,0"/>
+                <TextBlock Text="{Binding DomainController, StringFormat='Kontroler domeny: {0}'}" FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
             </StackPanel>
-            <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
+            <WrapPanel HorizontalAlignment="Right" Margin="0,4,0,0">
                 <Button Content="Eksplorator grup AD…" Click="OpenGroupExplorer_Click" Padding="12,9" Margin="0,0,8,0" Background="#0369A1"/>
                 <Button Content="Import z CSV…" Click="OpenCsvImport_Click" Padding="12,9" Margin="0,0,8,0" Background="#0F766E"/>
                 <Button Content="Eksportuj CSV / raport" Click="ExportCsv_Click" Padding="14,9" Margin="0,0,8,0"/>
@@ -22,7 +22,7 @@
             </WrapPanel>
         </StackPanel>
 
-        <WrapPanel Grid.Row="1" Margin="0,0,0,12">
+        <WrapPanel Grid.Row="1" Margin="0,0,0,8">
     
             <TextBox Width="230" Height="34" VerticalContentAlignment="Center" Padding="8,4" Margin="0,0,6,6"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
@@ -87,7 +87,7 @@
                         <TextBlock Text="{Binding SelectedUser.Name, TargetNullValue='Nie wybrano użytkownika'}"
                                    FontSize="19" FontWeight="SemiBold" Foreground="#182230" Margin="0,8,0,2"/>
                         <TextBlock Text="{Binding SelectedUser.SamAccountName}" Foreground="#64748B" FontSize="12"/>
-                        <Separator Margin="0,12,0,12"/>
+                        <Separator Margin="0,8,0,8"/>
 
                         <TextBlock Text="Status konta" FontWeight="SemiBold" Foreground="#334155"/>
                         <TextBlock Text="{Binding SelectedUser.AccountStatus}" Margin="0,3,0,8"/>
@@ -157,7 +157,7 @@
                             <TextBox Grid.Column="1" Text="{Binding EditPhone, UpdateSourceTrigger=PropertyChanged}" Padding="6" Margin="3,0" ToolTip="Telefon"/>
                             <TextBox Grid.Column="2" Text="{Binding EditCompany, UpdateSourceTrigger=PropertyChanged}" Padding="6" Margin="3,0,0,0" ToolTip="Firma"/>
                         </Grid>
-                        <Button Content="Zapisz dane użytkownika" Command="{Binding SavePropertiesCommand}" Margin="0,0,0,10" Padding="10,8"/>
+                        <Button Content="Zapisz dane użytkownika" Command="{Binding SavePropertiesCommand}" Margin="0,0,0,6" Padding="10,8"/>
 
                         <Separator Margin="0,4,0,10"/>
                         <TextBlock Text="CZŁONKOSTWO W GRUPACH" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,6"/>
@@ -234,9 +234,9 @@
                                   DisplayMemberPath="DisplayName" Height="34" Padding="6" Margin="0,3,0,6"/>
                         <Button Content="Utwórz wyłączone konto" Command="{Binding CreateUserCommand}" Padding="10,8" Background="#15803D"/>
                         <TextBlock Text="Nowe konto jest tworzone wyłączone i bez hasła. Po utworzeniu ustaw hasło, zweryfikuj członkostwo w grupach i dopiero wtedy włącz konto."
-                                   TextWrapping="Wrap" FontSize="10" Foreground="#64748B" Margin="0,8,0,0"/>
+                                   TextWrapping="Wrap" FontSize="10" Foreground="#64748B" Margin="0,4,0,0"/>
                         <TextBlock Text="Operacje wymagają potwierdzenia. Zmiana hasła przy następnym logowaniu jest wymuszana, jeśli konto nie ma ustawionej polityki hasła bezterminowego."
-                                   TextWrapping="Wrap" FontSize="10" Foreground="#64748B" Margin="0,8,0,0"/>
+                                   TextWrapping="Wrap" FontSize="10" Foreground="#64748B" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>
             </ScrollViewer>
