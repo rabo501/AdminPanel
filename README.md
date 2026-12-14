@@ -34,7 +34,7 @@ Pobieranie listy komputerów z AD i zdalna inwentaryzacja. Zbierane dane obejmuj
 Odczyt obciążenia procesora, pamięci, wolnego miejsca na dyskach, stanu wybranych usług i liczby krytycznych zdarzeń systemowych z ostatnich 24 godzin. Progi ostrzegawcze są konfigurowalne. Skanowanie wielu komputerów wykorzystuje limit równoległości i pojedynczy proces PowerShell w trybie wsadowym. Jest to skanowanie uruchamiane na żądanie, a nie ciągły agent monitorujący.
 
 ### Analizator zdarzeń Windows
-Zdalny odczyt dzienników System i Application z wybranego komputera. Można wskazać zakres czasu (1–720 godzin) i limit wyników (10–1000). Wyniki obejmują zdarzenia krytyczne, błędy i ostrzeżenia, czas, identyfikator, źródło oraz opis. Moduł nie modyfikuje dzienników ani konfiguracji komputera. Odczyt wymaga łączności WinRM i odpowiednich praw do dzienników.
+Zdalny odczyt dzienników System i Application z wybranego komputera. Można wskazać zakres czasu (1–720 godzin) i limit wyników (10–1000). Wyniki obejmują zdarzenia krytyczne, błędy i ostrzeżenia, czas, identyfikator, źródło oraz opis. Dostępny jest filtr poziomu ważności. Moduł nie modyfikuje dzienników ani konfiguracji komputera. Odczyt wymaga łączności WinRM i odpowiednich praw do dzienników.
 
 ### Diagnostyka sieci
 Testy wykonywane z komputera administratora do wskazanego hosta: rozwiązywanie DNS, ICMP/ping, WinRM HTTP/HTTPS oraz wybrane porty TCP (domyślnie 5985, 5986, 445 i 3389). Lista portów jest edytowalna. Wynik pomaga odróżnić problem DNS, brak odpowiedzi ICMP i niedostępność konkretnej usługi TCP. Brak odpowiedzi na ping sam w sobie nie oznacza awarii hosta, ponieważ ICMP może być blokowany przez zaporę.
