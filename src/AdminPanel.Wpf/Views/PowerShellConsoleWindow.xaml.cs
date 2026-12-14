@@ -12,14 +12,16 @@ public partial class PowerShellConsoleWindow : Window
 {
     private readonly PowerShellRunner _runner;
     private readonly PowerShellSnippetService _snippetService;
+    private readonly ApplicationSettingsService _settings;
     private CancellationTokenSource? _executionCancellation;
     private Channel<string>? _interactiveInput;
 
-    public PowerShellConsoleWindow(PowerShellRunner runner, PowerShellSnippetService snippetService)
+    public PowerShellConsoleWindow(PowerShellRunner runner, PowerShellSnippetService snippetService, ApplicationSettingsService settings)
     {
         InitializeComponent();
         _runner = runner;
         _snippetService = snippetService;
+        _settings = settings;
         ScriptEditor.Text = "# Własny skrypt PowerShell 5.1\n# Wykonywany w kontekście aktualnie zalogowanego konta Windows.\n\n";
         Loaded += async (_, _) => await LoadSnippetsAsync();
     }
@@ -117,6 +119,12 @@ public partial class PowerShellConsoleWindow : Window
 
     private async void Run_Click(object sender, RoutedEventArgs e)
     {
+        if (_settings.ReadOnlyMode)
+        {
+            MessageBox.Show(this, "Tryb „Tylko do odczytu” blokuje wykonywanie własnych skryptów PowerShell.",
+                "Tryb bezpieczny", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
         var script = ScriptEditor.Text;
         if (string.IsNullOrWhiteSpace(script))
         {
