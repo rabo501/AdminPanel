@@ -65,104 +65,76 @@ public sealed class WindowsUpdateService
         foreach (var name in names)
             InputValidation.ValidateComputerName(name, nameof(computerNames));
 
-        var maxConcurrency = _settings.MaxConcurrentTasks;
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var maxConcurrency = Math.Clamp(_settings.MaxConcurrentTasks, 1, 32);
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-WindowsUpdates.ps1");
         if (!File.Exists(scriptPath))
             throw new FileNotFoundException("Nie znaleziono skryptu skanowania Windows Update.", scriptPath);
 
-        using var semaphore = new SemaphoreSlim(maxConcurrency, maxConcurrency);
-        var active = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
-        var completed = 0;
+        progress?.Report(new WindowsUpdateScanProgress(
+            0, names.Length, string.Join(", ", names), "Uruchamianie skanowania wsadowego",
+            Math.Min(names.Length, maxConcurrency), maxConcurrency));
 
-        var tasks = names.Select(async name =>
+        var arguments = new List<string> { "-ComputerNames" };
+        arguments.AddRange(names);
+        arguments.Add("-ThrottleLimit");
+        arguments.Add(maxConcurrency.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        var processResult = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!processResult.Success)
         {
-            await semaphore.WaitAsync(cancellationToken);
-            active.TryAdd(name, 0);
-            progress?.Report(new WindowsUpdateScanProgress(
-                Volatile.Read(ref completed), names.Length, name, "Skanowanie",
-                active.Count, maxConcurrency));
+            var detail = string.IsNullOrWhiteSpace(processResult.StandardError)
+                ? $"PowerShell zakończył działanie kodem {processResult.ExitCode}."
+                : processResult.StandardError.Trim();
+            throw new InvalidOperationException($"Wsadowe skanowanie Windows Update nie powiodło się: {detail}");
+        }
 
-            WindowsUpdateScanResult? scanResult = null;
-            try
+        var results = JsonSerializer.Deserialize<List<WindowsUpdateScanResult>>(
+            processResult.StandardOutput, AdminPanelJson.Options) ?? [];
+
+        var byName = results
+            .Where(x => !string.IsNullOrWhiteSpace(x.ComputerName))
+            .GroupBy(x => x.ComputerName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
+
+        var orderedResults = new List<WindowsUpdateScanResult>(names.Length);
+        for (var index = 0; index < names.Length; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var name = names[index];
+            if (!byName.TryGetValue(name, out var item))
             {
-                var processResult = await _powerShell.RunScriptFileAsync(
-                    scriptPath,
-                    ["-ComputerName", name],
-                    cancellationToken);
-
-                if (!processResult.Success)
-                {
-                    var detail = string.IsNullOrWhiteSpace(processResult.StandardError)
-                        ? $"PowerShell zakończył działanie kodem {processResult.ExitCode}."
-                        : processResult.StandardError.Trim();
-
-                    scanResult = new WindowsUpdateScanResult
-                    {
-                        ComputerName = name,
-                        Status = "Błąd",
-                        ErrorMessage = detail
-                    };
-                }
-                else
-                {
-                    scanResult = JsonSerializer.Deserialize<WindowsUpdateScanResult>(
-                        processResult.StandardOutput,
-                        AdminPanelJson.Options);
-
-                    if (scanResult is null)
-                    {
-                        scanResult = new WindowsUpdateScanResult
-                        {
-                            ComputerName = name,
-                            Status = "Błąd",
-                            ErrorMessage = "Nie udało się odczytać odpowiedzi Windows Update Agent."
-                        };
-                    }
-                }
-            }
-            catch (OperationCanceledException)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                scanResult = new WindowsUpdateScanResult
+                item = new WindowsUpdateScanResult
                 {
                     ComputerName = name,
                     Status = "Niedostępny",
-                    ErrorMessage = ex.Message
+                    ErrorMessage = "Komputer nie zwrócił wyniku skanowania wsadowego."
                 };
             }
-            finally
-            {
-                active.TryRemove(name, out _);
-                if (scanResult is not null)
-                {
-                    var finished = Interlocked.Increment(ref completed);
-                    progress?.Report(new WindowsUpdateScanProgress(
-                        finished, names.Length, name, "Zakończono",
-                        active.Count, maxConcurrency, scanResult));
-                }
-                semaphore.Release();
-            }
 
-            return scanResult!;
-        }).ToArray();
+            orderedResults.Add(item);
+            progress?.Report(new WindowsUpdateScanProgress(
+                index + 1, names.Length, name, "Zakończono",
+                0, maxConcurrency, item));
+        }
 
-        var results = await Task.WhenAll(tasks);
-        var online = results.Count(x => x.Status == "Online");
-        var failed = results.Length - online;
-        var updates = results.Sum(x => x.UpdateCount);
+        var online = orderedResults.Count(x => x.Status == "Online");
+        var failed = orderedResults.Count - online;
+        var updates = orderedResults.Sum(x => x.UpdateCount);
 
         await _audit.WriteAsync(
             "Skanowanie Windows Update",
             string.Join(", ", names),
             "Zakończono",
-            $"Stacje: {results.Length}; poprawne skanowania: {online}; błędy/niedostępne: {failed}; dostępne aktualizacje: {updates}; limit równoległości: {maxConcurrency}.",
+            $"Stacje: {orderedResults.Count}; poprawne skanowania: {online}; błędy/niedostępne: {failed}; dostępne aktualizacje: {updates}; jeden proces PowerShell; limit WinRM: {maxConcurrency}.",
             CancellationToken.None);
 
-        return results;
+        return orderedResults;
     }
+
     /// <summary>
     /// Pobiera i instaluje wskazane aktualizacje na jednej stacji.
     /// Restart nie jest wykonywany przez tę metodę.
