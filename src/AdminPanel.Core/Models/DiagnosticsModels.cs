@@ -22,6 +22,10 @@ public sealed class NetworkDiagnosticResult
     public bool WinRmHttps { get; init; }
     public List<NetworkPortResult> Ports { get; init; } = [];
     public string ErrorMessage { get; init; } = string.Empty;
+    public string DnsStatus => DnsSucceeded ? "OK" : "Błąd";
+    public string PingStatus => PingSucceeded ? "Odpowiada" : "Brak odpowiedzi";
+    public string WinRmHttpStatus => WinRmHttp ? "Dostępny" : "Niedostępny";
+    public string WinRmHttpsStatus => WinRmHttps ? "Dostępny" : "Niedostępny";
     public string OverallStatus => !DnsSucceeded ? "Problem z DNS" : !PingSucceeded && !WinRmHttp && !WinRmHttps ? "Brak odpowiedzi hosta" : "Diagnostyka zakończona";
 }
 
