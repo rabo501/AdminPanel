@@ -26,7 +26,7 @@ public sealed class NetworkDiagnosticResult
     public string PingStatus => PingSucceeded ? "Odpowiada" : "Brak odpowiedzi";
     public string WinRmHttpStatus => WinRmHttp ? "Dostępny" : "Niedostępny";
     public string WinRmHttpsStatus => WinRmHttps ? "Dostępny" : "Niedostępny";
-    public string OverallStatus => !DnsSucceeded ? "Problem z DNS" : !PingSucceeded && !WinRmHttp && !WinRmHttps ? "Brak odpowiedzi hosta" : "Diagnostyka zakończona";
+    public string OverallStatus => !DnsSucceeded ? "Problem z DNS" : !PingSucceeded && !Ports.Any(x => x.Open) ? "Brak odpowiedzi hosta (ICMP/TCP)" : "Diagnostyka zakończona";
 }
 
 public sealed class NetworkPortResult
@@ -34,5 +34,5 @@ public sealed class NetworkPortResult
     public int Port { get; init; }
     public bool Open { get; init; }
     public string Service { get; init; } = string.Empty;
-    public string Status => Open ? "Dostępny" : "Niedostępny";
+    public string Status => Open ? "Dostępny" : "Zamknięty / filtrowany";
 }
