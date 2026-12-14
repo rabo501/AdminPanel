@@ -94,6 +94,7 @@ public sealed class ActiveDirectoryService
         string? targetOu = null,
         CancellationToken cancellationToken = default)
     {
+        OperationModeGuard.EnsureWriteAllowed(_configuration, $"AD komputer – {action}");
         if (string.IsNullOrWhiteSpace(action) || !AllowedComputerActions.Contains(action))
             throw new ArgumentOutOfRangeException(nameof(action), "Niedozwolona operacja na komputerze AD.");
 
