@@ -50,7 +50,7 @@
                         <TextBlock Text="KONTEKST URUCHOMIENIA" Foreground="#91A2BA" FontSize="9" FontWeight="Bold"/>
                         <TextBlock Text="{Binding CurrentIdentity}" Foreground="White" FontSize="12" Margin="0,6,0,0"/>
                         <TextBlock Text="Windows PowerShell 5.1" Foreground="#AAB8CC" FontSize="10"/>
-                        <Button Content="O programie" Click="About_Click" Margin="0,10,0,0" Padding="8,5" HorizontalAlignment="Stretch" Background="#31445F" Foreground="White" BorderThickness="0" Cursor="Hand"/>
+                        <Button Content="O programie" Click="About_Click" Margin="0,6,0,0" Padding="8,5" HorizontalAlignment="Stretch" Background="#31445F" Foreground="White" BorderThickness="0" Cursor="Hand"/>
                     </StackPanel>
                 </Border>
             </DockPanel>
@@ -64,15 +64,15 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <StackPanel Grid.Row="0" Margin="0,0,0,16">
+            <StackPanel Grid.Row="0" Margin="0,0,0,8">
                 <TextBlock Text="{Binding PageTitle}" FontSize="21" FontWeight="Bold" Foreground="{StaticResource TextBrush}"/>
-                <TextBlock Text="{Binding PageSubtitle}" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
-                <Border Background="White" CornerRadius="12" Padding="8,5" HorizontalAlignment="Right" Margin="0,8,0,0" MaxWidth="320">
+                <TextBlock Text="{Binding PageSubtitle}" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <Border Background="White" CornerRadius="12" Padding="8,5" HorizontalAlignment="Right" Margin="0,4,0,0" MaxWidth="320">
                     <TextBlock Text="{Binding EnvironmentLabel}" Foreground="#334155" FontSize="10" TextWrapping="Wrap"/>
                 </Border>
             </StackPanel>
 
-            <Border Grid.Row="1" Margin="0,0,0,10" Padding="10,7" CornerRadius="6"
+            <Border Grid.Row="1" Margin="0,0,0,6" Padding="10,7" CornerRadius="6"
                     Background="#FFF7ED" BorderBrush="#FDBA74" BorderThickness="1">
                 <Border.Style>
                     <Style TargetType="Border">
@@ -90,7 +90,7 @@
 
             <ContentControl Grid.Row="2" Content="{Binding CurrentView}"/>
 
-            <Border Grid.Row="3" Margin="0,8,0,0" Padding="0,7,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
+            <Border Grid.Row="3" Margin="0,4,0,0" Padding="0,5,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
                 <DockPanel LastChildFill="False">
                     <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                     <TextBlock DockPanel.Dock="Right" Text="AdminPanel • Gałąź Gamma" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
