@@ -2,7 +2,7 @@
 param(
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
-    [string[]]$ComputerNames,
+    [string]$ComputerNames,
     [int]$DiskWarningPercent = 15,
     [int]$CertExpiryDays = 30,
     [ValidateRange(1, 32)]
@@ -12,7 +12,7 @@ param(
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$targets = @($ComputerNames | ForEach-Object { $_.Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)
+$targets = @($ComputerNames -split '[,;]' | ForEach-Object { $_.Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)
 if ($targets.Count -eq 0) { throw 'Nie wskazano serwerów do diagnostyki.' }
 
 $resultsByName = @{}
