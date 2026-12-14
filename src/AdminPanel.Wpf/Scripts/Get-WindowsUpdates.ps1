@@ -86,7 +86,7 @@ try {
     $results = @(
         foreach ($target in $targets) {
             $remote = $byName[$target]
-            if ($null -eq $remote) { $remote = $byName[($target -split '\\.')[0]] }
+            if ($null -eq $remote) { $remote = $byName[($target -split '\.')[0]] }
             if ($null -eq $remote) {
                 [pscustomobject]@{
                     ComputerName = $target; Status = 'Niedostepny'; UpdateCount = 0
