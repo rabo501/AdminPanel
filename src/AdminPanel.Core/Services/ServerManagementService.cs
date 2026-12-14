@@ -71,7 +71,7 @@ public sealed class ServerManagementService
             "-DiskWarningPercent", diskWarn.ToString(CultureInfo.InvariantCulture),
             "-CertExpiryDays", certDays.ToString(CultureInfo.InvariantCulture),
             "-ThrottleLimit", maxConcurrency.ToString(CultureInfo.InvariantCulture)
-        ]);
+        };
 
         var processResult = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
