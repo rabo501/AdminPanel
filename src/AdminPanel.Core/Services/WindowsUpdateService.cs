@@ -173,6 +173,8 @@ public sealed class WindowsUpdateService
         IProgress<WindowsUpdateInstallProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        if (_settings.ReadOnlyMode)
+            throw new InvalidOperationException("Tryb „Tylko do odczytu” blokuje instalowanie aktualizacji Windows.");
         ArgumentException.ThrowIfNullOrWhiteSpace(computerName);
         ArgumentNullException.ThrowIfNull(selectedUpdates);
 
@@ -289,6 +291,8 @@ public sealed class WindowsUpdateService
         IProgress<WindowsUpdateInstallProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        if (_settings.ReadOnlyMode)
+            throw new InvalidOperationException("Tryb „Tylko do odczytu” blokuje instalowanie aktualizacji Windows.");
         ArgumentNullException.ThrowIfNull(requests);
         var jobs = requests
             .Where(x => x is not null)
