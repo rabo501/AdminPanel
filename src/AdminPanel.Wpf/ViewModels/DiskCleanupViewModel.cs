@@ -74,6 +74,7 @@ public partial class DiskCleanupViewModel : ObservableObject
             var details = string.Join(Environment.NewLine, result.Results.Select(x => $"{x.Name}: {(x.FreedBytes > 0 ? FormatBytes(x.FreedBytes) : x.Message)}"));
             CleanupSummary = $"Zakończono. Wykryty odzysk: {FormatBytes(total)}{Environment.NewLine}{details}";
             StatusText = "Oczyszczanie zakończone. Wykonaj ponowną analizę, aby sprawdzić aktualną ilość wolnego miejsca.";
+            IsBusy = false;
             await ScanAsync();
         }
         catch (Exception ex) { StatusText = "Błąd oczyszczania: " + ex.Message; }
@@ -102,6 +103,7 @@ public partial class DiskCleanupViewModel : ObservableObject
         try
         {
             StatusText = await _service.RemoveDriverAsync(ComputerName, driver.PublishedName);
+            IsBusy = false;
             await ScanAsync();
         }
         catch (Exception ex) { StatusText = "Nie usunięto sterownika: " + ex.Message; }
