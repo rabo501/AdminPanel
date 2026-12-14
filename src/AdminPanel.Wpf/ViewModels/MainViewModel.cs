@@ -168,6 +168,18 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void NavigateEventLogs()
+    {
+        Navigate("Analizator zdarzeń Windows", "Zdalny odczyt dzienników System i Application, filtrowanie po czasie i poziomie", _eventLogs);
+    }
+
+    [RelayCommand]
+    private void NavigateNetworkDiagnostics()
+    {
+        Navigate("Diagnostyka sieci", "Test DNS, ICMP, WinRM i wybranych portów TCP z komputera administratora", _networkDiagnostics);
+    }
+
+    [RelayCommand]
     private async Task NavigateGpoAsync()
     {
         var token = Navigate("Zasady grupy (GPO)", "Odczyt zasad domenowych i ich powiązań z jednostkami OU", _gpo);
