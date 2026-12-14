@@ -14,7 +14,7 @@ Aplikacja korzysta z bieżącej tożsamości Windows. Nie przechowuje haseł adm
 ## 1. Funkcjonalności
 
 ### Pulpit główny
-Zbiorczy widok stanu środowiska i najważniejszych informacji administracyjnych. Wykorzystuje lokalną pamięć podręczną, aby przyspieszyć prezentację ostatnio zebranych danych. Pulpit pokazuje również licznik **zadań wykonywanych w tle**. Liczba jest aktualizowana na bieżąco na podstawie zdarzeń centralnej kolejki i obejmuje wyłącznie zadania ze statusem „W trakcie” – nie obejmuje pozycji oczekujących na uruchomienie. Przy wejściu na pulpit licznik jest odtwarzany z zapisanych danych kolejki.
+Zbiorczy widok stanu środowiska i najważniejszych informacji administracyjnych. Wykorzystuje lokalną pamięć podręczną, aby przyspieszyć prezentację ostatnio zebranych danych. Nowy układ grupuje statystyki w kaflach i eksponuje niedostępne komputery, urządzenia oczekujące na restart, aktualizacje, alerty wygasania oraz ostatnie operacje. Pulpit pokazuje również licznik **zadań wykonywanych w tle**. Liczba jest aktualizowana na bieżąco na podstawie zdarzeń centralnej kolejki i obejmuje wyłącznie zadania ze statusem „W trakcie” – nie obejmuje pozycji oczekujących na uruchomienie. Przy wejściu na pulpit licznik jest odtwarzany z zapisanych danych kolejki.
 
 ### Active Directory – komputery
 Przeglądanie i zarządzanie kontami komputerów domenowych, odczyt informacji o obiektach oraz wybranych danych związanych z kluczami odzyskiwania BitLocker. Operacje wymagają odpowiednich uprawnień w AD.
@@ -31,7 +31,13 @@ Można zaznaczyć wiele kont i usunąć je z wybranej grupy. Operacja dotyczy cz
 Pobieranie listy komputerów z AD i zdalna inwentaryzacja. Zbierane dane obejmują m.in. system operacyjny, wersję i kompilację, producenta i model, procesor, pamięć, adresy IP i MAC, dyski, czas pracy oraz informację o oczekującym restarcie. Moduł zawiera także narzędzia wsparcia i zdalne akcje administracyjne.
 
 ### Monitoring infrastruktury
-Odczyt obciążenia procesora, pamięci, wolnego miejsca na dyskach, stanu wybranych usług i wybranych zdarzeń systemowych. Progi ostrzegawcze są konfigurowalne. Skanowanie wielu komputerów wykorzystuje limit równoległości.
+Odczyt obciążenia procesora, pamięci, wolnego miejsca na dyskach, stanu wybranych usług i liczby krytycznych zdarzeń systemowych z ostatnich 24 godzin. Progi ostrzegawcze są konfigurowalne. Skanowanie wielu komputerów wykorzystuje limit równoległości i pojedynczy proces PowerShell w trybie wsadowym. Jest to skanowanie uruchamiane na żądanie, a nie ciągły agent monitorujący.
+
+### Analizator zdarzeń Windows
+Zdalny odczyt dzienników System i Application z wybranego komputera. Można wskazać zakres czasu (1–720 godzin) i limit wyników (10–1000). Wyniki obejmują zdarzenia krytyczne, błędy i ostrzeżenia, czas, identyfikator, źródło oraz opis. Moduł nie modyfikuje dzienników ani konfiguracji komputera. Odczyt wymaga łączności WinRM i odpowiednich praw do dzienników.
+
+### Diagnostyka sieci
+Testy wykonywane z komputera administratora do wskazanego hosta: rozwiązywanie DNS, ICMP/ping, WinRM HTTP/HTTPS oraz wybrane porty TCP (domyślnie 5985, 5986, 445 i 3389). Lista portów jest edytowalna. Wynik pomaga odróżnić problem DNS, brak odpowiedzi ICMP i niedostępność konkretnej usługi TCP. Brak odpowiedzi na ping sam w sobie nie oznacza awarii hosta, ponieważ ICMP może być blokowany przez zaporę.
 
 ### Serwery
 Kontrola stanu serwerów, usług automatycznych, dysków, certyfikatów i informacji związanych z restartem. Dostępna jest kontrola przed i po pracach serwisowych (Pre-Check / Post-Check), pozwalająca porównać stan wybranych usług.
