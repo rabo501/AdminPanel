@@ -47,6 +47,14 @@
                         </StackPanel>
                     </UniformGrid>
 
+                    <Separator Margin="0,0,0,14"/>
+                    <TextBlock Text="TRYB BEZPIECZEŃSTWA" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,10"/>
+                    <CheckBox Content="Tylko do odczytu (Safe / Helpdesk Read-Only)"
+                              IsChecked="{Binding ReadOnlyMode, UpdateSourceTrigger=PropertyChanged}"
+                              FontWeight="SemiBold" Foreground="#9A3412" Margin="0,0,0,6"/>
+                    <TextBlock Text="Blokuje zmiany w AD, offboarding, instalowanie aktualizacji, restarty, wyłączanie komputerów i inne akcje zdalne. Diagnostyka, inwentaryzacja i raportowanie pozostają dostępne."
+                               TextWrapping="Wrap" Foreground="#64748B" Margin="0,0,0,16"/>
+
                     <TextBlock Text="Klient Pulpitu Zdalnego (RDP)" Foreground="#334155" Margin="0,6,0,0"/>
                     <TextBox Text="{Binding RemoteDesktopClientPath, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,16"
                              ToolTip="Domyślnie mstsc.exe"/>
