@@ -51,7 +51,7 @@ $work = {
             Group-Object { "$($_.Provider)|$($_.ClassName)|$([IO.Path]::GetFileName($_.OriginalName))" }
         foreach ($group in $groups) {
             if ($group.Count -lt 2) { continue }
-            $ordered = @($group.Group | Sort-Object -Property Version -Descending)
+            $ordered = @($group.Group | Sort-Object -Property @{ Expression = { try { [version]$_.Version } catch { [version]'0.0' } }; Descending = $true })
             for ($i = 1; $i -lt $ordered.Count; $i++) {
                 $ordered[$i].Candidate = $true
                 $ordered[$i].Status = 'Możliwy starszy duplikat – sprawdź przed usunięciem'
