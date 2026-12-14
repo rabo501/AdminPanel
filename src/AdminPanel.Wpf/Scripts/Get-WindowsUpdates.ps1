@@ -78,7 +78,10 @@ try {
     )
 
     $byName = @{}
-    foreach ($item in $remoteResults) {\n        if (-not [string]::IsNullOrWhiteSpace([string]$item.PSComputerName)) { $byName[[string]$item.PSComputerName] = $item }\n        if (-not [string]::IsNullOrWhiteSpace([string]$item.ComputerName)) { $byName[[string]$item.ComputerName] = $item }\n    }
+    foreach ($item in $remoteResults) {
+        if (-not [string]::IsNullOrWhiteSpace([string]$item.PSComputerName)) { $byName[[string]$item.PSComputerName] = $item }
+        if (-not [string]::IsNullOrWhiteSpace([string]$item.ComputerName)) { $byName[[string]$item.ComputerName] = $item }
+    }
 
     $results = @(
         foreach ($target in $targets) {
