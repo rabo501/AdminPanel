@@ -20,9 +20,9 @@ public sealed class NetworkDiagnosticsService
         string computerName, IEnumerable<int>? ports = null, CancellationToken cancellationToken = default)
     {
         var host = InputValidation.ValidateComputerName(computerName, nameof(computerName));
-        var selectedPorts = (ports ?? [5985, 5986, 445, 3389])
+        var selectedPorts = (ports ?? new[] { 5985, 5986, 445, 3389 })
             .Distinct().ToArray();
-        if (selectedPorts.Length > 20 || selectedPorts.Any(p => p is < 1 or > 65535))
+        if (selectedPorts.Length is < 1 or > 20 || selectedPorts.Any(p => p is < 1 or > 65535))
             throw new ArgumentOutOfRangeException(nameof(ports), "Porty muszą mieścić się w zakresie 1–65535 (maksymalnie 20).");
 
         var path = Path.Combine(AppContext.BaseDirectory, "Scripts", "Test-NetworkTarget.ps1");
