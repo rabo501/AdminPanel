@@ -35,7 +35,7 @@ try {
                         [pscustomobject]@{
                             Drive = [string]$_.DeviceID; VolumeName = [string]$_.VolumeName
                             SizeGb = $sizeGb; FreeGb = $freeGb; FreePercent = $freePct
-                            IsLow = ($freePct -lt $using:DiskWarningPercent)
+                            IsLow = ($freePct -lt $remoteDiskWarningPercent)
                         }
                     }
                 )
@@ -72,7 +72,7 @@ try {
                 }
 
                 $now = Get-Date
-                $threshold = $now.AddDays($using:CertExpiryDays)
+                $threshold = $now.AddDays($remoteCertExpiryDays)
                 $certs = @(
                     Get-ChildItem -Path 'Cert:\LocalMachine\My' -ErrorAction SilentlyContinue |
                     Where-Object { $_.NotAfter -le $threshold } | Sort-Object NotAfter |
