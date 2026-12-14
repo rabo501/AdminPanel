@@ -123,6 +123,17 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
+                        <Separator Margin="0,4,0,8"/>
+                        <TextBlock Text="PORÓWNANIE Z INNYM KONTEM AD" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,6"/>
+                        <ComboBox ItemsSource="{Binding Users}" SelectedItem="{Binding CompareWithUser}"
+                                  DisplayMemberPath="SamAccountName" Height="32" Padding="6" Margin="0,0,0,5"
+                                  ToolTip="Wybierz drugie konto do porównania"/>
+                        <Button Content="Porównaj konta" Command="{Binding CompareUsersCommand}" Padding="9,6" Margin="0,0,0,5"/>
+                        <TextBox Text="{Binding ComparisonText}" IsReadOnly="True" AcceptsReturn="True"
+                                 TextWrapping="Wrap" MinHeight="90" MaxHeight="180"
+                                 VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="10"
+                                 Padding="6" Background="#F8FAFC"/>
+
                         <Separator Margin="0,4,0,10"/>
                         <TextBlock Text="OPERACJE NA KONCIE" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
                         <WrapPanel>
