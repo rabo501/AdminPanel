@@ -76,9 +76,13 @@ public sealed class WindowsUpdateService
             0, names.Length, string.Join(", ", names), "Uruchamianie skanowania wsadowego",
             Math.Min(names.Length, maxConcurrency), maxConcurrency));
 
-        var arguments = new List<string> { "-ComputerNames" };
-        arguments.AddRange(names);
-        arguments.Add("-ThrottleLimit");
+        // Jedna wartość argumentu zapobiega błędnemu wiązaniu kolejnych nazw
+        // jako argumentów pozycyjnych przez Windows PowerShell 5.1.
+        var arguments = new List<string>
+        {
+            "-ComputerNames", string.Join(",", names),
+            "-ThrottleLimit"
+        };
         arguments.Add(maxConcurrency.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
         var processResult = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken);
