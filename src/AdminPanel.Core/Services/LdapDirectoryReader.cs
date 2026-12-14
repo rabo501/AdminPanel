@@ -436,12 +436,35 @@ internal static class LdapDirectoryReader
     {
         if (!result.Properties.Contains(property) || result.Properties[property].Count == 0)
             return 0;
-        return result.Properties[property][0] switch
+
+        var raw = result.Properties[property][0];
+        if (raw is long longValue) return longValue;
+        if (raw is int intValue) return intValue;
+
+        // Atrybuty AD typu LargeInteger bywają zwracane jako COM IADsLargeInteger,
+        // a nie Int64. Odczyt HighPart/LowPart zapobiega zerowym datom LAPS/FILETIME.
+        if (raw is not null)
         {
-            long l => l,
-            int i => i,
-            _ => long.TryParse(result.Properties[property][0]?.ToString(), out var parsed) ? parsed : 0
-        };
+            try
+            {
+                var type = raw.GetType();
+                var high = type.GetProperty("HighPart")?.GetValue(raw);
+                var low = type.GetProperty("LowPart")?.GetValue(raw);
+                if (high is not null && low is not null)
+                {
+                    var highPart = Convert.ToInt32(high, System.Globalization.CultureInfo.InvariantCulture);
+                    var lowPart = Convert.ToInt32(low, System.Globalization.CultureInfo.InvariantCulture);
+                    return ((long)highPart << 32) | (uint)lowPart;
+                }
+            }
+            catch (Exception ex) when (ex is System.Reflection.TargetInvocationException or InvalidCastException or FormatException or OverflowException)
+            {
+                // Próbujemy jeszcze standardowej konwersji tekstowej poniżej.
+            }
+        }
+
+        return long.TryParse(raw?.ToString(), System.Globalization.NumberStyles.Integer,
+            System.Globalization.CultureInfo.InvariantCulture, out var parsed) ? parsed : 0;
     }
 
     private static string FormatFileTime(long fileTime)
