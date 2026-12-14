@@ -16,9 +16,10 @@ $targets = @($ComputerNames | ForEach-Object { $_.Trim() } | Where-Object { -not
 if ($targets.Count -eq 0) { throw 'Nie wskazano serwerów do diagnostyki.' }
 
 $resultsByName = @{}
+$sessionOption = New-PSSessionOption -OpenTimeout 15000 -OperationTimeout 180000 -CancelTimeout 15000
 try {
     $remoteResults = @(
-        Invoke-Command -ComputerName $targets -ThrottleLimit $ThrottleLimit -ErrorAction SilentlyContinue -ScriptBlock {
+        Invoke-Command -ComputerName $targets -ThrottleLimit $ThrottleLimit -SessionOption $sessionOption -ErrorAction SilentlyContinue -ScriptBlock {
             param($diskWarningPercent, $certDays)
             $ErrorActionPreference = 'Stop'
             try {
