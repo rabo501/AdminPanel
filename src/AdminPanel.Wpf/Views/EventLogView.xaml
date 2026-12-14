@@ -7,10 +7,10 @@
    <Grid>
     <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
     <StackPanel Margin="0,0,8,0"><TextBlock Text="Komputer / DNS" Foreground="#64748B" FontSize="10"/><TextBox Text="{Binding ComputerName, UpdateSourceTrigger=PropertyChanged}" MinWidth="180"/></StackPanel>
-    <StackPanel Grid.Column="1" Margin="0,0,8,0"><TextBlock Text="Dziennik" Foreground="#64748B" FontSize="10"/><ComboBox SelectedValue="{Binding SelectedLog}" MinWidth="110"><ComboBoxItem Content="System" IsSelected="True"/><ComboBoxItem Content="Application"/></ComboBox></StackPanel>
+    <StackPanel Grid.Column="1" Margin="0,0,8,0"><TextBlock Text="Dziennik" Foreground="#64748B" FontSize="10"/><ComboBox SelectedValue="{Binding SelectedLog}" SelectedValuePath="Content" MinWidth="110"><ComboBoxItem Content="System" IsSelected="True"/><ComboBoxItem Content="Application"/></ComboBox></StackPanel>
     <StackPanel Grid.Column="2" Margin="0,0,8,0"><TextBlock Text="Zakres (h)" Foreground="#64748B" FontSize="10"/><TextBox Text="{Binding Hours}" Width="65"/></StackPanel>
     <StackPanel Grid.Column="3" Margin="0,0,8,0"><TextBlock Text="Limit" Foreground="#64748B" FontSize="10"/><TextBox Text="{Binding MaxEvents}" Width="65"/></StackPanel>
-    <Button Grid.Column="4" Content="Pobierz zdarzenia" Command="{Binding LoadCommand}" VerticalAlignment="Bottom" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}, FallbackValue=True}"/>
+    <Button Grid.Column="4" Content="Pobierz zdarzenia" Command="{Binding LoadCommand}" VerticalAlignment="Bottom"/>
    </Grid>
   </Border>
   <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,8">
