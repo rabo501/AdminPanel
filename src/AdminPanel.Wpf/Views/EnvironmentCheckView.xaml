@@ -8,7 +8,7 @@
                 <TextBlock Text="Kontrola środowiska lokalnego" FontSize="20" FontWeight="SemiBold" Foreground="#182230"/>
                 <TextBlock Text="Wymagane składniki systemu, PowerShell, RSAT i WinRM na komputerze administratora." Foreground="#64748B" Margin="0,8,0,0"/>
             </StackPanel>
-            <Button Content="Sprawdź ponownie" Command="{Binding RunCommand}" Padding="14,8"/>
+            <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0"><Button Content="Sprawdź ponownie" Command="{Binding RunCommand}" Padding="14,8"/></WrapPanel>
         </StackPanel>
         <DataGrid Grid.Row="1" ItemsSource="{Binding Checks}" AutoGenerateColumns="False" IsReadOnly="True"
                   CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
