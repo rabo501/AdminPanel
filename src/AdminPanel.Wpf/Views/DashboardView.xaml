@@ -3,19 +3,19 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
-            <DockPanel Margin="0,0,0,12">
+            <StackPanel Margin="0,0,0,16">
                 <StackPanel>
                     <TextBlock Text="{Binding WelcomeText}" FontSize="20" FontWeight="SemiBold" Foreground="#182230"/>
-                    <TextBlock Text="{Binding DomainText}" Foreground="#64748B" Margin="0,5,0,0"/>
+                    <TextBlock Text="{Binding DomainText}" Foreground="#64748B" Margin="0,8,0,0"/>
                     <TextBlock Text="{Binding RefreshedAtText}" Foreground="#94A3B8" FontSize="10" Margin="0,3,0,0"/>
                 </StackPanel>
-                <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
                     <Button Content="Eksportuj raport CSV" Command="{Binding ExportReportCommand}"
                             Padding="12,9" Margin="0,0,8,0"/>
                     <Button Content="Odśwież stan infrastruktury" Command="{Binding RefreshCommand}"
                             Padding="14,9" Background="#1D4ED8" Foreground="White"/>
                 </WrapPanel>
-            </DockPanel>
+            </StackPanel>
 
             <Border Background="#EFF6FF" CornerRadius="7" Padding="12" Margin="0,0,0,14">
                 <StackPanel>
