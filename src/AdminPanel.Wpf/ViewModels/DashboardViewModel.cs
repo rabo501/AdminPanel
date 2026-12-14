@@ -16,6 +16,7 @@ public partial class DashboardViewModel : ObservableObject
     public RangeObservableCollection<AuditEntry> RecentOperations { get; } = [];
     public RangeObservableCollection<ExpiryAlertItem> ExpiryAlerts { get; } = [];
     public RangeObservableCollection<WorkstationInventory> RebootPendingList { get; } = [];
+    public RangeObservableCollection<WorkstationInventory> OfflineComputersList { get; } = [];
     public RangeObservableCollection<WindowsUpdateScanResult> ComputersRequiringUpdates { get; } = [];
     public RangeObservableCollection<UpcomingMaintenanceWindow> UpcomingWindows { get; } = [];
 
@@ -191,6 +192,7 @@ public partial class DashboardViewModel : ObservableObject
                 .ThenBy(x => x.ComputerName, StringComparer.OrdinalIgnoreCase));
 
         RebootPendingList.ReplaceAll(snapshot.Inventory.Where(x => x.Status == "Online" && x.RebootPending));
+        OfflineComputersList.ReplaceAll(snapshot.Inventory.Where(x => x.Status != "Online").OrderBy(x => x.ComputerName, StringComparer.OrdinalIgnoreCase));
         UpcomingWindows.ReplaceAll(snapshot.UpcomingWindows);
         RecentOperations.ReplaceAll(snapshot.RecentOperations);
 
