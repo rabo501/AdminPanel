@@ -7,6 +7,8 @@ param(
     [string]$PublishedName = ''
 )
 
+$Categories = @($Categories | ForEach-Object { $_ -split ',' } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
