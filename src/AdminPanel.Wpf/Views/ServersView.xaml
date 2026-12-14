@@ -24,7 +24,7 @@
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="0,0,0,10">
-            <DockPanel>
+            <DockPanel LastChildFill="False">
                 <WrapPanel VerticalAlignment="Center">
                     <Button Content="Zaznacz aktywne" Command="{Binding SelectAllCommand}" Padding="9,5" Margin="0,0,6,0" Background="#475569"/>
                     <Button Content="Wyczyść" Command="{Binding ClearSelectionCommand}" Padding="9,5" Margin="0,0,12,0" Background="#64748B"/>
