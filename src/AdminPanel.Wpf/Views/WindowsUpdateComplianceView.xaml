@@ -3,17 +3,17 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock Text="Zgodność aktualizacji Windows" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="Raport łączy skan WUA z informacją o oczekującym restarcie. Po restarcie uruchom ponowną weryfikację." FontSize="11" Foreground="#64748B" Margin="0,4,0,0"/>
+                <TextBlock Text="Raport łączy skan WUA z informacją o oczekującym restarcie. Po restarcie uruchom ponowną weryfikację." FontSize="11" Foreground="#64748B" Margin="0,8,0,0"/>
             </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+            <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
                 <CheckBox Content="Uwzględnij serwery" IsChecked="{Binding IncludeServers}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <Button Content="Weryfikuj zgodność" Command="{Binding RefreshCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White" Margin="0,0,8,0"/>
                 <Button Content="Eksport CSV" Command="{Binding ExportCsvCommand}" Padding="12,8"/>
-            </StackPanel>
-        </DockPanel>
+            </WrapPanel>
+        </StackPanel>
         <WrapPanel Grid.Row="1" Margin="0,0,0,10">
             <Border Background="White" CornerRadius="7" Padding="12,7" Margin="0,0,8,0"><StackPanel><TextBlock Text="ZGODNE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding CompliantCount}" FontSize="18" FontWeight="Bold" Foreground="#15803D"/></StackPanel></Border>
             <Border Background="White" CornerRadius="7" Padding="12,7" Margin="0,0,8,0"><StackPanel><TextBlock Text="SPRAWDZONE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ScannedCount}" FontSize="18" FontWeight="Bold"/></StackPanel></Border>
