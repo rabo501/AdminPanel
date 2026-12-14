@@ -19,7 +19,7 @@
   </UniformGrid>
   <Grid Grid.Row="2">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-   <StackPanel Margin="0,0,0,8"><TextBlock Text="{Binding Result.ResolvedAddress, StringFormat=Adres IP: {0}}" FontWeight="SemiBold"/><TextBlock Text="{Binding Result.OverallStatus}" Foreground="#1D4ED8"/></StackPanel>
+   <StackPanel Margin="0,0,0,8"><TextBlock Text="{Binding Result.ResolvedAddress, StringFormat='{}Adres IP: {0}'}" FontWeight="SemiBold"/><TextBlock Text="{Binding Result.OverallStatus}" Foreground="#1D4ED8"/></StackPanel>
    <DataGrid Grid.Row="1" ItemsSource="{Binding Result.Ports}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowHeaderWidth="0">
     <DataGrid.Columns><DataGridTextColumn Header="Port TCP" Binding="{Binding Port}" Width="100"/><DataGridTextColumn Header="Usługa" Binding="{Binding Service}" Width="*"/><DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="180"/></DataGrid.Columns>
    </DataGrid>
