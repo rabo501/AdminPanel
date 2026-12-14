@@ -3,7 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AdminPanel.Models;
 
-public sealed partial class DiskCleanupArea
+public sealed partial class DiskCleanupArea : ObservableObject
 {
     [JsonPropertyName("Id")] public string Id { get; set; } = "";
     [JsonPropertyName("Name")] public string Name { get; set; } = "";
