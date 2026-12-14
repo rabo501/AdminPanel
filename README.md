@@ -9,12 +9,12 @@ AdminPanel to aplikacja desktopowa wspomagająca administrację środowiskiem Wi
 
 Aplikacja korzysta z bieżącej tożsamości Windows. Nie przechowuje haseł administratorów ani osobnego hasła do domeny. Zakres działania poszczególnych funkcji zależy od uprawnień użytkownika, konfiguracji domeny i dostępności usług zdalnego zarządzania.
 
-> Dokumentacja opisuje stan projektu w gałęzi Alpha. Przed wdrożeniem produkcyjnym należy przeprowadzić testy w docelowym środowisku.
+> Dokumentacja opisuje funkcjonalności udostępnione w gałęzi **Gamma**. Przed wdrożeniem produkcyjnym należy przeprowadzić testy w docelowym środowisku.
 
 ## 1. Funkcjonalności
 
 ### Pulpit główny
-Zbiorczy widok stanu środowiska i najważniejszych informacji administracyjnych. Wykorzystuje lokalną pamięć podręczną, aby przyspieszyć prezentację ostatnio zebranych danych.
+Zbiorczy widok stanu środowiska i najważniejszych informacji administracyjnych. Wykorzystuje lokalną pamięć podręczną, aby przyspieszyć prezentację ostatnio zebranych danych. Pulpit pokazuje również licznik **zadań wykonywanych w tle**. Liczba jest aktualizowana na bieżąco na podstawie zdarzeń centralnej kolejki i obejmuje wyłącznie zadania ze statusem „W trakcie” – nie obejmuje pozycji oczekujących na uruchomienie. Przy wejściu na pulpit licznik jest odtwarzany z zapisanych danych kolejki.
 
 ### Active Directory – komputery
 Przeglądanie i zarządzanie kontami komputerów domenowych, odczyt informacji o obiektach oraz wybranych danych związanych z kluczami odzyskiwania BitLocker. Operacje wymagają odpowiednich uprawnień w AD.
@@ -56,7 +56,7 @@ Odczytowa kontrola wybranych obszarów bezpieczeństwa Active Directory, m.in. k
 Sprawdzanie stanu danych Windows LAPS w AD oraz – przy odpowiednich uprawnieniach – odczyt hasła lokalnego administratora wskazanego komputera. Próba i wynik odczytu są rejestrowane w audycie, ale sama wartość hasła nie jest zapisywana w dzienniku.
 
 ### Okna serwisowe i konsola zadań
-Definiowanie okien serwisowych, zakresu komputerów, czasu trwania i cykliczności. Konsola zadań prezentuje kolejkę operacji, ich stan, postęp i historię. Domyślny limit równoległości wynosi 5 zadań.
+Definiowanie okien serwisowych, zakresu komputerów, czasu trwania i cykliczności. Konsola zadań prezentuje kolejkę operacji, ich stan, postęp i historię. Zadania oczekujące są odróżniane od aktualnie wykonywanych; pulpit główny pokazuje liczbę tych drugich. Domyślny limit równoległości operacji zdalnych wynosi 5. Anulowanie pozycji oczekującej usuwa ją z wykonania; anulowanie zadania już uruchomionego zależy od obsługi tokenu anulowania przez daną operację. Nie każdą rozpoczętą czynność zdalną można bezpiecznie przerwać.
 
 ### Historia i logi
 Rejestr działań administracyjnych: czas, użytkownik Windows, rodzaj operacji, cel, status i opis. Dane są przechowywane lokalnie w SQLite.
