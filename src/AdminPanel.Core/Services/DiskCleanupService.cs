@@ -7,9 +7,14 @@ namespace AdminPanel.Services;
 public sealed class DiskCleanupService
 {
     private readonly PowerShellRunner _powerShell;
+    private readonly ApplicationSettingsService _settings;
     private readonly string _scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Invoke-DiskCleanup.ps1");
 
-    public DiskCleanupService(PowerShellRunner powerShell) => _powerShell = powerShell;
+    public DiskCleanupService(PowerShellRunner powerShell, ApplicationSettingsService settings)
+    {
+        _powerShell = powerShell;
+        _settings = settings;
+    }
 
     public async Task<DiskCleanupScanResult> ScanAsync(string computerName, CancellationToken cancellationToken = default)
     {
@@ -22,6 +27,8 @@ public sealed class DiskCleanupService
 
     public async Task<DiskCleanupExecutionResult> CleanAsync(string computerName, IEnumerable<string> categories, CancellationToken cancellationToken = default)
     {
+        if (_settings.ReadOnlyMode)
+            throw new InvalidOperationException("Tryb „Tylko do odczytu” blokuje oczyszczanie dysku.");
         var selected = categories.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (selected.Length == 0) throw new ArgumentException("Wybierz co najmniej jedną kategorię oczyszczania.", nameof(categories));
         var args = new List<string> { "-Mode", "Clean", "-ComputerName", ValidateComputerName(computerName), "-Categories" };
@@ -35,6 +42,8 @@ public sealed class DiskCleanupService
 
     public async Task<string> RemoveDriverAsync(string computerName, string publishedName, CancellationToken cancellationToken = default)
     {
+        if (_settings.ReadOnlyMode)
+            throw new InvalidOperationException("Tryb „Tylko do odczytu” blokuje usuwanie pakietów sterowników.");
         if (!System.Text.RegularExpressions.Regex.IsMatch(publishedName, @"^oem[0-9]+\.inf$", System.Text.RegularExpressions.RegexOptions.IgnoreCase))
             throw new ArgumentException("Nieprawidłowa nazwa pakietu sterownika.", nameof(publishedName));
         var result = await RunAsync(["-Mode", "RemoveDriver", "-ComputerName", ValidateComputerName(computerName), "-PublishedName", publishedName], cancellationToken);
