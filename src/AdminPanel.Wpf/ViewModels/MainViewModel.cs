@@ -25,6 +25,7 @@ public partial class MainViewModel : ObservableObject
     private readonly EnvironmentCheckViewModel _environmentCheck;
     private readonly DirectorySecurityViewModel _directorySecurity;
     private readonly LapsViewModel _laps;
+    private readonly DiskCleanupViewModel _diskCleanup;
     private readonly IServiceProvider _services;
 
     [ObservableProperty] private object currentView = null!;
@@ -51,6 +52,7 @@ public partial class MainViewModel : ObservableObject
         EnvironmentCheckViewModel environmentCheck,
         DirectorySecurityViewModel directorySecurity,
         LapsViewModel laps,
+        DiskCleanupViewModel diskCleanup,
         IServiceProvider services)
     {
         _dashboard = dashboard;
@@ -69,6 +71,7 @@ public partial class MainViewModel : ObservableObject
         _environmentCheck = environmentCheck;
         _directorySecurity = directorySecurity;
         _laps = laps;
+        _diskCleanup = diskCleanup;
         _services = services;
         CurrentView = new DashboardView { DataContext = _dashboard };
     }
@@ -214,6 +217,12 @@ public partial class MainViewModel : ObservableObject
         if (_laps.Computers.Count == 0)
             await _laps.RefreshCommand.ExecuteAsync(null);
         StatusMessage = _laps.StatusText;
+    }
+
+    [RelayCommand]
+    private void NavigateDiskCleanup()
+    {
+        Navigate("Głębokie oczyszczanie dysku", "Odzyskiwanie miejsca na dysku systemowym i kontrola pakietów sterowników", new DiskCleanupView { DataContext = _diskCleanup });
     }
 
     [RelayCommand]

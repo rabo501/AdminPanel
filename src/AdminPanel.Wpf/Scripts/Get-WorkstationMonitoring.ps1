@@ -32,7 +32,8 @@ try {
             }
         })
         $serviceNames = @('WinRM','LanmanServer','EventLog','BITS','wuauserv','Spooler')
-        $services = @(Get-CimInstance -ClassName Win32_Service -ErrorAction Stop | Where-Object { $serviceNames -contains $_.Name } | ForEach-Object {
+        $serviceFilter = "Name='WinRM' OR Name='LanmanServer' OR Name='EventLog' OR Name='BITS' OR Name='wuauserv' OR Name='Spooler'"
+        $services = @(Get-CimInstance -ClassName Win32_Service -Filter $serviceFilter -ErrorAction Stop | ForEach-Object {
             $warn = ($_.StartMode -eq 'Auto' -and $_.State -ne 'Running' -and $_.Name -notin @('wuauserv','BITS','Spooler'))
             [pscustomobject]@{
                 Name = [string]$_.Name

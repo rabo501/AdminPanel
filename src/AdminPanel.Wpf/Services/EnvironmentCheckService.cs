@@ -36,7 +36,7 @@ public sealed class EnvironmentCheckService
             "Get-ADUsers.ps1", "Get-ADGroups.ps1", "Get-ADGroupMembers.ps1",
             "Set-ADUserManagement.ps1", "Set-ADUserProperties.ps1", "New-ADUser.ps1",
             "Invoke-ADUserOffboarding.ps1",
-            "Get-WorkstationInventory.ps1", "Get-WorkstationDiagnostics.ps1", "Invoke-WorkstationAction.ps1",
+            "Get-WorkstationInventory.ps1", "Get-WorkstationInventoryBatch.ps1", "Get-WorkstationDiagnostics.ps1", "Invoke-WorkstationAction.ps1",
             "Get-WindowsUpdates.ps1", "Install-WindowsUpdates.ps1", "Invoke-WindowsUpdateLocalTask.ps1",
             "Get-WorkstationMonitoring.ps1",
             "Get-ServerHealth.ps1", "Get-DomainControllersHealth.ps1", "Invoke-ServerMaintenancePrePost.ps1",

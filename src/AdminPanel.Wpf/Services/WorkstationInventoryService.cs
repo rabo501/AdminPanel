@@ -53,94 +53,85 @@ public sealed class WorkstationInventoryService
         foreach (var name in names)
             InputValidation.ValidateComputerName(name, nameof(computerNames));
 
-        var maxConcurrency = _settings.MaxConcurrentTasks;
-        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-WorkstationInventory.ps1");
-        using var semaphore = new SemaphoreSlim(maxConcurrency, maxConcurrency);
-        var active = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
-        var completed = 0;
+        var maxConcurrency = Math.Clamp(_settings.MaxConcurrentTasks, 1, 32);
+        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-WorkstationInventoryBatch.ps1");
+        if (!File.Exists(scriptPath))
+            throw new FileNotFoundException("Nie znaleziono skryptu grupowej inwentaryzacji.", scriptPath);
 
-        var tasks = names.Select(async name =>
+        progress?.Report(new WorkstationScanProgress(0, names.Length, string.Join(", ", names),
+            "Uruchamianie grupowego skanowania", 0, maxConcurrency));
+
+        var arguments = new List<string> { "-ComputerNames" };
+        arguments.AddRange(names);
+        arguments.Add("-ThrottleLimit");
+        arguments.Add(maxConcurrency.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+        IReadOnlyList<WorkstationInventory> results;
+        var processResult = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken);
+        if (!processResult.Success)
         {
-            await semaphore.WaitAsync(cancellationToken);
-            active.TryAdd(name, 0);
-            progress?.Report(new WorkstationScanProgress(
-                Volatile.Read(ref completed), names.Length, name, "Skanowanie",
-                active.Count, maxConcurrency));
-
+            var detail = string.IsNullOrWhiteSpace(processResult.StandardError)
+                ? $"PowerShell zakończył działanie kodem {processResult.ExitCode}."
+                : processResult.StandardError.Trim();
+            results = names.Select(name => new WorkstationInventory
+            {
+                ComputerName = name,
+                Status = "Błąd",
+                ErrorMessage = detail,
+                ScannedAtLocal = DateTime.Now
+            }).ToArray();
+        }
+        else
+        {
             try
             {
-                var result = await _powerShell.RunScriptFileAsync(
-                    scriptPath,
-                    ["-ComputerName", name],
-                    cancellationToken);
-
-                WorkstationInventory item;
-                if (!result.Success)
-                {
-                    var detail = string.IsNullOrWhiteSpace(result.StandardError)
-                        ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
-                        : result.StandardError.Trim();
-                    item = new WorkstationInventory
-                    {
-                        ComputerName = name,
-                        Status = "Błąd",
-                        ErrorMessage = detail,
-                        ScannedAtLocal = DateTime.Now
-                    };
-                }
-                else
-                {
-                    item = JsonSerializer.Deserialize<WorkstationInventory>(
-                        result.StandardOutput,
-                        new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-                        ?? new WorkstationInventory
-                        {
-                            ComputerName = name,
-                            Status = "Błąd",
-                            ErrorMessage = "Nie udało się odczytać odpowiedzi CIM."
-                        };
-                    item.ScannedAtLocal = DateTime.Now;
-                }
-
-                try { await _cache.SaveWorkstationAsync(item, CancellationToken.None); } catch { }
-                return item;
+                results = JsonSerializer.Deserialize<List<WorkstationInventory>>(
+                    processResult.StandardOutput,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? [];
             }
-            catch (OperationCanceledException)
+            catch (JsonException ex)
             {
-                throw;
+                throw new InvalidOperationException("Nie udało się odczytać odpowiedzi grupowej inwentaryzacji.", ex);
             }
-            catch (Exception ex)
+        }
+
+        var byName = results
+            .Where(item => !string.IsNullOrWhiteSpace(item.ComputerName))
+            .GroupBy(item => item.ComputerName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(group => group.Key, group => group.Last(), StringComparer.OrdinalIgnoreCase);
+
+        var normalized = new List<WorkstationInventory>(names.Length);
+        foreach (var name in names)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!byName.TryGetValue(name, out var item))
             {
-                return new WorkstationInventory
+                item = new WorkstationInventory
                 {
                     ComputerName = name,
                     Status = "Błąd",
-                    ErrorMessage = ex.Message,
-                    ScannedAtLocal = DateTime.Now
+                    ErrorMessage = "Skrypt grupowy nie zwrócił wyniku dla tego komputera."
                 };
             }
-            finally
-            {
-                active.TryRemove(name, out _);
-                var finished = Interlocked.Increment(ref completed);
-                progress?.Report(new WorkstationScanProgress(
-                    finished, names.Length, name, "Zakończono",
-                    active.Count, maxConcurrency));
-                semaphore.Release();
-            }
-        }).ToArray();
 
-        var results = await Task.WhenAll(tasks);
-        var online = results.Count(x => x.Status == "Online");
-        var unavailable = results.Length - online;
+            item.ScannedAtLocal = DateTime.Now;
+            normalized.Add(item);
+            try { await _cache.SaveWorkstationAsync(item, CancellationToken.None); } catch { }
+            progress?.Report(new WorkstationScanProgress(
+                normalized.Count, names.Length, name, "Zapis wyniku",
+                0, maxConcurrency));
+        }
+
+        var online = normalized.Count(x => x.Status == "Online");
+        var unavailable = normalized.Count - online;
 
         await _audit.WriteAsync(
             "Zdalna inwentaryzacja stacji roboczych",
             string.Join(", ", names),
             "Zakończono",
-            $"Liczba: {results.Length}; dostępne: {online}; niedostępne/błędy: {unavailable}; limit równoległości: {maxConcurrency}.",
+            $"Liczba: {normalized.Count}; dostępne: {online}; niedostępne/błędy: {unavailable}; limit równoległości WinRM: {maxConcurrency}; procesy PowerShell: 1.",
             CancellationToken.None);
 
-        return results;
+        return normalized;
     }
 }
