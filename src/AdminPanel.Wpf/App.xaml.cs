@@ -52,7 +52,7 @@ public partial class App : Application
                     services.AddSingleton<DirectorySecurityService>();
                     services.AddSingleton<ActiveDirectoryUserService>();
                     services.AddSingleton<WorkstationInventoryService>();
-                    services.AddSingleton<WorkstationMonitoringService>();
+                    services.AddSingleton<WorkstationMonitoringService>();\n                    services.AddSingleton<WindowsEventLogService>();\n                    services.AddSingleton<NetworkDiagnosticsService>();
                     services.AddSingleton<GpoInventoryService>();
                     services.AddSingleton<WorkstationActionService>();
                     services.AddSingleton<ServerManagementService>();
@@ -71,7 +71,7 @@ public partial class App : Application
                     services.AddSingleton<LapsViewModel>();
                     services.AddSingleton<AdUsersViewModel>();
                     services.AddSingleton<WorkstationsViewModel>();
-                    services.AddSingleton<MonitoringViewModel>();
+                    services.AddSingleton<MonitoringViewModel>();\n                    services.AddSingleton<EventLogViewModel>();\n                    services.AddSingleton<NetworkDiagnosticsViewModel>();
                     services.AddSingleton<GpoViewModel>();
                     services.AddSingleton<WindowsUpdateComplianceViewModel>();
                     services.AddSingleton<ServersViewModel>();
