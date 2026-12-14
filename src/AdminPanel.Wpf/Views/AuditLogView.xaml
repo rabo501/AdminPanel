@@ -8,17 +8,15 @@
                        FontSize="11"/>
         </DockPanel>
 
-        <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,12">
-            <TextBlock DockPanel.Dock="Left"
+        <StackPanel Margin="0,0,0,16">
+            <TextBlock
                        Text="Historia operacji"
                        FontSize="20"
                        FontWeight="SemiBold"
                        Foreground="#182230"
                        VerticalAlignment="Center"/>
 
-            <StackPanel DockPanel.Dock="Right"
-                        Orientation="Horizontal"
-                        VerticalAlignment="Center">
+            <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
                 <TextBox Width="240"
                          Height="32"
                          Padding="8,4"
@@ -40,8 +38,8 @@
                 <Button Content="Odśwież"
                         Padding="14,7"
                         Command="{Binding RefreshCommand}"/>
-            </StackPanel>
-        </DockPanel>
+            </WrapPanel>
+        </StackPanel>
 
         <DataGrid ItemsSource="{Binding FilteredEntries}"
                   IsReadOnly="True"
