@@ -119,15 +119,24 @@ $work = {
                 'WindowsTemp' { $paths = $area.Paths }
                 'UserTemp' { $paths = @($env:TEMP, (Join-Path $env:LOCALAPPDATA 'Temp')) }
                 'WindowsUpdateCache' {
-                    Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue
-                    Stop-Service -Name bits -Force -ErrorAction SilentlyContinue
                     $paths = $area.Paths
                 }
                 'DeliveryOptimization' { $paths = $area.Paths }
                 'ErrorReports' { $paths = $area.Paths }
                 'Thumbnails' { $paths = $area.Paths }
                 'RecycleBin' {
-                    Clear-RecycleBin -DriveLetter $systemDrive.TrimEnd(':') -Force -ErrorAction SilentlyContinue
+                    # Nie używamy Clear-RecycleBin: w części środowisk jego wewnętrzny
+                    # mechanizm COM zwraca błąd konwersji argumentu do Int32.
+                    # Czyścimy zawartość katalogów SID, pozostawiając samą strukturę Kosza.
+                    $recycleRoot = Join-Path $root '$Recycle.Bin'
+                    if (Test-Path -LiteralPath $recycleRoot -PathType Container) {
+                        Get-ChildItem -LiteralPath $recycleRoot -Force -ErrorAction SilentlyContinue |
+                            ForEach-Object {
+                                try {
+                                    Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
+                                } catch { }
+                            }
+                    }
                     $paths = @()
                 }
                 'ComponentStore' {
@@ -138,21 +147,34 @@ $work = {
                 }
                 default { $paths = @() }
             }
-            foreach ($path in $paths) {
-                if (-not (Test-Path -LiteralPath $path -PathType Container)) { continue }
-                Get-ChildItem -LiteralPath $path -Force -ErrorAction SilentlyContinue | ForEach-Object {
-                    try {
-                        Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
-                    } catch { }
+            if ($area.Id -eq 'WindowsUpdateCache') {
+                # Zatrzymanie usług jest potrzebne tylko na czas usuwania pobranych plików.
+                Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue
+                Stop-Service -Name bits -Force -ErrorAction SilentlyContinue
+                try {
+                    foreach ($path in $paths) {
+                        if (-not (Test-Path -LiteralPath $path -PathType Container)) { continue }
+                        Get-ChildItem -LiteralPath $path -Force -ErrorAction SilentlyContinue | ForEach-Object {
+                            try { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop } catch { }
+                        }
+                    }
+                }
+                finally {
+                    Start-Service -Name bits -ErrorAction SilentlyContinue
+                    Start-Service -Name wuauserv -ErrorAction SilentlyContinue
                 }
             }
-            if ($area.Id -eq 'WindowsUpdateCache') {
-                Start-Service -Name bits -ErrorAction SilentlyContinue
-                Start-Service -Name wuauserv -ErrorAction SilentlyContinue
+            else {
+                foreach ($path in $paths) {
+                    if (-not (Test-Path -LiteralPath $path -PathType Container)) { continue }
+                    Get-ChildItem -LiteralPath $path -Force -ErrorAction SilentlyContinue | ForEach-Object {
+                        try { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop } catch { }
+                    }
+                }
             }
             $after = [int64]0
             foreach ($path in $area.Paths) { $after += Get-FolderBytes $path }
-            $cleaned += [pscustomobject]@{ Id=$area.Id; Name=$area.Name; FreedBytes=[Math]::Max(0,($before-$after)); Message='Zakończono.' }
+            $cleaned += [pscustomobject]@{ Id=$area.Id; Name=$area.Name; FreedBytes=[Math]::Max([int64]0, [int64]($before - $after)); Message='Zakończono.' }
         }
         return [pscustomobject]@{ ComputerName=$env:COMPUTERNAME; Mode='Clean'; Success=$true; Results=@($cleaned) }
     }
@@ -167,6 +189,9 @@ try {
     }
     $result | ConvertTo-Json -Depth 7 -Compress
 } catch {
-    [pscustomobject]@{ Success=$false; ComputerName=$ComputerName; Mode=$Mode; Message=$_.Exception.Message } | ConvertTo-Json -Compress
+    $location = if ($_.InvocationInfo -and $_.InvocationInfo.PositionMessage) { $_.InvocationInfo.PositionMessage.Trim() } else { '' }
+    $message = $_.Exception.Message
+    if ($location) { $message += " | Miejsce: $location" }
+    [pscustomobject]@{ Success=$false; ComputerName=$ComputerName; Mode=$Mode; Message=$message } | ConvertTo-Json -Compress
     exit 1
 }
