@@ -1,0 +1,31 @@
+<UserControl x:Class="AdminPanel.Views.EventLogView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Border Padding="12" Background="White" CornerRadius="8" Margin="0,0,0,10">
+   <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <StackPanel Margin="0,0,8,0"><TextBlock Text="Komputer / DNS" Foreground="#64748B" FontSize="10"/><TextBox Text="{Binding ComputerName, UpdateSourceTrigger=PropertyChanged}" MinWidth="180"/></StackPanel>
+    <StackPanel Grid.Column="1" Margin="0,0,8,0"><TextBlock Text="Dziennik" Foreground="#64748B" FontSize="10"/><ComboBox SelectedValue="{Binding SelectedLog}" MinWidth="110"><ComboBoxItem Content="System" IsSelected="True"/><ComboBoxItem Content="Application"/></ComboBox></StackPanel>
+    <StackPanel Grid.Column="2" Margin="0,0,8,0"><TextBlock Text="Zakres (h)" Foreground="#64748B" FontSize="10"/><TextBox Text="{Binding Hours}" Width="65"/></StackPanel>
+    <StackPanel Grid.Column="3" Margin="0,0,8,0"><TextBlock Text="Limit" Foreground="#64748B" FontSize="10"/><TextBox Text="{Binding MaxEvents}" Width="65"/></StackPanel>
+    <Button Grid.Column="4" Content="Pobierz zdarzenia" Command="{Binding LoadCommand}" VerticalAlignment="Bottom" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}, FallbackValue=True}"/>
+   </Grid>
+  </Border>
+  <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,8">
+   <Border Background="#FEF2F2" Padding="10" CornerRadius="6" Margin="0,0,6,0"><TextBlock Text="{Binding ErrorCount, StringFormat=Błędy i krytyczne: {0}}" Foreground="#991B1B" FontWeight="SemiBold"/></Border>
+   <Border Background="#FFFBEB" Padding="10" CornerRadius="6"><TextBlock Text="{Binding WarningCount, StringFormat=Ostrzeżenia: {0}}" Foreground="#92400E" FontWeight="SemiBold"/></Border>
+  </UniformGrid>
+  <DataGrid Grid.Row="2" ItemsSource="{Binding Entries}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowHeaderWidth="0" EnableRowVirtualization="True">
+   <DataGrid.Columns>
+    <DataGridTextColumn Header="Czas" Binding="{Binding TimeCreated}" Width="155"/>
+    <DataGridTextColumn Header="Poziom" Binding="{Binding Level}" Width="105"/>
+    <DataGridTextColumn Header="ID" Binding="{Binding EventId}" Width="65"/>
+    <DataGridTextColumn Header="Źródło" Binding="{Binding Provider}" Width="180"/>
+    <DataGridTextColumn Header="Opis" Binding="{Binding Message}" Width="*"/>
+   </DataGrid.Columns>
+  </DataGrid>
+  <TextBlock Grid.Row="3" Text="{Binding StatusText}" Foreground="#475569" Margin="0,8,0,0" TextWrapping="Wrap"/>
+ </Grid>
+</UserControl>
