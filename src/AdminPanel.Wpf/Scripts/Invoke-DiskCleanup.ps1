@@ -65,6 +65,7 @@ $work = {
         $driver = $drivers | Where-Object { $_.PublishedName -eq $DriverName } | Select-Object -First 1
         if (-not $driver) { throw "Nie znaleziono pakietu $DriverName." }
         if ($driver.Inbox -or $driver.BootCritical) { throw 'Odmowa usunięcia: sterownik systemowy lub krytyczny dla rozruchu.' }
+        if (-not $driver.Candidate) { throw 'Odmowa usunięcia: pakiet nie został sklasyfikowany jako starszy duplikat.' }
         $output = & pnputil.exe /delete-driver $DriverName 2>&1
         if ($LASTEXITCODE -ne 0) { throw "pnputil odmówił usunięcia pakietu $DriverName (kod $LASTEXITCODE): $($output -join ' ')" }
         return [pscustomobject]@{ ComputerName=$env:COMPUTERNAME; Mode='RemoveDriver'; Success=$true; Message="Usunięto pakiet sterownika $DriverName."; Driver=$DriverName }
@@ -87,7 +88,7 @@ $work = {
             $bytes = [int64]0
             foreach ($path in $area.Paths) { $bytes += Get-FolderBytes $path }
             if ($area.Id -eq 'RecycleBin') {
-                try { $bytes = [int64](Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DeviceID='$systemDrive'").Size - [int64](Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DeviceID='$systemDrive'").FreeSpace; $bytes = [int64]0 } catch { $bytes = 0 }
+                $bytes = Get-FolderBytes (Join-Path $root '$Recycle.Bin')
             }
             if ($area.Id -eq 'ComponentStore') {
                 try {
