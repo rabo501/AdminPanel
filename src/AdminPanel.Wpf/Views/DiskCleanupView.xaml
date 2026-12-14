@@ -60,7 +60,19 @@
         </TabControl>
         <Border Grid.Row="3" Background="#F8FAFC" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="6" Padding="9" Margin="0,8,0,0">
             <StackPanel>
-                <TextBlock Text="{Binding StatusText}" Foreground="#334155" TextWrapping="Wrap"/>
+                <ProgressBar Height="5" Margin="0,0,0,8" IsIndeterminate="{Binding IsBusy}" Minimum="0" Maximum="100">
+                    <ProgressBar.Style>
+                        <Style TargetType="ProgressBar">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsBusy}" Value="True">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </ProgressBar.Style>
+                </ProgressBar>
+                <TextBlock Text="{Binding StatusText}" Foreground="#334155" TextWrapping="Wrap" FontWeight="SemiBold"/>
                 <TextBlock Text="{Binding CleanupSummary}" Foreground="#475569" TextWrapping="Wrap" Margin="0,4,0,0"/>
             </StackPanel>
         </Border>
