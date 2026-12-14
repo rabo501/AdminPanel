@@ -32,6 +32,7 @@ public sealed class ApplicationSettingsService
     public int InactiveAccountDays => int.TryParse(_configuration["Alerts:InactiveAccountDays"], out var value)
         ? Math.Clamp(value, 14, 365)
         : 90;
+    public bool ReadOnlyMode => OperationModeGuard.IsReadOnly(_configuration);
     public string RemoteDesktopClientPath => string.IsNullOrWhiteSpace(_configuration["Tools:RemoteDesktopClientPath"])
         ? "mstsc.exe"
         : _configuration["Tools:RemoteDesktopClientPath"]!;
@@ -74,6 +75,7 @@ public sealed class ApplicationSettingsService
         int certificateExpiryDays,
         int inactiveAccountDays,
         string remoteDesktopClientPath,
+        bool readOnlyMode = false,
         CancellationToken cancellationToken = default)
     {
         if (maxConcurrentTasks is < 1 or > 20)
@@ -101,7 +103,8 @@ public sealed class ApplicationSettingsService
             ["Alerts:DiskWarningThresholdPercent"] = diskWarningThresholdPercent.ToString(CultureInfo.InvariantCulture),
             ["Alerts:CertificateExpiryDays"] = certificateExpiryDays.ToString(CultureInfo.InvariantCulture),
             ["Alerts:InactiveAccountDays"] = inactiveAccountDays.ToString(CultureInfo.InvariantCulture),
-            ["Tools:RemoteDesktopClientPath"] = validatedRdpPath
+            ["Tools:RemoteDesktopClientPath"] = validatedRdpPath,
+            ["Application:ReadOnlyMode"] = readOnlyMode.ToString(CultureInfo.InvariantCulture)
         };
 
         await _database.WriteLock.WaitAsync(cancellationToken);
