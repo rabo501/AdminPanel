@@ -311,10 +311,10 @@ public sealed class WindowsUpdateService
                         MaxConcurrency = maxConcurrency
                     }));
 
-                // Nie przekazujemy tokenu do aktywnej instalacji: anulowanie kolejki
-                // nie może przerwać procesu WUA w połowie instalowania aktualizacji.
+                // Żądanie administratora anuluje również aktywne wywołanie PowerShell/WinRM.
+                // Błąd pojedynczej stacji nadal zatrzymuje tylko zadania oczekujące w kolejce.
                 result = await InstallSelectedAsync(
-                    job.ComputerName, job.Updates, nestedProgress, CancellationToken.None);
+                    job.ComputerName, job.Updates, nestedProgress, cancellationToken);
 
                 // Po poważnym błędzie zatrzymujemy kolejne, jeszcze nierozpoczęte
                 // stacje. Instalacje już aktywne kończą się bez przerywania WUA.
