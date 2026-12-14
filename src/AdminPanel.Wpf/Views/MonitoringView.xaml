@@ -28,6 +28,10 @@
                 <DataGridTextColumn Header="RAM wolne (GB)" Binding="{Binding MemoryFreeGb, StringFormat=N1}" Width="100"/>
                 <DataGridTextColumn Header="Dyski – wolne" Binding="{Binding DiskSummary}" Width="1.8*"/>
                 <DataGridTextColumn Header="Błędy System (24h)" Binding="{Binding CriticalEvents24h}" Width="110"/>
+                <DataGridTextColumn Header="Kanał AD" Binding="{Binding SecureChannelStatus}" Width="90"/>
+                <DataGridTextColumn Header="Antywirus" Binding="{Binding AntivirusStatus}" Width="1.2*"/>
+                <DataGridTextColumn Header="Windows Update" Binding="{Binding WindowsUpdateServiceStatus}" Width="110"/>
+                <DataGridCheckBoxColumn Header="Restart" Binding="{Binding RebootPending}" Width="65"/>
                 <DataGridTextColumn Header="Zebrano" Binding="{Binding CollectedAt}" Width="1.2*"/>
                 <DataGridTextColumn Header="Powód uwagi / błąd" Binding="{Binding AlertSummary}" Width="2.2*"/>
             </DataGrid.Columns>

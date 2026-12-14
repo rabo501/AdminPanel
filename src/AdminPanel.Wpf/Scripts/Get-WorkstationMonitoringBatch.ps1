@@ -59,6 +59,34 @@ try {
             try {
                 $criticalEvents = @(Get-WinEvent -FilterHashtable @{ LogName='System'; Level=1,2; StartTime=(Get-Date).AddHours(-24) } -MaxEvents 500 -ErrorAction SilentlyContinue).Count
             } catch { }
+
+            $secureChannelStatus = 'Nieznany'
+            try {
+                $secureChannelStatus = if (Test-ComputerSecureChannel -Quiet -ErrorAction Stop) { 'OK' } else { 'Błąd' }
+            } catch { $secureChannelStatus = 'Nieznany' }
+
+            $antivirusStatus = 'Nieznany'
+            try {
+                $avProducts = @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName AntiVirusProduct -ErrorAction Stop)
+                if ($avProducts.Count -gt 0) {
+                    $avNames = @($avProducts | ForEach-Object { [string]$_.displayName } | Where-Object { $_ } | Sort-Object -Unique)
+                    $antivirusStatus = if ($avNames.Count -gt 0) { $avNames -join ', ' } else { 'Wykryto produkt AV' }
+                } else { $antivirusStatus = 'Brak' }
+            } catch { $antivirusStatus = 'Nieobsługiwane / brak danych' }
+
+            $wuService = Get-Service -Name wuauserv -ErrorAction SilentlyContinue
+            $wuStatus = if ($null -eq $wuService) { 'Nieznany' } elseif ($wuService.Status -eq 'Running') { 'Uruchomiona' } else { 'Zatrzymana' }
+
+            $rebootPending = $false
+            foreach ($registryPath in @(
+                'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending',
+                'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired')) {
+                if (Test-Path -LiteralPath $registryPath) { $rebootPending = $true; break }
+            }
+            if (-not $rebootPending) {
+                $sm = Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' -Name PendingFileRenameOperations -ErrorAction SilentlyContinue
+                $rebootPending = $null -ne $sm.PendingFileRenameOperations
+            }
             [pscustomobject]@{
                 ComputerName = [string]$env:COMPUTERNAME
                 Success = $true
@@ -70,6 +98,10 @@ try {
                 Disks = [object[]]$disks
                 Services = [object[]]$services
                 CriticalEvents24h = $criticalEvents
+                SecureChannelStatus = $secureChannelStatus
+                AntivirusStatus = $antivirusStatus
+                WindowsUpdateServiceStatus = $wuStatus
+                RebootPending = [bool]$rebootPending
                 ErrorMessage = ''
             }
         }

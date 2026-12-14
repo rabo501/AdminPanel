@@ -16,8 +16,12 @@ public sealed class WorkstationMonitoringResult
     public List<DiskMonitoringInfo> Disks { get => _disks; init => _disks = value ?? []; }
     public List<ServiceMonitoringInfo> Services { get => _services; init => _services = value ?? []; }
     public int CriticalEvents24h { get; init; }
+    public string SecureChannelStatus { get; init; } = "Nieznany";
+    public string AntivirusStatus { get; init; } = "Nieznany";
+    public string WindowsUpdateServiceStatus { get; init; } = "Nieznany";
+    public bool RebootPending { get; init; }
     public string ErrorMessage { get; init; } = string.Empty;
-    public bool HasWarning => !Success || CpuLoadPercent >= 90 || MemoryUsedPercent >= 90 || CriticalEvents24h > 0 || Disks.Any(x => x.IsWarning) || Services.Any(x => x.IsWarning);
+    public bool HasWarning => !Success || CpuLoadPercent >= 90 || MemoryUsedPercent >= 90 || CriticalEvents24h > 0 || RebootPending || SecureChannelStatus is "Błąd" || AntivirusStatus is "Brak" || WindowsUpdateServiceStatus is "Zatrzymana" || Disks.Any(x => x.IsWarning) || Services.Any(x => x.IsWarning);
     public string AlertSummary
     {
         get
@@ -29,6 +33,10 @@ public sealed class WorkstationMonitoringResult
             if (Disks.Any(x => x.IsWarning)) alerts.Add("Mało miejsca: " + string.Join(", ", Disks.Where(x => x.IsWarning).Select(x => x.DeviceId)));
             if (Services.Any(x => x.IsWarning)) alerts.Add("Zatrzymana usługa automatyczna: " + string.Join(", ", Services.Where(x => x.IsWarning).Select(x => x.Name)));
             if (CriticalEvents24h > 0) alerts.Add($"Błędy/krytyczne zdarzenia System: {CriticalEvents24h}");
+            if (RebootPending) alerts.Add("Oczekuje na restart");
+            if (SecureChannelStatus == "Błąd") alerts.Add("Uszkodzony kanał zabezpieczeń domeny");
+            if (AntivirusStatus == "Brak") alerts.Add("Nie wykryto zarejestrowanego antywirusa");
+            if (WindowsUpdateServiceStatus == "Zatrzymana") alerts.Add("Usługa Windows Update jest zatrzymana");
             return alerts.Count == 0 ? "Brak" : string.Join("; ", alerts);
         }
     }
