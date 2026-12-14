@@ -18,6 +18,7 @@ public partial class ServersViewModel : ObservableObject
     private readonly TaskQueueService _taskQueue;
     private readonly IDialogService _dialogs;
     private bool _hasLoaded;
+    private CancellationTokenSource? _scanCancellation;
 
     public RangeObservableCollection<ServerTarget> Servers { get; } = [];
     public RangeObservableCollection<RemoteServiceInfo> SelectedServerServices { get; } = [];
@@ -39,6 +40,7 @@ public partial class ServersViewModel : ObservableObject
     [ObservableProperty] private int scanProgress;
     [ObservableProperty] private string scanProgressText = string.Empty;
     [ObservableProperty] private bool isScanProgressVisible;
+    [ObservableProperty] private bool isScanRunning;
 
     private string _lastPreCheckServicesCsv = string.Empty;
     private string _lastPreCheckServer = string.Empty;
@@ -161,6 +163,9 @@ public partial class ServersViewModel : ObservableObject
         }
 
         IsBusy = true;
+        IsScanRunning = true;
+        _scanCancellation?.Dispose();
+        _scanCancellation = new CancellationTokenSource();
         ScanProgress = 0;
         IsScanProgressVisible = true;
         ScanProgressText = $"0 / {selected.Length}";
@@ -187,7 +192,9 @@ public partial class ServersViewModel : ObservableObject
                 async (taskId, ct) =>
                 {
                     queueTaskId = taskId;
-                    results = await _serverService.ScanServersAsync(selected, progress, ct);
+                    using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                        ct, _scanCancellation?.Token ?? CancellationToken.None);
+                    results = await _serverService.ScanServersAsync(selected, progress, linkedCancellation.Token);
                 });
 
             var map = results.ToDictionary(x => x.ComputerName, StringComparer.OrdinalIgnoreCase);
@@ -205,14 +212,31 @@ public partial class ServersViewModel : ObservableObject
             ScanProgressText = $"{selected.Length} / {selected.Length} (100%)";
             StatusText = $"Zakończono kontrolę serwerów: {OnlineCount}/{ServerCount} online, zatrzymanych usług Auto: {StoppedAutoServicesTotal}, alertów dyskowych: {DiskAlertCount}.";
         }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Skanowanie serwerów zostało anulowane. Trwające wywołanie PowerShell/WinRM przerwano.";
+        }
         catch (Exception ex)
         {
             StatusText = $"Błąd kontroli serwerów: {ex.Message}";
         }
         finally
         {
+            _scanCancellation?.Dispose();
+            _scanCancellation = null;
+            IsScanRunning = false;
             IsBusy = false;
         }
+    }
+
+    [RelayCommand]
+    private void CancelScan()
+    {
+        if (!IsScanRunning || _scanCancellation is null)
+            return;
+
+        _scanCancellation.Cancel();
+        StatusText = "Wysłano żądanie anulowania skanowania serwerów…";
     }
 
     [RelayCommand]
