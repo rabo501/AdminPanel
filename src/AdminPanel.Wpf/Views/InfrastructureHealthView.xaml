@@ -6,6 +6,10 @@
    <DockPanel><Button Content="Sprawdź kondycję domeny" Command="{Binding RefreshCommand}" DockPanel.Dock="Right" Padding="14,8"/><TextBlock Text="Centrum kondycji infrastruktury" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel>
    <TextBlock Text="{Binding StatusText}" Foreground="#64748B" TextWrapping="Wrap" Margin="0,5,0,0"/>
    <TextBlock Text="{Binding WarningCount, StringFormat='Kontrolery wymagające uwagi: {0}'}" Foreground="#B45309" FontWeight="SemiBold" Margin="0,5,0,0"/>
+   <TextBlock Text="{Binding DhcpStatus}" Foreground="#334155" Margin="0,4,0,0"/>
+   <ItemsControl ItemsSource="{Binding DhcpServers}" Margin="0,2,0,6">
+    <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding DnsName}" Foreground="#64748B" FontSize="10"/></DataTemplate></ItemsControl.ItemTemplate>
+   </ItemsControl>
   </StackPanel>
   <DataGrid ItemsSource="{Binding Controllers}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" EnableRowVirtualization="True">
    <DataGrid.Columns>
@@ -13,8 +17,6 @@
     <DataGridTextColumn Header="Lokalizacja AD" Binding="{Binding Site}" Width="*"/>
     <DataGridCheckBoxColumn Header="Global Catalog" Binding="{Binding IsGlobalCatalog}" Width="100"/>
     <DataGridTextColumn Header="Replikacja" Binding="{Binding ReplicationStatus}" Width="*"/>
-    <DataGridTextColumn Header="DNS" Binding="{Binding DnsStatus}" Width="85"/>
-    <DataGridTextColumn Header="WinRM" Binding="{Binding WinRmStatus}" Width="90"/>
     <DataGridTextColumn Header="Synchronizacja czasu" Binding="{Binding TimeStatus}" Width="*"/>
     <DataGridTextColumn Header="Usługi krytyczne" Binding="{Binding CoreServicesStatus}" Width="1.5*"/>
     <DataGridTextColumn Header="Szczegóły" Binding="{Binding Details}" Width="2*"/>

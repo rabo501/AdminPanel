@@ -31,7 +31,13 @@ Można zaznaczyć wiele kont i usunąć je z wybranej grupy. Operacja dotyczy cz
 Pobieranie listy komputerów z AD i zdalna inwentaryzacja. Zbierane dane obejmują m.in. system operacyjny, wersję i kompilację, producenta i model, procesor, pamięć, adresy IP i MAC, dyski, czas pracy oraz informację o oczekującym restarcie. Moduł zawiera także narzędzia wsparcia i zdalne akcje administracyjne.
 
 ### Monitoring infrastruktury
-Odczyt obciążenia procesora, pamięci, wolnego miejsca na dyskach, stanu wybranych usług i liczby krytycznych zdarzeń systemowych z ostatnich 24 godzin. Progi ostrzegawcze są konfigurowalne. Skanowanie wielu komputerów wykorzystuje limit równoległości i pojedynczy proces PowerShell w trybie wsadowym. Jest to skanowanie uruchamiane na żądanie, a nie ciągły agent monitorujący.
+Odczyt obciążenia procesora, pamięci, wolnego miejsca na dyskach, stanu wybranych usług i liczby krytycznych zdarzeń systemowych z ostatnich 24 godzin. Progi ostrzegawcze są konfigurowalne. Skanowanie wielu komputerów wykorzystuje limit równoległości i pojedynczy proces PowerShell w trybie wsadowym. Po każdym skanowaniu migawki CPU, RAM, zdarzeń, dysków i alertów są zapisywane w lokalnej tabeli SQLite `MonitoringHistory`. Widok prezentuje ostatnie pomiary. Historia powstaje wyłącznie po ręcznie uruchomionym skanowaniu; aplikacja nie uruchamia w tle ciągłego monitoringu. Jest to skanowanie uruchamiane na żądanie, a nie ciągły agent monitorujący.
+
+### Centrum kondycji infrastruktury
+Osobny widok sprawdza kontrolery domeny: status replikacji AD, synchronizację czasu, DNS, WinRM, lokalizację AD, rolę Global Catalog oraz podstawowe usługi (NTDS, DNS, Netlogon, W32Time i DFSR). Jeżeli moduł RSAT DHCP jest dostępny, odczytuje również autoryzowane serwery DHCP. Kontrola jest uruchamiana ręcznie. Brak modułu DHCP lub odpowiedzi z hosta nie jest traktowany jako potwierdzona awaria usługi.
+
+### Inwentaryzacja oprogramowania
+Nowy moduł zbiera nazwy, wersje, wydawców i daty instalacji programów ze stacji roboczych domeny. Odczyt odbywa się wsadowo przez WinRM, z limitem równoległości zgodnym z konfiguracją aplikacji. Widok umożliwia filtrowanie po komputerze, nazwie programu, wersji i wydawcy oraz pokazuje liczbę komputerów, wpisów i unikalnych nazw programów. Dane pochodzą z rejestru Windows Uninstall (widoki 64-bit i WOW6432Node); aplikacje przenośne, pakiety użytkownika i część instalacji MSIX mogą nie być ujęte.
 
 ### Analizator zdarzeń Windows
 Zdalny odczyt dzienników System i Application z wybranego komputera. Można wskazać zakres czasu (1–720 godzin) i limit wyników (10–1000). Wyniki obejmują zdarzenia krytyczne, błędy i ostrzeżenia, czas, identyfikator, źródło oraz opis. Dostępny jest filtr poziomu ważności. Moduł nie modyfikuje dzienników ani konfiguracji komputera. Odczyt wymaga łączności WinRM i odpowiednich praw do dzienników.

@@ -6,6 +6,12 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AdminPanel.ViewModels;
 
+public sealed class DhcpServerHealthItem
+{
+    public string DnsName { get; set; } = string.Empty;
+    public string IpAddress { get; set; } = string.Empty;
+}
+
 public sealed class DomainControllerHealthItem
 {
     public string Name { get; set; } = string.Empty;
@@ -16,12 +22,9 @@ public sealed class DomainControllerHealthItem
     public string ReplicationStatus { get; set; } = string.Empty;
     public string TimeStatus { get; set; } = string.Empty;
     public string CoreServicesStatus { get; set; } = string.Empty;
-    public string DnsStatus { get; set; } = string.Empty;
-    public string WinRmStatus { get; set; } = string.Empty;
     public string Details { get; set; } = string.Empty;
     public bool HasWarning => ReplicationStatus != "OK" || TimeStatus.Contains("Brak", StringComparison.OrdinalIgnoreCase) ||
-        TimeStatus.Contains("Błąd", StringComparison.OrdinalIgnoreCase) || CoreServicesStatus != "Wszystkie działają" ||
-        DnsStatus != "OK" || WinRmStatus != "Dostępny";
+        TimeStatus.Contains("Błąd", StringComparison.OrdinalIgnoreCase) || CoreServicesStatus != "Wszystkie działają";
 }
 
 public partial class InfrastructureHealthViewModel : ObservableObject
@@ -31,6 +34,8 @@ public partial class InfrastructureHealthViewModel : ObservableObject
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private string statusText = "Kontrola kontrolerów domeny, replikacji, czasu i usług krytycznych.";
     [ObservableProperty] private int warningCount;
+    [ObservableProperty] private string dhcpStatus = "DHCP: nie sprawdzono";
+    public RangeObservableCollection<DhcpServerHealthItem> DhcpServers { get; } = [];
 
     public InfrastructureHealthViewModel(PowerShellRunner powerShell) => _powerShell = powerShell;
 
@@ -50,6 +55,10 @@ public partial class InfrastructureHealthViewModel : ObservableObject
                 ? JsonSerializer.Deserialize<List<DomainControllerHealthItem>>(dcs.GetRawText(), AdminPanelJson.Options) ?? []
                 : [];
             Controllers.ReplaceAll(list);
+            DhcpStatus = doc.RootElement.TryGetProperty("DhcpStatus", out var dhcp) ? "DHCP: " + dhcp.GetString() : "DHCP: brak danych";
+            DhcpServers.ReplaceAll(doc.RootElement.TryGetProperty("DhcpServers", out var servers)
+                ? JsonSerializer.Deserialize<List<DhcpServerHealthItem>>(servers.GetRawText(), AdminPanelJson.Options) ?? []
+                : []);
             WarningCount = list.Count(x => x.HasWarning);
             StatusText = $"Kontrola zakończona: {list.Count} kontrolerów domeny; {WarningCount} wymaga uwagi. Jest to odczyt na żądanie.";
         }

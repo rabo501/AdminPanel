@@ -29,8 +29,6 @@ try {
                 ReplicationStatus = 'Błąd walidacji'
                 TimeStatus = 'Pominięto'
                 CoreServicesStatus = 'Pominięto'
-                DnsStatus = 'Pominięto'
-                WinRmStatus = 'Pominięto'
                 Details = 'Nieprawidłowa nazwa hosta kontrolera domeny.'
             }
             continue
@@ -66,18 +64,6 @@ try {
         }
         $svcStatus = if ($svcIssues.Count -eq 0) { 'Wszystkie działają' } else { $svcIssues -join ', ' }
 
-        $dnsStatus = 'Nieznany'
-        try {
-            Resolve-DnsName -Name $hostName -Type A -ErrorAction Stop | Out-Null
-            $dnsStatus = 'OK'
-        } catch { $dnsStatus = 'Błąd DNS' }
-
-        $winRmStatus = 'Nieznany'
-        try {
-            Test-WSMan -ComputerName $hostName -ErrorAction Stop | Out-Null
-            $winRmStatus = 'Dostępny'
-        } catch { $winRmStatus = 'Niedostępny' }
-
         $timeStatus = 'Nieznany'
         try {
             $w32 = (& w32tm.exe /stripchart /computer:$hostName /samples:1 /dataonly 2>&1 | Out-String)
@@ -104,14 +90,26 @@ try {
             ReplicationStatus = $replStatus
             TimeStatus = $timeStatus
             CoreServicesStatus = $svcStatus
-            DnsStatus = $dnsStatus
-            WinRmStatus = $winRmStatus
             Details = $replDetails
         }
     }
 
+    $dhcpStatus = 'Moduł DHCP nie jest dostępny'
+    $dhcpServers = @()
+    try {
+        if (Get-Module -ListAvailable -Name DhcpServer) {
+            Import-Module DhcpServer -ErrorAction Stop
+            $dhcpServers = @(Get-DhcpServerInDC -ErrorAction Stop | ForEach-Object {
+                [pscustomobject]@{ DnsName = [string]$_.DnsName; IpAddress = [string]$_.IPAddress }
+            })
+            $dhcpStatus = if ($dhcpServers.Count -gt 0) { "Autoryzowane serwery: $($dhcpServers.Count)" } else { 'Brak autoryzowanych serwerów DHCP' }
+        }
+    } catch { $dhcpStatus = "Błąd odczytu DHCP: $($_.Exception.Message)" }
+
     [pscustomobject]@{
         DomainControllers = $results
+        DhcpStatus = $dhcpStatus
+        DhcpServers = $dhcpServers
     } | ConvertTo-Json -Depth 5 -Compress
 }
 catch {
