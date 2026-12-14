@@ -241,6 +241,130 @@ internal static class LdapDirectoryReader
         }, cancellationToken);
     }
 
+    public static Task<IReadOnlyList<LapsComputerStatus>> GetLapsStatusesAsync(
+        string domainController, string searchBase, CancellationToken cancellationToken)
+    {
+        return Task.Run<IReadOnlyList<LapsComputerStatus>>(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var (_, _, defaultNamingContext) = ResolveDomainContext(domainController);
+            var baseDn = string.IsNullOrWhiteSpace(searchBase) ? defaultNamingContext : searchBase;
+            using var root = new DirectoryEntry(BuildLdapPath(domainController, baseDn));
+            using var searcher = new DirectorySearcher(root)
+            {
+                Filter = "(&(objectCategory=computer)(!(userAccountControl:1.2.840.113556.1.4.803:=2)))",
+                PageSize = 500,
+                SearchScope = SearchScope.Subtree
+            };
+            searcher.PropertiesToLoad.AddRange([
+                "name", "distinguishedName", "msLAPS-PasswordExpirationTime",
+                "ms-Mcs-AdmPwdExpirationTime"
+            ]);
+
+            var now = DateTime.Now;
+            var rows = new List<LapsComputerStatus>();
+            using var results = searcher.FindAll();
+            foreach (SearchResult entry in results)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var modern = GetLong(entry, "msLAPS-PasswordExpirationTime");
+                var legacy = GetLong(entry, "ms-Mcs-AdmPwdExpirationTime");
+                var ticks = modern > 0 ? modern : legacy;
+                DateTime? expiration = null;
+                if (ticks > 0 && ticks < DateTime.MaxValue.ToFileTimeUtc())
+                {
+                    try { expiration = DateTime.FromFileTimeUtc(ticks).ToLocalTime(); }
+                    catch (ArgumentOutOfRangeException) { }
+                }
+
+                var type = modern > 0 ? "Windows LAPS" : legacy > 0 ? "Legacy LAPS" : "Brak danych LAPS";
+                var status = expiration is null ? "Brak danych"
+                    : expiration <= now ? "Wygasło"
+                    : expiration <= now.AddDays(7) ? "Wkrótce wygasa" : "Aktualne";
+                rows.Add(new LapsComputerStatus
+                {
+                    ComputerName = GetString(entry, "name"),
+                    DistinguishedName = GetString(entry, "distinguishedName"),
+                    LapsType = type,
+                    ExpirationDate = expiration?.ToString("o") ?? string.Empty,
+                    Status = status
+                });
+            }
+
+            rows.Sort((a, b) => string.Compare(a.ComputerName, b.ComputerName, StringComparison.OrdinalIgnoreCase));
+            return rows;
+        }, cancellationToken);
+    }
+
+    public static Task<LapsPasswordResult> RevealLapsPasswordAsync(
+        string computerName, string domainController, string searchBase, CancellationToken cancellationToken)
+    {
+        return Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var (_, _, defaultNamingContext) = ResolveDomainContext(domainController);
+            var baseDn = string.IsNullOrWhiteSpace(searchBase) ? defaultNamingContext : searchBase;
+            using var root = new DirectoryEntry(BuildLdapPath(domainController, baseDn));
+            var escaped = EscapeLdapFilterValue(computerName.Trim());
+            using var searcher = new DirectorySearcher(root)
+            {
+                Filter = $"(&(objectCategory=computer)(|(name={escaped})(sAMAccountName={escaped}$)))",
+                SearchScope = SearchScope.Subtree,
+                SizeLimit = 2
+            };
+            searcher.PropertiesToLoad.AddRange([
+                "name", "msLAPS-Password", "ms-Mcs-AdmPwd",
+                "msLAPS-PasswordExpirationTime", "ms-Mcs-AdmPwdExpirationTime"
+            ]);
+            using var results = searcher.FindAll();
+            if (results.Count == 0)
+                throw new InvalidOperationException($"Nie znaleziono konta komputera {computerName} w Active Directory.");
+            var entry = results[0];
+            var account = "Administrator";
+            var password = string.Empty;
+            var expirationTicks = GetLong(entry, "msLAPS-PasswordExpirationTime");
+            if (entry.Properties.Contains("msLAPS-Password") && entry.Properties["msLAPS-Password"].Count > 0)
+            {
+                var json = entry.Properties["msLAPS-Password"][0]?.ToString();
+                if (!string.IsNullOrWhiteSpace(json))
+                {
+                    using var document = System.Text.Json.JsonDocument.Parse(json);
+                    var payload = document.RootElement;
+                    if (payload.TryGetProperty("p", out var passwordNode))
+                        password = passwordNode.GetString() ?? string.Empty;
+                    if (payload.TryGetProperty("n", out var accountNode))
+                        account = accountNode.GetString() ?? account;
+                    if (payload.TryGetProperty("t", out var timeNode) && timeNode.ValueKind == System.Text.Json.JsonValueKind.String &&
+                        long.TryParse(timeNode.GetString(), out var payloadTicks))
+                        expirationTicks = payloadTicks;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(password) && entry.Properties.Contains("ms-Mcs-AdmPwd") && entry.Properties["ms-Mcs-AdmPwd"].Count > 0)
+            {
+                password = entry.Properties["ms-Mcs-AdmPwd"][0]?.ToString() ?? string.Empty;
+                var legacyTicks = GetLong(entry, "ms-Mcs-AdmPwdExpirationTime");
+                if (legacyTicks > 0) expirationTicks = legacyTicks;
+            }
+
+            if (string.IsNullOrWhiteSpace(password))
+                throw new InvalidOperationException(
+                    "LDAP nie zwrócił jawnego hasła LAPS. Sprawdź uprawnienia odczytu atrybutu msLAPS-Password / ms-Mcs-AdmPwd. " +
+                    "Hasła Windows LAPS przechowywane wyłącznie w postaci zaszyfrowanej wymagają obsługi odszyfrowania przez moduł LAPS.");
+
+            var expiration = expirationTicks > 0 && expirationTicks < DateTime.MaxValue.ToFileTimeUtc()
+                ? DateTime.FromFileTimeUtc(expirationTicks).ToLocalTime().ToString("o")
+                : string.Empty;
+            return new LapsPasswordResult
+            {
+                ComputerName = GetString(entry, "name"),
+                Account = account,
+                Password = password,
+                ExpirationDate = expiration
+            };
+        }, cancellationToken);
+    }
+
     internal static string EscapeLdapFilterValue(string value)
     {
         var sb = new StringBuilder(value.Length);
