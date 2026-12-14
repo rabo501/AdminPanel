@@ -17,7 +17,9 @@
                 <TextBlock Text="Eksplorator grup i uprawnień AD" FontSize="19" FontWeight="SemiBold" Foreground="#182230"/>
                 <TextBlock Text="Przeglądanie członków grup (bezpośrednich i zagnieżdżonych), filtrowanie kont oraz kontrolowane usuwanie członkostwa." Foreground="#64748B" FontSize="11" Margin="0,8,0,0"/>
             </StackPanel>
-            <Button Content="Eksportuj skład grupy do CSV" Click="ExportMembers_Click" Padding="12,8" Background="#0F766E" VerticalAlignment="Center"/>
+            <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
+                <Button Content="Eksportuj skład grupy do CSV" Click="ExportMembers_Click" Padding="12,8" Background="#0F766E"/>
+            </WrapPanel>
         </StackPanel>
 
         <StackPanel Grid.Row="1" Margin="0,0,0,10">
