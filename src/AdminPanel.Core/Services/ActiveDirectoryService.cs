@@ -145,27 +145,12 @@ public sealed class ActiveDirectoryService
     public async Task<ComputerRecoveryInfo> GetRecoveryKeysAsync(string computerName, CancellationToken cancellationToken = default)
     {
         var identity = InputValidation.ValidateComputerName(computerName, nameof(computerName));
-        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Set-ADComputerManagement.ps1");
-        var args = new List<string> { "-Action", "GetRecoveryKeys", "-Identity", identity };
-        var dc = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
-        if (!string.IsNullOrWhiteSpace(dc))
-        {
-            args.Add("-DomainController");
-            args.Add(dc);
-        }
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Natywny odczyt BitLocker przez LDAP wymaga Windows.");
 
-        var result = await _powerShell.RunScriptFileAsync(scriptPath, args, cancellationToken);
-        if (!result.Success)
-        {
-            var err = string.IsNullOrWhiteSpace(result.StandardError)
-                ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
-                : result.StandardError.Trim();
-            await _audit.WriteAsync("Odczyt kluczy odzyskiwania BitLocker", identity, "Błąd", err, CancellationToken.None);
-            throw new InvalidOperationException(err);
-        }
-
-        var info = JsonSerializer.Deserialize<ComputerRecoveryInfo>(result.StandardOutput, AdminPanelJson.Options)
-            ?? throw new InvalidOperationException("Nie udało się odczytać danych odzyskiwania.");
+        var domainController = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
+        var searchBase = InputValidation.ValidateOptionalDistinguishedName(_configuration["ActiveDirectory:SearchBase"], "SearchBase");
+        var info = await LdapDirectoryReader.GetBitLockerRecoveryInfoAsync(identity, domainController, searchBase, cancellationToken);
 
         await _audit.WriteAsync(
             "Odczyt kluczy odzyskiwania BitLocker",
