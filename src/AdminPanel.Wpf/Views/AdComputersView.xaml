@@ -17,8 +17,9 @@
                     <TextBlock Text="{Binding DomainController}" FontSize="11" Foreground="#64748B"/>
                 </WrapPanel>
             </StackPanel>
-            <Button Content="Odśwież listę" Command="{Binding RefreshCommand}"
-                    Padding="18,9" VerticalAlignment="Center"/>
+            <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
+                <Button Content="Odśwież listę" Command="{Binding RefreshCommand}" Padding="18,9"/>
+            </WrapPanel>
         </StackPanel>
 
         <WrapPanel Grid.Row="1" Margin="0,0,0,12">
