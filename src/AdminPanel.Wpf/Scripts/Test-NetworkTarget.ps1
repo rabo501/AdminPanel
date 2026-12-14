@@ -12,8 +12,15 @@ $dnsOk = $false
 $address = ''
 $dnsError = ''
 try {
-    $resolved = @(Resolve-DnsName -Name $ComputerName -ErrorAction Stop | Where-Object { $_.Type -in @('A','AAAA') })
-    if ($resolved.Count -gt 0) { $address = ($resolved | ForEach-Object { $_.IPAddress }) -join ', '; $dnsOk = $true }
+    $parsedIp = $null
+    if ([System.Net.IPAddress]::TryParse($ComputerName, [ref]$parsedIp)) {
+        $address = $parsedIp.IPAddressToString
+        $dnsOk = $true
+    }
+    else {
+        $resolved = @(Resolve-DnsName -Name $ComputerName -ErrorAction Stop | Where-Object { $_.Type -in @('A','AAAA') })
+        if ($resolved.Count -gt 0) { $address = ($resolved | ForEach-Object { $_.IPAddress }) -join ', '; $dnsOk = $true }
+    }
 } catch { $dnsError = $_.Exception.Message }
 $pingOk = $false
 $roundTrip = $null
