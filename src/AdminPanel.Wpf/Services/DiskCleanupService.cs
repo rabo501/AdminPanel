@@ -25,7 +25,7 @@ public sealed class DiskCleanupService
         var selected = categories.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (selected.Length == 0) throw new ArgumentException("Wybierz co najmniej jedną kategorię oczyszczania.", nameof(categories));
         var args = new List<string> { "-Mode", "Clean", "-ComputerName", ValidateComputerName(computerName), "-Categories" };
-        args.AddRange(selected);
+        args.Add(string.Join(",", selected));
         var result = await RunAsync(args, cancellationToken);
         var execution = JsonSerializer.Deserialize<DiskCleanupExecutionResult>(ExtractJson(result.StandardOutput), JsonOptions)
             ?? throw new InvalidOperationException("Nie udało się odczytać wyniku oczyszczania.");
