@@ -29,6 +29,8 @@ public partial class AdUsersViewModel : ObservableObject
         ["Wszyscy", "Zablokowani", "Wyłączeni", "Hasło wygasłe", "Hasło bezterminowe", "Nieaktywni"];
 
     [ObservableProperty] private AdUser? selectedUser;
+    [ObservableProperty] private AdUser? compareWithUser;
+    [ObservableProperty] private string comparisonText = "Wybierz drugie konto i kliknij „Porównaj konta”.";
     [ObservableProperty] private AdOrganizationalUnit? selectedOrganizationalUnit;
     [ObservableProperty] private string domainName = "Niepołączono";
     [ObservableProperty] private string domainController = string.Empty;
@@ -172,6 +174,47 @@ public partial class AdUsersViewModel : ObservableObject
             UserTemplates.ReplaceAll(templates);
         }
         catch { }
+    }
+
+    [RelayCommand]
+    private void CompareUsers()
+    {
+        if (SelectedUser is null || CompareWithUser is null)
+        {
+            ComparisonText = "Wybierz dwa konta użytkowników do porównania.";
+            return;
+        }
+
+        if (string.Equals(SelectedUser.SamAccountName, CompareWithUser.SamAccountName, StringComparison.OrdinalIgnoreCase))
+        {
+            ComparisonText = "Wybierz dwa różne konta użytkowników.";
+            return;
+        }
+
+        var left = SelectedUser;
+        var right = CompareWithUser;
+        var leftGroups = new HashSet<string>(left.Groups, StringComparer.OrdinalIgnoreCase);
+        var rightGroups = new HashSet<string>(right.Groups, StringComparer.OrdinalIgnoreCase);
+        var onlyLeft = leftGroups.Except(rightGroups, StringComparer.OrdinalIgnoreCase).OrderBy(x => x).ToArray();
+        var onlyRight = rightGroups.Except(leftGroups, StringComparer.OrdinalIgnoreCase).OrderBy(x => x).ToArray();
+        var leftOu = left.ParentDistinguishedName;
+        var rightOu = right.ParentDistinguishedName;
+        var sameOu = string.Equals(leftOu, rightOu, StringComparison.OrdinalIgnoreCase);
+
+        var lines = new List<string>
+        {
+            $"Porównanie: {left.SamAccountName}  ↔  {right.SamAccountName}",
+            $"OU: {(sameOu ? "zgodna" : "RÓŻNA")}",
+            $"  {left.SamAccountName}: {leftOu}",
+            $"  {right.SamAccountName}: {rightOu}",
+            $"Grupy wspólne: {leftGroups.Intersect(rightGroups, StringComparer.OrdinalIgnoreCase).Count()}",
+            $"Grupy tylko {left.SamAccountName}: {onlyLeft.Length}"
+        };
+        lines.AddRange(onlyLeft.Select(x => $"  + {x}"));
+        lines.Add($"Grupy tylko {right.SamAccountName}: {onlyRight.Length}");
+        lines.AddRange(onlyRight.Select(x => $"  + {x}"));
+        ComparisonText = string.Join(Environment.NewLine, lines);
+        StatusText = $"Porównano konta {left.SamAccountName} i {right.SamAccountName}. Różnice grup: {onlyLeft.Length + onlyRight.Length}; OU {(sameOu ? "zgodna" : "różna")}.";
     }
 
     [RelayCommand]
