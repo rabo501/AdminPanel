@@ -15,6 +15,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
     private readonly WorkstationActionService _actionService;
     private readonly IDialogService _dialogs;
     private CancellationTokenSource? _installQueueCancellation;
+    private CancellationTokenSource? _scanCancellation;
 
     public RangeObservableCollection<WindowsUpdateTarget> Computers { get; } = [];
     public RangeObservableCollection<WindowsUpdateInfo> Updates { get; } = [];
@@ -30,6 +31,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
     [ObservableProperty] private string scanProgressText = "Oczekiwanie na skanowanie";
     [ObservableProperty] private string installResultText = string.Empty;
     [ObservableProperty] private bool isInstallQueueRunning;
+    [ObservableProperty] private bool isScanRunning;
     [ObservableProperty] private bool runPrePostServiceCheck;
     [ObservableProperty] private bool restartServersAfterInstall;
 
@@ -105,6 +107,9 @@ public partial class WindowsUpdatesViewModel : ObservableObject
         }
 
         IsBusy = true;
+        IsScanRunning = true;
+        _scanCancellation?.Dispose();
+        _scanCancellation = new CancellationTokenSource();
         ScannedComputerCount = 0;
         ComputersWithUpdates = 0;
         UnavailableCount = 0;
@@ -176,7 +181,9 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                 async (taskId, cancellationToken) =>
                 {
                     queueTaskId = taskId;
-                    results = await _updateService.ScanAsync(scanTargets, progress, cancellationToken);
+                    using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                        cancellationToken, _scanCancellation?.Token ?? CancellationToken.None);
+                    results = await _updateService.ScanAsync(scanTargets, progress, linkedCancellation.Token);
                 });
 
             ScannedComputerCount = results.Count;
@@ -189,7 +196,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Skanowanie Windows Update anulowano przed rozpoczęciem.";
+            StatusText = "Skanowanie Windows Update zostało anulowane. Trwające wywołanie PowerShell/WinRM przerwano.";
         }
         catch (Exception ex)
         {
@@ -197,6 +204,9 @@ public partial class WindowsUpdatesViewModel : ObservableObject
         }
         finally
         {
+            _scanCancellation?.Dispose();
+            _scanCancellation = null;
+            IsScanRunning = false;
             IsBusy = false;
         }
     }
@@ -478,6 +488,16 @@ public partial class WindowsUpdatesViewModel : ObservableObject
 
         _installQueueCancellation.Cancel();
         StatusText = "Wysłano żądanie anulowania kolejki. Instalacje już rozpoczęte zostaną dokończone; oczekujące zadania zostaną pominięte.";
+    }
+
+    [RelayCommand]
+    private void CancelScan()
+    {
+        if (!IsScanRunning || _scanCancellation is null)
+            return;
+
+        _scanCancellation.Cancel();
+        StatusText = "Wysłano żądanie anulowania skanowania Windows Update…";
     }
 
     [RelayCommand]
