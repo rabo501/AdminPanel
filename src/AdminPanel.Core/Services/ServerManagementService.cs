@@ -105,7 +105,6 @@ public sealed class ServerManagementService
                 };
             }
 
-            item.ComputerName = name;
             item.ScannedAtLocal = DateTime.Now;
             foreach (var disk in item.Disks)
                 disk.IsLow = disk.FreePercent < diskWarn;
