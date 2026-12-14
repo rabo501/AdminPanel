@@ -241,6 +241,71 @@ internal static class LdapDirectoryReader
         }, cancellationToken);
     }
 
+    public static Task<ComputerRecoveryInfo> GetBitLockerRecoveryInfoAsync(
+        string computerName, string domainController, string searchBase, CancellationToken cancellationToken)
+    {
+        return Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var (_, _, defaultNamingContext) = ResolveDomainContext(domainController);
+            var baseDn = string.IsNullOrWhiteSpace(searchBase) ? defaultNamingContext : searchBase;
+            using var domainRoot = new DirectoryEntry(BuildLdapPath(domainController, baseDn));
+            var escaped = EscapeLdapFilterValue(computerName.Trim());
+            using var computerSearcher = new DirectorySearcher(domainRoot)
+            {
+                Filter = $"(&(objectCategory=computer)(|(name={escaped})(sAMAccountName={escaped}$)))",
+                SearchScope = SearchScope.Subtree,
+                SizeLimit = 2
+            };
+            computerSearcher.PropertiesToLoad.Add("distinguishedName");
+            computerSearcher.PropertiesToLoad.Add("name");
+            using var computerResults = computerSearcher.FindAll();
+            if (computerResults.Count == 0)
+                throw new InvalidOperationException($"Nie znaleziono konta komputera {computerName} w Active Directory.");
+
+            var computerDn = GetString(computerResults[0], "distinguishedName");
+            var resolvedName = GetString(computerResults[0], "name");
+            using var computerEntry = new DirectoryEntry(BuildLdapPath(domainController, computerDn));
+            using var recoverySearcher = new DirectorySearcher(computerEntry)
+            {
+                Filter = "(objectClass=msFVE-RecoveryInformation)",
+                SearchScope = SearchScope.Subtree,
+                PageSize = 100
+            };
+            recoverySearcher.PropertiesToLoad.AddRange([
+                "msFVE-RecoveryPassword", "msFVE-VolumeGuid", "whenCreated"
+            ]);
+
+            var keys = new List<BitLockerRecoveryKey>();
+            using var recoveryResults = recoverySearcher.FindAll();
+            foreach (SearchResult entry in recoveryResults)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var recoveryPassword = GetString(entry, "msFVE-RecoveryPassword");
+                if (string.IsNullOrWhiteSpace(recoveryPassword))
+                    continue;
+
+                keys.Add(new BitLockerRecoveryKey
+                {
+                    Created = FormatDateTime(entry, "whenCreated"),
+                    VolumeId = GetString(entry, "msFVE-VolumeGuid"),
+                    RecoveryPassword = recoveryPassword
+                });
+            }
+
+            keys.Sort((a, b) => string.Compare(b.Created, a.Created, StringComparison.OrdinalIgnoreCase));
+            var summary = keys.Count == 0
+                ? $"Nie znaleziono kluczy odzyskiwania BitLocker dla {resolvedName}."
+                : $"Odczytano {keys.Count} kluczy odzyskiwania BitLocker dla {resolvedName}.";
+            return new ComputerRecoveryInfo
+            {
+                ComputerName = resolvedName,
+                BitLockerSummary = summary,
+                BitLockerKeys = keys
+            };
+        }, cancellationToken);
+    }
+
     public static Task<IReadOnlyList<LapsComputerStatus>> GetLapsStatusesAsync(
         string domainController, string searchBase, CancellationToken cancellationToken)
     {
