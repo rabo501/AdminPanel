@@ -231,7 +231,7 @@ public partial class AdComputersViewModel : ObservableObject
             return;
 
         IsBusy = true;
-        StatusText = $"Pobieranie kluczy BitLocker / LAPS dla {SelectedComputer.Name}…";
+        StatusText = $"Pobieranie kluczy odzyskiwania BitLocker dla {SelectedComputer.Name}…";
         try
         {
             var info = await _activeDirectory.GetRecoveryKeysAsync(SelectedComputer.Name);
@@ -242,7 +242,7 @@ public partial class AdComputersViewModel : ObservableObject
             if (!string.IsNullOrWhiteSpace(info.LapsPassword))
                 lines.Add($"LAPS ({info.LapsAccount}, wygasa: {info.LapsExpiration}): {info.LapsPassword}");
             else
-                lines.Add("LAPS: brak hasła w atrybutach AD lub brak uprawnień odczytu.");
+                lines.Add("Hasła LAPS są dostępne w osobnym module Windows LAPS.");
             RecoverySummaryText = string.Join(Environment.NewLine, lines);
             _recoverySecretTimeout?.Cancel();
             _recoverySecretTimeout?.Dispose();
