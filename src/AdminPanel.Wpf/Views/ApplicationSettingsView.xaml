@@ -4,7 +4,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
             <TextBlock Text="Konfiguracja AdminPanel" FontSize="20" FontWeight="SemiBold" Foreground="#182230"/>
-            <TextBlock Text="Ustawienia są zapisywane lokalnie w bazie SQLite użytkownika Windows." Foreground="#64748B" Margin="0,5,0,18"/>
+            <TextBlock Text="Ustawienia są zapisywane lokalnie w bazie SQLite użytkownika Windows." Foreground="#64748B" Margin="0,8,0,20"/>
 
             <Border Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="18" MaxWidth="880" HorizontalAlignment="Left">
                 <StackPanel>
