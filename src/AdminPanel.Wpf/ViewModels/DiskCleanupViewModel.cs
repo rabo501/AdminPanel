@@ -36,7 +36,7 @@ public partial class DiskCleanupViewModel : ObservableObject
         CleanupSummary = "";
         try
         {
-            await Task.Yield(); // pozwól WPF odświeżyć status i wskaźnik pracy przed uruchomieniem PowerShell
+            await Task.Delay(100); // pozostaw czas na wyrenderowanie statusu przed uruchomieniem PowerShell
             await ScanCoreAsync();
         }
         catch (Exception ex) { StatusText = "Błąd analizy: " + ex.Message; }
@@ -68,9 +68,9 @@ public partial class DiskCleanupViewModel : ObservableObject
         StatusText = $"Przygotowywanie głębokiego oczyszczania na {ComputerName}…";
         try
         {
-            await Task.Yield(); // UI musi pokazać aktywny status zanim rozpocznie się proces PowerShell
+            await Task.Delay(100); // pozwól UI pokazać stan przygotowania
             StatusText = $"Trwa oczyszczanie {selected.Length} kategorii na {ComputerName}. To może potrwać kilka minut…";
-            await Task.Yield();
+            await Task.Delay(100); // odśwież animację i komunikat przed długą operacją
 
             var result = await _service.CleanAsync(ComputerName, selected);
             var total = result.Results.Sum(x => x.FreedBytes);
@@ -78,7 +78,7 @@ public partial class DiskCleanupViewModel : ObservableObject
             CleanupSummary = $"Zakończono. Wykryty odzysk: {FormatBytes(total)}{Environment.NewLine}{details}";
 
             StatusText = "Oczyszczanie zakończone. Ponownie analizuję dysk i aktualizuję listę…";
-            await Task.Yield();
+            await Task.Delay(100);
             await ScanCoreAsync();
             StatusText = "Oczyszczanie i ponowna analiza zakończone.";
         }
@@ -114,10 +114,10 @@ public partial class DiskCleanupViewModel : ObservableObject
         StatusText = $"Usuwanie pakietu {driver.PublishedName} na {ComputerName}…";
         try
         {
-            await Task.Yield();
+            await Task.Delay(100);
             StatusText = await _service.RemoveDriverAsync(ComputerName, driver.PublishedName);
             StatusText += " Trwa ponowna analiza…";
-            await Task.Yield();
+            await Task.Delay(100);
             await ScanCoreAsync();
             StatusText = "Usuwanie sterownika i ponowna analiza zakończone.";
         }
