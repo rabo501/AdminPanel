@@ -29,7 +29,7 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <DockPanel Grid.Row="0" Margin="0,0,0,6">
+            <DockPanel Grid.Row="0" Margin="0,0,0,6" LastChildFill="False">
                 <TextBox Width="230" Height="30" VerticalContentAlignment="Center" Padding="8,3"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                          ToolTip="Filtruj po nazwie, DNS, systemie, użytkowniku lub adresie IP"/>
