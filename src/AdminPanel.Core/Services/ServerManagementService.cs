@@ -63,9 +63,11 @@ public sealed class ServerManagementService
             0, names.Length, string.Join(", ", names), "Uruchamianie diagnostyki wsadowej",
             Math.Min(names.Length, maxConcurrency), maxConcurrency));
 
-        var arguments = new List<string> { "-ComputerNames" };
-        arguments.AddRange(names);
-        arguments.AddRange([
+        // Lista komputerów jest jednym argumentem; kolejne wartości nie mogą
+        // zostać potraktowane przez PowerShell 5.1 jako nieprzypisane pozycje.
+        var arguments = new List<string>
+        {
+            "-ComputerNames", string.Join(",", names),
             "-DiskWarningPercent", diskWarn.ToString(CultureInfo.InvariantCulture),
             "-CertExpiryDays", certDays.ToString(CultureInfo.InvariantCulture),
             "-ThrottleLimit", maxConcurrency.ToString(CultureInfo.InvariantCulture)
