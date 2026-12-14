@@ -23,7 +23,7 @@ public partial class MainViewModel : ObservableObject
     private readonly TaskQueueViewModel _taskQueue;
     private readonly ApplicationSettingsViewModel _settings;
 
-    public bool IsReadOnlyMode => _settings.ReadOnlyMode;
+    public bool IsReadOnlyMode => _settings.IsReadOnlyModeActive;
     private readonly EnvironmentCheckViewModel _environmentCheck;
     private readonly DirectorySecurityViewModel _directorySecurity;
     private readonly LapsViewModel _laps;
@@ -74,7 +74,7 @@ public partial class MainViewModel : ObservableObject
         _settings = settings;
         _settings.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(ApplicationSettingsViewModel.ReadOnlyMode))
+            if (e.PropertyName == nameof(ApplicationSettingsViewModel.IsReadOnlyModeActive))
                 OnPropertyChanged(nameof(IsReadOnlyMode));
         };
         _environmentCheck = environmentCheck;
