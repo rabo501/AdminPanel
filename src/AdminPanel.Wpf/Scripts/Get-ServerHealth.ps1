@@ -20,6 +20,8 @@ $sessionOption = New-PSSessionOption -OpenTimeout 15000 -OperationTimeout 180000
 try {
     $remoteResults = @(
         Invoke-Command -ComputerName $targets -ThrottleLimit $ThrottleLimit -SessionOption $sessionOption -ErrorAction SilentlyContinue -ScriptBlock {
+            $remoteDiskWarningPercent = $using:DiskWarningPercent
+            $remoteCertExpiryDays = $using:CertExpiryDays
             $ErrorActionPreference = 'Stop'
             try {
                 $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
