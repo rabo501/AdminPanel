@@ -1,13 +1,14 @@
 using System.Text.Json.Serialization;
+using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AdminPanel.Models;
 
-public sealed class DiskCleanupArea
+public sealed partial class DiskCleanupArea
 {
     [JsonPropertyName("Id")] public string Id { get; set; } = "";
     [JsonPropertyName("Name")] public string Name { get; set; } = "";
     [JsonPropertyName("Bytes")] public long Bytes { get; set; }
-    public bool IsSelected { get; set; }
+    [ObservableProperty] private bool isSelected;
     public string SizeDisplay => Bytes <= 0 ? "—" : $"{Bytes / 1024d / 1024d:N1} MB";
 }
 
