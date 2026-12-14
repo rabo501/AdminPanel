@@ -80,7 +80,7 @@ $work = {
         @{ Id='ErrorReports'; Name='Raporty błędów i zrzuty pamięci'; Paths=@((Join-Path $env:ProgramData 'Microsoft\Windows\WER\ReportArchive'),(Join-Path $env:ProgramData 'Microsoft\Windows\WER\ReportQueue'),(Join-Path $env:SystemRoot 'Minidump')) },
         @{ Id='Thumbnails'; Name='Pamięć podręczna miniatur'; Paths=@((Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Explorer')) },
         @{ Id='RecycleBin'; Name='Kosz'; Paths=@() },
-        @{ Id='ComponentStore'; Name='Składniki systemu Windows (DISM)'; Paths=@() }
+        @{ Id='ComponentStore'; Name='Składniki systemu Windows (DISM; odzysk nie jest szacowany)'; Paths=@() }
     )
 
     if ($Action -eq 'Scan') {
@@ -90,13 +90,6 @@ $work = {
             foreach ($path in $area.Paths) { $bytes += Get-FolderBytes $path }
             if ($area.Id -eq 'RecycleBin') {
                 $bytes = Get-FolderBytes (Join-Path $root '$Recycle.Bin')
-            }
-            if ($area.Id -eq 'ComponentStore') {
-                try {
-                    $dism = & dism.exe /Online /Cleanup-Image /AnalyzeComponentStore 2>&1 | Out-String
-                    if ($dism -match 'Actual Size of Component Store\s*:\s*([\d,]+)\s*MB') { $bytes = [int64]([double]($Matches[1] -replace ',','') * 1MB) }
-                    elseif ($dism -match 'Rzeczywisty rozmiar magazynu składników\s*:\s*([\d\s,]+)\s*MB') { $bytes = [int64]([double](($Matches[1] -replace '[^\d]','')) * 1MB) }
-                } catch { }
             }
             $results += [pscustomobject]@{ Id=$area.Id; Name=$area.Name; Bytes=$bytes; Available=($area.Id -notin @('RecycleBin','ComponentStore') -or $true) }
         }
