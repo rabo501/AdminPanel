@@ -24,7 +24,7 @@
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="0,0,0,10">
-            <DockPanel LastChildFill="False">
+            <StackPanel LastChildFill="False">
                 <WrapPanel VerticalAlignment="Center">
                     <Button Content="Zaznacz aktywne" Command="{Binding SelectAllCommand}" Padding="9,5" Margin="0,0,6,0" Background="#475569"/>
                     <Button Content="Wyczyść" Command="{Binding ClearSelectionCommand}" Padding="9,5" Margin="0,0,12,0" Background="#64748B"/>
@@ -35,9 +35,9 @@
                     <Button Content="Bezpieczny restart" Command="{Binding SafeRestartServerCommand}" Padding="10,5" Background="#C2410C"/>
                 </WrapPanel>
 
-                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <WrapPanel Margin="0,6,0,0">
                     <Border Background="White" CornerRadius="6" Padding="10,5" Margin="6,0,0,0">
-                        <StackPanel><TextBlock Text="SERWERY" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ServerCount}" FontSize="15" FontWeight="Bold"/></StackPanel>
+                        <StackPanel><TextBlock Text="SERWERY" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ServerCount}" FontSize="15" FontWeight="Bold"/></WrapPanel>
                     </Border>
                     <Border Background="White" CornerRadius="6" Padding="10,5" Margin="6,0,0,0">
                         <StackPanel><TextBlock Text="ONLINE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding OnlineCount}" FontSize="15" FontWeight="Bold" Foreground="#15803D"/></StackPanel>
@@ -52,7 +52,7 @@
                         <StackPanel><TextBlock Text="CERTYFIKATY" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ExpiringCertsTotal}" FontSize="15" FontWeight="Bold" Foreground="#7C3AED"/></StackPanel>
                     </Border>
                 </StackPanel>
-            </DockPanel>
+            </StackPanel>
         </Grid>
 
         <DataGrid Grid.Row="2" ItemsSource="{Binding Servers}" SelectedItem="{Binding SelectedServer}"
