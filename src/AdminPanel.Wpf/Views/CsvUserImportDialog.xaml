@@ -12,16 +12,16 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock Text="Masowy onboarding użytkowników z CSV" FontSize="19" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="Walidacja kolizji loginów/UPN względem Active Directory oraz tworzenie wyłączonych kont z przypisaniem OU i szablonu." Foreground="#64748B" FontSize="11" Margin="0,3,0,0"/>
+                <TextBlock Text="Walidacja kolizji loginów/UPN względem Active Directory oraz tworzenie wyłączonych kont z przypisaniem OU i szablonu." Foreground="#64748B" FontSize="11" Margin="0,8,0,0"/>
             </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
                 <Button Content="Utwórz przykładowy CSV" Click="SaveSample_Click" Padding="11,7" Margin="0,0,8,0" Background="#475569"/>
                 <Button Content="Wczytaj plik CSV…" Click="LoadCsv_Click" Padding="12,7" Background="#1D4ED8"/>
-            </StackPanel>
-        </DockPanel>
+            </WrapPanel>
+        </StackPanel>
 
         <Border Grid.Row="1" Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,10">
             <Grid>
