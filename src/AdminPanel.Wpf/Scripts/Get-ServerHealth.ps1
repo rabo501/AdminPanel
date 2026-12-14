@@ -20,7 +20,6 @@ $sessionOption = New-PSSessionOption -OpenTimeout 15000 -OperationTimeout 180000
 try {
     $remoteResults = @(
         Invoke-Command -ComputerName $targets -ThrottleLimit $ThrottleLimit -SessionOption $sessionOption -ErrorAction SilentlyContinue -ScriptBlock {
-            param($diskWarningPercent, $certDays)
             $ErrorActionPreference = 'Stop'
             try {
                 $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
@@ -34,7 +33,7 @@ try {
                         [pscustomobject]@{
                             Drive = [string]$_.DeviceID; VolumeName = [string]$_.VolumeName
                             SizeGb = $sizeGb; FreeGb = $freeGb; FreePercent = $freePct
-                            IsLow = ($freePct -lt $diskWarningPercent)
+                            IsLow = ($freePct -lt $using:DiskWarningPercent)
                         }
                     }
                 )
@@ -71,7 +70,7 @@ try {
                 }
 
                 $now = Get-Date
-                $threshold = $now.AddDays($certDays)
+                $threshold = $now.AddDays($using:CertExpiryDays)
                 $certs = @(
                     Get-ChildItem -Path 'Cert:\LocalMachine\My' -ErrorAction SilentlyContinue |
                     Where-Object { $_.NotAfter -le $threshold } | Sort-Object NotAfter |
@@ -187,7 +186,7 @@ try {
                     ErrorMessage = $_.Exception.Message
                 }
             }
-        } -ArgumentList $DiskWarningPercent, $CertExpiryDays
+        }
     )
 
     foreach ($item in $remoteResults) {
