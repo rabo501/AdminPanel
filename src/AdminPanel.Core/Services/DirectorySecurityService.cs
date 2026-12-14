@@ -41,19 +41,15 @@ public sealed class DirectorySecurityService
 
     public async Task<IReadOnlyList<LapsComputerStatus>> GetLapsStatusesAsync(CancellationToken cancellationToken = default)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADLapsStatus.ps1");
-        var args = new List<string>();
-        AddDirectoryArgs(args);
-        var result = await _powerShell.RunScriptFileAsync(path, args, cancellationToken);
-        if (!result.Success)
-            throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.StandardError)
-                ? $"Odczyt stanu LAPS zakończył się kodem {result.ExitCode}." : result.StandardError.Trim());
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Natywny odczyt LAPS przez LDAP wymaga Windows.");
 
-        var response = JsonSerializer.Deserialize<LapsStatusSnapshot>(result.StandardOutput, AdminPanelJson.Options)
-            ?? throw new InvalidDataException("LAPS zwrócił pusty wynik.");
+        var domainController = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
+        var searchBase = InputValidation.ValidateOptionalDistinguishedName(_configuration["ActiveDirectory:SearchBase"], "SearchBase");
+        var computers = await LdapDirectoryReader.GetLapsStatusesAsync(domainController, searchBase, cancellationToken);
         await _audit.WriteAsync("Kontrola stanu Windows LAPS", "Domena", "Sukces",
-            $"Sprawdzono {response.Computers.Count} aktywnych kont komputerów. Bez danych LAPS: {response.Computers.Count(x => x.Status == "Brak danych")}.");
-        return response.Computers;
+            $"Sprawdzono {computers.Count} aktywnych kont komputerów. Bez danych LAPS: {computers.Count(x => x.Status == "Brak danych")}.");
+        return computers;
     }
 
     public async Task<LapsPasswordResult> RevealLapsPasswordAsync(string computerName, CancellationToken cancellationToken = default)
@@ -64,16 +60,29 @@ public sealed class DirectorySecurityService
             "Administrator zażądał jawnego odczytu hasła. Sekret nie jest zapisywany w audycie.");
         try
         {
-            var path = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADLapsPassword.ps1");
-            var args = new List<string> { "-Identity", host };
-            AddDomainController(args);
-            var result = await _powerShell.RunScriptFileAsync(path, args, cancellationToken);
-            if (!result.Success)
-                throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.StandardError)
-                    ? $"Odczyt hasła LAPS zakończył się kodem {result.ExitCode}." : result.StandardError.Trim());
+            if (!OperatingSystem.IsWindows())
+                throw new PlatformNotSupportedException("Natywny odczyt LAPS przez LDAP wymaga Windows.");
 
-            var password = JsonSerializer.Deserialize<LapsPasswordResult>(result.StandardOutput, AdminPanelJson.Options)
-                ?? throw new InvalidDataException("Nie udało się odczytać odpowiedzi LAPS.");
+            var domainController = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
+            var searchBase = InputValidation.ValidateOptionalDistinguishedName(_configuration["ActiveDirectory:SearchBase"], "SearchBase");
+            LapsPasswordResult password;
+            try
+            {
+                password = await LdapDirectoryReader.RevealLapsPasswordAsync(host, domainController, searchBase, cancellationToken);
+            }
+            catch (InvalidOperationException ex) when (ex.Message.Contains("wyłącznie w postaci zaszyfrowanej", StringComparison.OrdinalIgnoreCase))
+            {
+                // Zaszyfrowane Windows LAPS wymaga kontrolowanego odszyfrowania przez moduł LAPS.
+                var path = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ADLapsPassword.ps1");
+                var args = new List<string> { "-Identity", host };
+                AddDomainController(args);
+                var result = await _powerShell.RunScriptFileAsync(path, args, cancellationToken);
+                if (!result.Success)
+                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.StandardError)
+                        ? $"Odczyt hasła LAPS zakończył się kodem {result.ExitCode}." : result.StandardError.Trim());
+                password = JsonSerializer.Deserialize<LapsPasswordResult>(result.StandardOutput, AdminPanelJson.Options)
+                    ?? throw new InvalidDataException("Nie udało się odczytać odpowiedzi LAPS.");
+            }
             if (string.IsNullOrWhiteSpace(password.Password))
                 throw new InvalidDataException("LAPS nie zwrócił hasła.");
             await _audit.WriteAsync("Odczyt hasła LAPS", computerName, "Sukces",
