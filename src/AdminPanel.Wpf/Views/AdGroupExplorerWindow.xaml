@@ -12,13 +12,13 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="False">
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock Text="Eksplorator grup i uprawnień AD" FontSize="19" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="Przeglądanie członków grup (bezpośrednich i zagnieżdżonych), filtrowanie kont oraz kontrolowane usuwanie członkostwa." Foreground="#64748B" FontSize="11" Margin="0,3,0,0"/>
+                <TextBlock Text="Przeglądanie członków grup (bezpośrednich i zagnieżdżonych), filtrowanie kont oraz kontrolowane usuwanie członkostwa." Foreground="#64748B" FontSize="11" Margin="0,8,0,0"/>
             </StackPanel>
-            <Button Content="Eksportuj skład grupy do CSV" Click="ExportMembers_Click" DockPanel.Dock="Right" Padding="12,8" Background="#0F766E" VerticalAlignment="Center"/>
-        </DockPanel>
+            <Button Content="Eksportuj skład grupy do CSV" Click="ExportMembers_Click" Padding="12,8" Background="#0F766E" VerticalAlignment="Center"/>
+        </StackPanel>
 
         <StackPanel Grid.Row="1" Margin="0,0,0,10">
             <WrapPanel Margin="0,0,0,8">
