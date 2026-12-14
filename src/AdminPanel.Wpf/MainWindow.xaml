@@ -90,8 +90,8 @@
 
             <ContentControl Grid.Row="2" Content="{Binding CurrentView}"/>
 
-            <Border Grid.Row="2" Margin="0,8,0,0" Padding="0,7,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
-                <DockPanel>
+            <Border Grid.Row="3" Margin="0,8,0,0" Padding="0,7,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
+                <DockPanel LastChildFill="False">
                     <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                     <TextBlock DockPanel.Dock="Right" Text="AdminPanel • Gałąź Gamma" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                 </DockPanel>
