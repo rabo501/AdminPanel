@@ -12,10 +12,10 @@
    </Grid>
   </Border>
   <UniformGrid Grid.Row="1" Columns="4" Margin="0,0,0,10">
-   <Border Background="White" CornerRadius="7" Padding="12" Margin="0,0,6,0"><StackPanel><TextBlock Text="DNS" Foreground="#64748B"/><TextBlock Text="{Binding Result.DnsSucceeded, StringFormat={}{0}}" FontSize="19" FontWeight="Bold"/></StackPanel></Border>
-   <Border Background="White" CornerRadius="7" Padding="12" Margin="0,0,6,0"><StackPanel><TextBlock Text="Ping" Foreground="#64748B"/><TextBlock Text="{Binding Result.PingSucceeded}" FontSize="19" FontWeight="Bold"/></StackPanel></Border>
-   <Border Background="White" CornerRadius="7" Padding="12" Margin="0,0,6,0"><StackPanel><TextBlock Text="WinRM HTTP" Foreground="#64748B"/><TextBlock Text="{Binding Result.WinRmHttp}" FontSize="19" FontWeight="Bold"/></StackPanel></Border>
-   <Border Background="White" CornerRadius="7" Padding="12"><StackPanel><TextBlock Text="WinRM HTTPS" Foreground="#64748B"/><TextBlock Text="{Binding Result.WinRmHttps}" FontSize="19" FontWeight="Bold"/></StackPanel></Border>
+   <Border Background="White" CornerRadius="7" Padding="12" Margin="0,0,6,0"><StackPanel><TextBlock Text="DNS" Foreground="#64748B"/><TextBlock Text="{Binding Result.DnsStatus}" FontSize="19" FontWeight="Bold"/></StackPanel></Border>
+   <Border Background="White" CornerRadius="7" Padding="12" Margin="0,0,6,0"><StackPanel><TextBlock Text="Ping" Foreground="#64748B"/><TextBlock Text="{Binding Result.PingStatus}" FontSize="19" FontWeight="Bold"/></StackPanel></Border>
+   <Border Background="White" CornerRadius="7" Padding="12" Margin="0,0,6,0"><StackPanel><TextBlock Text="WinRM HTTP" Foreground="#64748B"/><TextBlock Text="{Binding Result.WinRmHttpStatus}" FontSize="19" FontWeight="Bold"/></StackPanel></Border>
+   <Border Background="White" CornerRadius="7" Padding="12"><StackPanel><TextBlock Text="WinRM HTTPS" Foreground="#64748B"/><TextBlock Text="{Binding Result.WinRmHttpsStatus}" FontSize="19" FontWeight="Bold"/></StackPanel></Border>
   </UniformGrid>
   <Grid Grid.Row="2">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
