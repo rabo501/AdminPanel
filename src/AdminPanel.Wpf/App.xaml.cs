@@ -36,6 +36,8 @@ public partial class App : Application
                 .ConfigureServices((context, services) =>
                 {
                     services.AddSingleton<PowerShellRunner>();
+                    services.AddSingleton<DiskCleanupService>();
+                    services.AddSingleton<DiskCleanupViewModel>();
                     services.AddSingleton<ApplicationSettingsService>();
                     services.AddSingleton<EnvironmentCheckService>();
                     services.AddSingleton<ApplicationSettingsViewModel>();
