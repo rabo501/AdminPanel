@@ -30,6 +30,20 @@
                 </StackPanel>
             </Border>
 
+            <Border Background="#F8FAFC" BorderBrush="#CBD5E1" BorderThickness="1" CornerRadius="8"
+                    Padding="10,8" Margin="0,0,0,10">
+                <DockPanel LastChildFill="True">
+                    <TextBlock Text="{Binding RunningBackgroundTasksCount}" FontSize="22" FontWeight="Bold"
+                               Foreground="#1D4ED8" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="ZADANIA WYKONYWANE W TLE" FontSize="10" FontWeight="Bold"
+                                   Foreground="#334155"/>
+                        <TextBlock Text="Liczba aktualnie uruchomionych operacji. Wartość aktualizuje się na bieżąco."
+                                   FontSize="10" Foreground="#64748B" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
             <UniformGrid Columns="3" Margin="0,0,0,8">
                 <Border Background="White" CornerRadius="9" Padding="11" Margin="0,0,8,0">
                     <StackPanel>
