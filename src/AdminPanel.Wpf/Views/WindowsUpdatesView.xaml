@@ -10,19 +10,19 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,12" LastChildFill="False">
+        <StackPanel Grid.Row="0" Margin="0,0,0,16">
             <StackPanel>
                 <TextBlock Text="Windows Update – przegląd aktualizacji" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
-                <TextBlock Text="Skanowanie i kontrolowana instalacja na wielu stacjach przez centralną kolejkę. Sterowniki i aktualizacje opcjonalne są domyślnie pomijane; restart nie jest wykonywany automatycznie." FontSize="11" Foreground="#64748B" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <TextBlock Text="Skanowanie i kontrolowana instalacja na wielu stacjach przez centralną kolejkę. Sterowniki i aktualizacje opcjonalne są domyślnie pomijane; restart nie jest wykonywany automatycznie." FontSize="11" Foreground="#64748B" Margin="0,8,0,0" TextWrapping="Wrap"/>
             </StackPanel>
-            <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+            <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
                 <Button Content="Wczytaj z AD" Command="{Binding LoadFromAdCommand}" Padding="12,8" Margin="0,0,8,0"/>
                 <Button Content="Sprawdź aktualizacje" Command="{Binding ScanSelectedCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White" Margin="0,0,8,0"/>
                 <Button Content="Instaluj zaznaczone" Command="{Binding InstallSelectedCommand}" Padding="14,8" Background="#B45309" Foreground="White" Margin="0,0,8,0"/>
                 <Button Content="Anuluj oczekujące" Command="{Binding CancelPendingInstallQueueCommand}"
                         IsEnabled="{Binding IsInstallQueueRunning}" Padding="12,8"/>
             </WrapPanel>
-        </DockPanel>
+        </StackPanel>
 
         <WrapPanel Grid.Row="1" Margin="0,0,0,10">
                 <Button Content="Zaznacz aktywne" Command="{Binding SelectAllCommand}" Padding="9,5" Margin="0,0,6,0"/>
