@@ -241,6 +241,69 @@ internal static class LdapDirectoryReader
         }, cancellationToken);
     }
 
+    public static Task<string> ExecuteComputerActionAsync(
+        string action, string computerName, string targetOu,
+        string domainController, string searchBase, CancellationToken cancellationToken)
+    {
+        return Task.Run(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var (_, _, defaultNamingContext) = ResolveDomainContext(domainController);
+            var baseDn = string.IsNullOrWhiteSpace(searchBase) ? defaultNamingContext : searchBase;
+            using var root = new DirectoryEntry(BuildLdapPath(domainController, baseDn));
+            var escaped = EscapeLdapFilterValue(computerName.Trim());
+            using var searcher = new DirectorySearcher(root)
+            {
+                Filter = $"(&(objectCategory=computer)(|(name={escaped})(sAMAccountName={escaped}$)))",
+                SearchScope = SearchScope.Subtree,
+                SizeLimit = 2
+            };
+            searcher.PropertiesToLoad.Add("distinguishedName");
+            using var results = searcher.FindAll();
+            if (results.Count == 0)
+                throw new InvalidOperationException($"Nie znaleziono konta komputera {computerName} w Active Directory.");
+
+            var dn = GetString(results[0], "distinguishedName");
+            using var computer = new DirectoryEntry(BuildLdapPath(domainController, dn));
+            computer.RefreshCache(["userAccountControl"]);
+
+            switch (action)
+            {
+                case "Enable":
+                case "Disable":
+                    var uac = Convert.ToInt32(computer.Properties["userAccountControl"].Value,
+                        System.Globalization.CultureInfo.InvariantCulture);
+                    uac = action == "Enable" ? uac & ~UfAccountDisable : uac | UfAccountDisable;
+                    computer.Properties["userAccountControl"].Value = uac;
+                    computer.CommitChanges();
+                    return action == "Enable"
+                        ? $"Włączono konto komputera {computerName} w Active Directory."
+                        : $"Wyłączono konto komputera {computerName} w Active Directory.";
+
+                case "Move":
+                    if (string.IsNullOrWhiteSpace(targetOu))
+                        throw new ArgumentException("Nie wskazano docelowej jednostki OU.", nameof(targetOu));
+                    using (var destination = new DirectoryEntry(BuildLdapPath(domainController, targetOu)))
+                    {
+                        computer.MoveTo(destination);
+                        computer.CommitChanges();
+                    }
+                    return $"Przeniesiono komputer {computerName} do OU: {targetOu}.";
+
+                case "Delete":
+                    using (var parent = computer.Parent)
+                    {
+                        parent.Children.Remove(computer);
+                        parent.CommitChanges();
+                    }
+                    return $"Usunięto obiekt komputera {computerName} z Active Directory.";
+
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(action), "Niedozwolona operacja na komputerze AD.");
+            }
+        }, cancellationToken);
+    }
+
     public static Task<ComputerRecoveryInfo> GetBitLockerRecoveryInfoAsync(
         string computerName, string domainController, string searchBase, CancellationToken cancellationToken)
     {
