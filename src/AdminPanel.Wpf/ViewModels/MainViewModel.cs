@@ -14,6 +14,8 @@ public partial class MainViewModel : ObservableObject
     private readonly AdUsersViewModel _adUsers;
     private readonly WorkstationsViewModel _workstations;
     private readonly MonitoringViewModel _monitoring;
+    private readonly InfrastructureHealthViewModel _infrastructureHealth;
+    private readonly SoftwareInventoryViewModel _softwareInventory;
     private readonly EventLogViewModel _eventLogs;
     private readonly NetworkDiagnosticsViewModel _networkDiagnostics;
     private readonly GpoViewModel _gpo;
@@ -47,6 +49,8 @@ public partial class MainViewModel : ObservableObject
         AdUsersViewModel adUsers,
         WorkstationsViewModel workstations,
         MonitoringViewModel monitoring,
+        InfrastructureHealthViewModel infrastructureHealth,
+        SoftwareInventoryViewModel softwareInventory,
         EventLogViewModel eventLogs,
         NetworkDiagnosticsViewModel networkDiagnostics,
         GpoViewModel gpo,
@@ -68,6 +72,8 @@ public partial class MainViewModel : ObservableObject
         _adUsers = adUsers;
         _workstations = workstations;
         _monitoring = monitoring;
+        _infrastructureHealth = infrastructureHealth;
+        _softwareInventory = softwareInventory;
         _eventLogs = eventLogs;
         _networkDiagnostics = networkDiagnostics;
         _gpo = gpo;
@@ -167,6 +173,26 @@ public partial class MainViewModel : ObservableObject
             await _monitoring.RefreshCommand.ExecuteAsync(null);
         if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _monitoring))
             StatusMessage = _monitoring.StatusText;
+    }
+
+    [RelayCommand]
+    private async Task NavigateInfrastructureHealthAsync()
+    {
+        var token = Navigate("Centrum kondycji infrastruktury", "Kontrola kontrolerów domeny, replikacji, synchronizacji czasu i usług krytycznych", _infrastructureHealth);
+        if (_infrastructureHealth.Controllers.Count == 0)
+            await _infrastructureHealth.RefreshCommand.ExecuteAsync(null);
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _infrastructureHealth))
+            StatusMessage = _infrastructureHealth.StatusText;
+    }
+
+    [RelayCommand]
+    private async Task NavigateSoftwareInventoryAsync()
+    {
+        var token = Navigate("Inwentaryzacja oprogramowania", "Zestawienie zainstalowanych programów i wersji na stacjach roboczych", _softwareInventory);
+        if (_softwareInventory.Items.Count == 0)
+            await _softwareInventory.RefreshCommand.ExecuteAsync(null);
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _softwareInventory))
+            StatusMessage = _softwareInventory.StatusText;
     }
 
     [RelayCommand]
