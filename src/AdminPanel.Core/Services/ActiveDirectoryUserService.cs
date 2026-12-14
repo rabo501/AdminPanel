@@ -97,7 +97,8 @@ public sealed class ActiveDirectoryUserService
         string? templateIdentity,
         bool copyGroups,
         CancellationToken cancellationToken = default)
-    {        OperationModeGuard.EnsureWriteAllowed(_configuration, "Tworzenie użytkownika AD");
+    {
+        OperationModeGuard.EnsureWriteAllowed(_configuration, "Tworzenie użytkownika AD");
 
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         var cleanSam = InputValidation.ValidateSamAccountName(samAccountName, nameof(samAccountName));
@@ -206,7 +207,8 @@ public sealed class ActiveDirectoryUserService
         string? targetOu = null,
         SecureString? newPassword = null,
         CancellationToken cancellationToken = default)
-    {        OperationModeGuard.EnsureWriteAllowed(_configuration, "Modyfikacja konta użytkownika AD");
+    {
+        OperationModeGuard.EnsureWriteAllowed(_configuration, "Modyfikacja konta użytkownika AD");
 
         var cleanSam = InputValidation.ValidateSamAccountName(samAccountName, nameof(samAccountName));
 
@@ -322,7 +324,8 @@ public sealed class ActiveDirectoryUserService
         string samAccountName,
         IReadOnlyDictionary<string, string?> payload,
         CancellationToken cancellationToken = default)
-    {        OperationModeGuard.EnsureWriteAllowed(_configuration, "Zaawansowana modyfikacja konta AD");
+    {
+        OperationModeGuard.EnsureWriteAllowed(_configuration, "Zaawansowana modyfikacja konta AD");
 
         var cleanSam = InputValidation.ValidateSamAccountName(samAccountName, nameof(samAccountName));
         var allowed = new HashSet<string>(StringComparer.Ordinal)
@@ -424,7 +427,8 @@ public sealed class ActiveDirectoryUserService
     public async Task<AdUserOffboardingResult> OffboardUserAsync(
         AdUserOffboardingRequest request,
         CancellationToken cancellationToken = default)
-    {        OperationModeGuard.EnsureWriteAllowed(_configuration, "Offboarding użytkownika AD");
+    {
+        OperationModeGuard.EnsureWriteAllowed(_configuration, "Offboarding użytkownika AD");
 
         ArgumentNullException.ThrowIfNull(request);
         var cleanSam = InputValidation.ValidateSamAccountName(request.SamAccountName, nameof(request));
@@ -546,7 +550,8 @@ public sealed class ActiveDirectoryUserService
         string groupDistinguishedName,
         IReadOnlyCollection<string> memberDistinguishedNames,
         CancellationToken cancellationToken = default)
-    {        OperationModeGuard.EnsureWriteAllowed(_configuration, "Usuwanie członków grupy AD");
+    {
+        OperationModeGuard.EnsureWriteAllowed(_configuration, "Usuwanie członków grupy AD");
 
         var groupDn = InputValidation.ValidateSingleLineText(groupDistinguishedName, 2048, nameof(groupDistinguishedName));
         if (string.IsNullOrWhiteSpace(groupDn))
