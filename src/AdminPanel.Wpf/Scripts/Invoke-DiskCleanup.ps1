@@ -13,6 +13,7 @@ $ProgressPreference = 'SilentlyContinue'
 
 $work = {
     param($Action, $SelectedCategories, $DriverName)
+    $SelectedCategories = @(([string]$SelectedCategories) -split ',' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
 
     $systemDrive = $env:SystemDrive
     if ([string]::IsNullOrWhiteSpace($systemDrive)) { $systemDrive = 'C:' }
@@ -163,10 +164,11 @@ $work = {
 }
 
 try {
+    $categoryArgument = [string]::Join(',', @($Categories))
     if ($ComputerName -eq '.' -or $ComputerName -eq 'localhost' -or $ComputerName -eq $env:COMPUTERNAME) {
-        $result = & $work $Mode $Categories $PublishedName
+        $result = & $work $Mode $categoryArgument $PublishedName
     } else {
-        $result = Invoke-Command -ComputerName $ComputerName -ScriptBlock $work -ArgumentList $Mode, (,$Categories), $PublishedName -ErrorAction Stop
+        $result = Invoke-Command -ComputerName $ComputerName -ScriptBlock $work -ArgumentList $Mode, $categoryArgument, $PublishedName -ErrorAction Stop
     }
     $result | ConvertTo-Json -Depth 7 -Compress
 } catch {
