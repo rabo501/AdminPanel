@@ -22,9 +22,11 @@ public sealed class DomainControllerHealthItem
     public string ReplicationStatus { get; set; } = string.Empty;
     public string TimeStatus { get; set; } = string.Empty;
     public string CoreServicesStatus { get; set; } = string.Empty;
+    public string DnsStatus { get; set; } = string.Empty;
+    public string WinRmStatus { get; set; } = string.Empty;
     public string Details { get; set; } = string.Empty;
     public bool HasWarning => ReplicationStatus != "OK" || TimeStatus.Contains("Brak", StringComparison.OrdinalIgnoreCase) ||
-        TimeStatus.Contains("Błąd", StringComparison.OrdinalIgnoreCase) || CoreServicesStatus != "Wszystkie działają";
+        TimeStatus.Contains("Błąd", StringComparison.OrdinalIgnoreCase) || CoreServicesStatus != "Wszystkie działają" || DnsStatus != "OK" || WinRmStatus != "Dostępny";
 }
 
 public partial class InfrastructureHealthViewModel : ObservableObject

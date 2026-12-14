@@ -17,6 +17,8 @@
     <DataGridTextColumn Header="Lokalizacja AD" Binding="{Binding Site}" Width="*"/>
     <DataGridCheckBoxColumn Header="Global Catalog" Binding="{Binding IsGlobalCatalog}" Width="100"/>
     <DataGridTextColumn Header="Replikacja" Binding="{Binding ReplicationStatus}" Width="*"/>
+    <DataGridTextColumn Header="DNS" Binding="{Binding DnsStatus}" Width="85"/>
+    <DataGridTextColumn Header="WinRM" Binding="{Binding WinRmStatus}" Width="90"/>
     <DataGridTextColumn Header="Synchronizacja czasu" Binding="{Binding TimeStatus}" Width="*"/>
     <DataGridTextColumn Header="Usługi krytyczne" Binding="{Binding CoreServicesStatus}" Width="1.5*"/>
     <DataGridTextColumn Header="Szczegóły" Binding="{Binding Details}" Width="2*"/>

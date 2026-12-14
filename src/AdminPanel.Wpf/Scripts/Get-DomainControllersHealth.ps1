@@ -64,6 +64,14 @@ try {
         }
         $svcStatus = if ($svcIssues.Count -eq 0) { 'Wszystkie działają' } else { $svcIssues -join ', ' }
 
+        $dnsStatus = 'Nieznany'
+        try { Resolve-DnsName -Name $hostName -Type A -ErrorAction Stop | Out-Null; $dnsStatus = 'OK' }
+        catch { $dnsStatus = 'Błąd DNS' }
+
+        $winRmStatus = 'Nieznany'
+        try { Test-WSMan -ComputerName $hostName -ErrorAction Stop | Out-Null; $winRmStatus = 'Dostępny' }
+        catch { $winRmStatus = 'Niedostępny' }
+
         $timeStatus = 'Nieznany'
         try {
             $w32 = (& w32tm.exe /stripchart /computer:$hostName /samples:1 /dataonly 2>&1 | Out-String)
@@ -90,6 +98,8 @@ try {
             ReplicationStatus = $replStatus
             TimeStatus = $timeStatus
             CoreServicesStatus = $svcStatus
+            DnsStatus = $dnsStatus
+            WinRmStatus = $winRmStatus
             Details = $replDetails
         }
     }
