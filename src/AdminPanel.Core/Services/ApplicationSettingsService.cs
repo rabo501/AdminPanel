@@ -63,6 +63,7 @@ public sealed class ApplicationSettingsService
             CertificateExpiryDays,
             InactiveAccountDays,
             RemoteDesktopClientPath,
+            ReadOnlyMode,
             cancellationToken);
 
     public async Task SaveAsync(
