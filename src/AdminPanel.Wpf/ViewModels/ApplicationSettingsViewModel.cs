@@ -21,6 +21,8 @@ public partial class ApplicationSettingsViewModel : ObservableObject
     [ObservableProperty] private string statusText = "Ustawienia są przechowywane lokalnie w bazie AdminPanel.";
     [ObservableProperty] private bool isBusy;
 
+    public bool IsReadOnlyModeActive => _settings.ReadOnlyMode;
+
     public ApplicationSettingsViewModel(ApplicationSettingsService settings)
     {
         _settings = settings;
@@ -81,6 +83,7 @@ public partial class ApplicationSettingsViewModel : ObservableObject
                 RemoteDesktopClientPath,
                 ReadOnlyMode);
 
+            OnPropertyChanged(nameof(IsReadOnlyModeActive));
             StatusText = ReadOnlyMode
                 ? "Ustawienia zapisano. Tryb Tylko do odczytu jest aktywny — operacje modyfikujące zostały zablokowane."
                 : "Ustawienia zapisano w bazie. Nowe limity równoległości, progi alertów, OU i narzędzia obowiązują od razu.";
