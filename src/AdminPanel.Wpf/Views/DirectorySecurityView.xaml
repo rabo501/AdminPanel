@@ -3,10 +3,10 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
  <Grid>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <DockPanel Grid.Row="0" Margin="0,0,0,12">
+  <StackPanel Grid.Row="0" Margin="0,0,0,16">
    <StackPanel><TextBlock Text="{Binding DomainName}" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="{Binding DomainController}" Foreground="#64748B" FontSize="11"/></StackPanel>
-   <Button DockPanel.Dock="Right" Content="Uruchom audyt" Command="{Binding RunAuditCommand}" Padding="16,8"/>
-  </DockPanel>
+   <Button Content="Uruchom audyt" Command="{Binding RunAuditCommand}" Padding="16,8"/>
+  </StackPanel>
   <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,12">
    <Border Background="#FEE2E2" CornerRadius="6" Padding="12" Margin="0,0,8,0"><StackPanel><TextBlock Text="KRYTYCZNE"/><TextBlock Text="{Binding CriticalCount}" FontSize="24" FontWeight="Bold"/></StackPanel></Border>
    <Border Background="#FFEDD5" CornerRadius="6" Padding="12" Margin="0,0,8,0"><StackPanel><TextBlock Text="WYSOKIE"/><TextBlock Text="{Binding HighCount}" FontSize="24" FontWeight="Bold"/></StackPanel></Border>
