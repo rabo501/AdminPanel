@@ -257,6 +257,9 @@ public partial class AdUsersViewModel : ObservableObject
             ? Users.FirstOrDefault()
             : Users.FirstOrDefault(x => x.SamAccountName.Equals(selectedSam, StringComparison.OrdinalIgnoreCase))
                 ?? Users.FirstOrDefault();
+        CompareWithUser = Users.FirstOrDefault(x =>
+            !string.Equals(x.SamAccountName, SelectedUser?.SamAccountName, StringComparison.OrdinalIgnoreCase));
+        ComparisonText = "Wybierz drugie konto i kliknij „Porównaj konta”.";
 
         _hasLoaded = true;
         StatusText = $"Pobrano {UserCount} kont użytkowników i {OrganizationalUnits.Count} jednostek OU.";
