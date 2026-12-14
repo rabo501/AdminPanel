@@ -14,8 +14,8 @@
    </Grid>
   </Border>
   <UniformGrid Grid.Row="1" Columns="2" Margin="0,0,0,8">
-   <Border Background="#FEF2F2" Padding="10" CornerRadius="6" Margin="0,0,6,0"><TextBlock Text="{Binding ErrorCount, StringFormat=Błędy i krytyczne: {0}}" Foreground="#991B1B" FontWeight="SemiBold"/></Border>
-   <Border Background="#FFFBEB" Padding="10" CornerRadius="6"><TextBlock Text="{Binding WarningCount, StringFormat=Ostrzeżenia: {0}}" Foreground="#92400E" FontWeight="SemiBold"/></Border>
+   <Border Background="#FEF2F2" Padding="10" CornerRadius="6" Margin="0,0,6,0"><TextBlock Text="{Binding ErrorCount, StringFormat='{}Błędy i krytyczne: {0}'}" Foreground="#991B1B" FontWeight="SemiBold"/></Border>
+   <Border Background="#FFFBEB" Padding="10" CornerRadius="6"><TextBlock Text="{Binding WarningCount, StringFormat='{}Ostrzeżenia: {0}'}" Foreground="#92400E" FontWeight="SemiBold"/></Border>
   </UniformGrid>
   <DataGrid Grid.Row="2" ItemsSource="{Binding Entries}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowHeaderWidth="0" EnableRowVirtualization="True">
    <DataGrid.Columns>
