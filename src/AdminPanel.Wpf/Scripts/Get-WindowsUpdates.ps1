@@ -18,7 +18,7 @@ $sessionOption = New-PSSessionOption -OpenTimeout 15000 -OperationTimeout 120000
 $remoteResults = @()
 try {
     $remoteResults = @(
-        Invoke-Command -ComputerName $targets -ThrottleLimit $ThrottleLimit -SessionOption $sessionOption -ErrorAction Stop -ScriptBlock {
+        Invoke-Command -ComputerName $targets -ThrottleLimit $ThrottleLimit -SessionOption $sessionOption -ErrorAction SilentlyContinue -ScriptBlock {
             $ErrorActionPreference = 'Stop'
             try {
                 # WUA COM musi być uruchomiony lokalnie na komputerze docelowym.
@@ -78,7 +78,7 @@ try {
     )
 
     $byName = @{}
-    foreach ($item in $remoteResults) { $byName[[string]$item.PSComputerName] = $item }
+    foreach ($item in $remoteResults) {\n        if (-not [string]::IsNullOrWhiteSpace([string]$item.PSComputerName)) { $byName[[string]$item.PSComputerName] = $item }\n        if (-not [string]::IsNullOrWhiteSpace([string]$item.ComputerName)) { $byName[[string]$item.ComputerName] = $item }\n    }
 
     $results = @(
         foreach ($target in $targets) {
