@@ -122,6 +122,8 @@ public sealed class WorkstationActionService
         string targetId = "",
         CancellationToken cancellationToken = default)
     {
+        if (_settings.ReadOnlyMode && action is not ("TestConnectivity" or "GetGpResult"))
+            throw new InvalidOperationException($"Tryb „Tylko do odczytu” blokuje zdalną akcję „{action}”.");
         var host = ValidateHost(computerName);
         var (cleanReason, cleanTarget) = ValidateActionInputs(action, reason, targetId);
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Invoke-WorkstationAction.ps1");
