@@ -59,6 +59,7 @@
         <Grid Grid.Column="1" Margin="14,14,14,12">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
@@ -73,7 +74,23 @@
                 </Border>
             </DockPanel>
 
-            <ContentControl Grid.Row="1" Content="{Binding CurrentView}"/>
+            <Border Grid.Row="1" Margin="0,0,0,10" Padding="10,7" CornerRadius="6"
+                    Background="#FFF7ED" BorderBrush="#FDBA74" BorderThickness="1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsReadOnlyMode}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="TRYB TYLKO DO ODCZYTU — operacje modyfikujące i destrukcyjne są zablokowane."
+                           Foreground="#9A3412" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            </Border>
+
+            <ContentControl Grid.Row="2" Content="{Binding CurrentView}"/>
 
             <Border Grid.Row="2" Margin="0,8,0,0" Padding="0,7,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
                 <DockPanel>
