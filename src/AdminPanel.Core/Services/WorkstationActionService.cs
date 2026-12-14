@@ -214,6 +214,8 @@ public sealed class WorkstationActionService
 
     public async Task<string> SendWakeOnLanAsync(string computerName, string? knownMacAddresses = null, CancellationToken cancellationToken = default)
     {
+        if (_settings.ReadOnlyMode)
+            throw new InvalidOperationException("Tryb „Tylko do odczytu” blokuje Wake-on-LAN.");
         var host = ValidateHost(computerName);
         var macSource = string.IsNullOrWhiteSpace(knownMacAddresses)
             ? await _cache.GetMacAddressesAsync(host, cancellationToken)
