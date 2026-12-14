@@ -102,38 +102,34 @@ public sealed class ActiveDirectoryService
         var validatedOu = action == "Move"
             ? InputValidation.ValidateDistinguishedName(targetOu, nameof(targetOu), requireOuPrefix: true)
             : InputValidation.ValidateOptionalDistinguishedName(targetOu, nameof(targetOu), requireOuPrefix: true);
-
-        var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Set-ADComputerManagement.ps1");
-        var args = new List<string> { "-Action", action, "-Identity", identity };
-        if (!string.IsNullOrWhiteSpace(validatedOu))
-        {
-            args.Add("-TargetOu");
-            args.Add(validatedOu);
-        }
-
         var dc = InputValidation.ValidateOptionalDomainController(_configuration["ActiveDirectory:DomainController"], "DomainController");
-        if (!string.IsNullOrWhiteSpace(dc))
-        {
-            args.Add("-DomainController");
-            args.Add(dc);
-        }
+        var searchBase = InputValidation.ValidateOptionalDistinguishedName(_configuration["ActiveDirectory:SearchBase"], "SearchBase");
 
         try
         {
-            var result = await _powerShell.RunScriptFileAsync(scriptPath, args, cancellationToken);
-            if (!result.Success)
+            string message;
+            if (OperatingSystem.IsWindows())
             {
-                var err = string.IsNullOrWhiteSpace(result.StandardError)
-                    ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
-                    : result.StandardError.Trim();
-                throw new InvalidOperationException(err);
+                message = await LdapDirectoryReader.ExecuteComputerActionAsync(
+                    action, identity, validatedOu, dc, searchBase, cancellationToken);
+            }
+            else
+            {
+                var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Set-ADComputerManagement.ps1");
+                var args = new List<string> { "-Action", action, "-Identity", identity };
+                if (!string.IsNullOrWhiteSpace(validatedOu)) { args.Add("-TargetOu"); args.Add(validatedOu); }
+                if (!string.IsNullOrWhiteSpace(dc)) { args.Add("-DomainController"); args.Add(dc); }
+                var result = await _powerShell.RunScriptFileAsync(scriptPath, args, cancellationToken);
+                if (!result.Success)
+                    throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.StandardError)
+                        ? $"PowerShell zakończył działanie kodem {result.ExitCode}." : result.StandardError.Trim());
+                var parsed = JsonSerializer.Deserialize<AdComputerActionResponse>(result.StandardOutput, AdminPanelJson.Options)
+                    ?? throw new InvalidOperationException("Nie udało się potwierdzić operacji AD.");
+                message = parsed.Message;
             }
 
-            var parsed = JsonSerializer.Deserialize<AdComputerActionResponse>(result.StandardOutput, AdminPanelJson.Options)
-                ?? throw new InvalidOperationException("Nie udało się potwierdzić operacji AD.");
-
-            await _audit.WriteAsync($"AD Komputer – {action}", identity, "Sukces", parsed.Message, CancellationToken.None);
-            return parsed.Message;
+            await _audit.WriteAsync($"AD Komputer – {action}", identity, "Sukces", message, CancellationToken.None);
+            return message;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
