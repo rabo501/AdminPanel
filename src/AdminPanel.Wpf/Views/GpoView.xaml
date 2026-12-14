@@ -13,7 +13,7 @@
                 <Button Content="Odśwież GPO" Command="{Binding RefreshCommand}" Padding="14,8" Background="#1D4ED8" Foreground="White"/>
             </WrapPanel>
         </StackPanel>
-        <DockPanel Grid.Row="1" Margin="0,0,0,8">
+        <DockPanel Grid.Row="1" Margin="0,0,0,8" LastChildFill="False">
             <TextBlock Text="{Binding DomainText}" Foreground="#475569" VerticalAlignment="Center"/>
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <TextBlock Text="Zasady: " Foreground="#64748B"/><TextBlock Text="{Binding GpoCount}" FontWeight="Bold" Margin="0,0,14,0"/>
