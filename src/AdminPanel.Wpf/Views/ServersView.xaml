@@ -24,8 +24,8 @@
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="0,0,0,10">
-            <StackPanel LastChildFill="False">
-                <WrapPanel VerticalAlignment="Center">
+            <StackPanel>
+                <WrapPanel>
                     <Button Content="Zaznacz aktywne" Command="{Binding SelectAllCommand}" Padding="9,5" Margin="0,0,6,0" Background="#475569"/>
                     <Button Content="Wyczyść" Command="{Binding ClearSelectionCommand}" Padding="9,5" Margin="0,0,12,0" Background="#64748B"/>
                     <Button Content="Połącz RDP" Command="{Binding LaunchRdpCommand}" Padding="9,5" Margin="0,0,6,0" Background="#0F766E"/>
@@ -34,10 +34,9 @@
                     <Button Content="Post-Check usług" Command="{Binding RunPostCheckCommand}" Padding="9,5" Margin="0,0,6,0" Background="#15803D"/>
                     <Button Content="Bezpieczny restart" Command="{Binding SafeRestartServerCommand}" Padding="10,5" Background="#C2410C"/>
                 </WrapPanel>
-
                 <WrapPanel Margin="0,6,0,0">
                     <Border Background="White" CornerRadius="6" Padding="10,5" Margin="6,0,0,0">
-                        <StackPanel><TextBlock Text="SERWERY" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ServerCount}" FontSize="15" FontWeight="Bold"/></WrapPanel>
+                        <StackPanel><TextBlock Text="SERWERY" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ServerCount}" FontSize="15" FontWeight="Bold"/></StackPanel>
                     </Border>
                     <Border Background="White" CornerRadius="6" Padding="10,5" Margin="6,0,0,0">
                         <StackPanel><TextBlock Text="ONLINE" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding OnlineCount}" FontSize="15" FontWeight="Bold" Foreground="#15803D"/></StackPanel>
@@ -51,7 +50,7 @@
                     <Border Background="White" CornerRadius="6" Padding="10,5" Margin="6,0,0,0">
                         <StackPanel><TextBlock Text="CERTYFIKATY" FontSize="9" Foreground="#64748B"/><TextBlock Text="{Binding ExpiringCertsTotal}" FontSize="15" FontWeight="Bold" Foreground="#7C3AED"/></StackPanel>
                     </Border>
-                </StackPanel>
+                </WrapPanel>
             </StackPanel>
         </Grid>
 
