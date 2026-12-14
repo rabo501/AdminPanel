@@ -48,82 +48,73 @@ public sealed class ServerManagementService
         if (names.Length == 0)
             return [];
 
-        foreach (var n in names)
-            InputValidation.ValidateComputerName(n, nameof(serverNames));
+        foreach (var name in names)
+            InputValidation.ValidateComputerName(name, nameof(serverNames));
 
-        var maxConcurrency = _settings.MaxConcurrentTasks;
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var maxConcurrency = Math.Clamp(_settings.MaxConcurrentTasks, 1, 32);
         var diskWarn = _settings.DiskWarningThresholdPercent;
         var certDays = _settings.CertificateExpiryDays;
         var scriptPath = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-ServerHealth.ps1");
+        if (!File.Exists(scriptPath))
+            throw new FileNotFoundException("Nie znaleziono skryptu diagnostyki serwerów.", scriptPath);
 
-        using var semaphore = new SemaphoreSlim(maxConcurrency, maxConcurrency);
-        var active = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
-        var completed = 0;
+        progress?.Report(new ServerScanProgress(
+            0, names.Length, string.Join(", ", names), "Uruchamianie diagnostyki wsadowej",
+            Math.Min(names.Length, maxConcurrency), maxConcurrency));
 
-        var tasks = names.Select(async name =>
+        var arguments = new List<string> { "-ComputerNames" };
+        arguments.AddRange(names);
+        arguments.AddRange([
+            "-DiskWarningPercent", diskWarn.ToString(CultureInfo.InvariantCulture),
+            "-CertExpiryDays", certDays.ToString(CultureInfo.InvariantCulture),
+            "-ThrottleLimit", maxConcurrency.ToString(CultureInfo.InvariantCulture)
+        ]);
+
+        var processResult = await _powerShell.RunScriptFileAsync(scriptPath, arguments, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!processResult.Success)
         {
-            await semaphore.WaitAsync(cancellationToken);
-            active.TryAdd(name, 0);
-            progress?.Report(new ServerScanProgress(Volatile.Read(ref completed), names.Length, name, "Skanowanie", active.Count, maxConcurrency));
-            try
-            {
-                var result = await _powerShell.RunScriptFileAsync(
-                    scriptPath,
-                    [
-                        "-ComputerName", name,
-                        "-DiskWarningPercent", diskWarn.ToString(CultureInfo.InvariantCulture),
-                        "-CertExpiryDays", certDays.ToString(CultureInfo.InvariantCulture)
-                    ],
-                    cancellationToken);
+            var detail = string.IsNullOrWhiteSpace(processResult.StandardError)
+                ? $"PowerShell zakończył działanie kodem {processResult.ExitCode}."
+                : processResult.StandardError.Trim();
+            throw new InvalidOperationException($"Wsadowa diagnostyka serwerów nie powiodła się: {detail}");
+        }
 
-                ServerHealthSnapshot item;
-                if (!result.Success || string.IsNullOrWhiteSpace(result.StandardOutput))
-                {
-                    item = new ServerHealthSnapshot
-                    {
-                        ComputerName = name,
-                        Status = "Błąd",
-                        ErrorMessage = string.IsNullOrWhiteSpace(result.StandardError)
-                            ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
-                            : result.StandardError.Trim(),
-                        ScannedAtLocal = DateTime.Now
-                    };
-                }
-                else
-                {
-                    item = JsonSerializer.Deserialize<ServerHealthSnapshot>(result.StandardOutput, AdminPanelJson.Options)
-                        ?? new ServerHealthSnapshot { ComputerName = name, Status = "Błąd", ErrorMessage = "Nieprawidłowy JSON odpowiedzi." };
-                    item.ScannedAtLocal = DateTime.Now;
-                    foreach (var d in item.Disks)
-                        d.IsLow = d.FreePercent < diskWarn;
-                }
+        var parsed = JsonSerializer.Deserialize<List<ServerHealthSnapshot>>(
+            processResult.StandardOutput, AdminPanelJson.Options) ?? [];
+        var byName = parsed
+            .Where(x => !string.IsNullOrWhiteSpace(x.ComputerName))
+            .GroupBy(x => x.ComputerName, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase);
 
-                return item;
-            }
-            catch (OperationCanceledException)
+        var results = new List<ServerHealthSnapshot>(names.Length);
+        for (var index = 0; index < names.Length; index++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var name = names[index];
+            if (!byName.TryGetValue(name, out var item))
             {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                return new ServerHealthSnapshot
+                item = new ServerHealthSnapshot
                 {
                     ComputerName = name,
-                    Status = "Błąd",
-                    ErrorMessage = ex.Message,
-                    ScannedAtLocal = DateTime.Now
+                    Status = "Niedostępny",
+                    ErrorMessage = "Serwer nie zwrócił wyniku diagnostyki."
                 };
             }
-            finally
-            {
-                active.TryRemove(name, out _);
-                var done = Interlocked.Increment(ref completed);
-                progress?.Report(new ServerScanProgress(done, names.Length, name, "Zakończono", active.Count, maxConcurrency));
-                semaphore.Release();
-            }
-        }).ToArray();
 
-        var results = await Task.WhenAll(tasks);
+            item.ComputerName = name;
+            item.ScannedAtLocal = DateTime.Now;
+            foreach (var disk in item.Disks)
+                disk.IsLow = disk.FreePercent < diskWarn;
+
+            results.Add(item);
+            progress?.Report(new ServerScanProgress(
+                index + 1, names.Length, name, "Zakończono", 0, maxConcurrency));
+        }
+
         try { await _cache.SaveServersBatchAsync(results, CancellationToken.None); } catch { }
         var online = results.Count(x => x.Status == "Online");
         var stoppedSvc = results.Sum(x => x.StoppedAutoServices.Count);
@@ -132,7 +123,7 @@ public sealed class ServerManagementService
             "Kontrola stanu serwerów",
             string.Join(", ", names),
             "Zakończono",
-            $"Serwery: {results.Length}; online: {online}; zatrzymane usługi Auto: {stoppedSvc}.",
+            $"Serwery: {results.Count}; online: {online}; zatrzymane usługi Auto: {stoppedSvc}; jeden proces PowerShell; limit WinRM: {maxConcurrency}.",
             CancellationToken.None);
 
         return results;
