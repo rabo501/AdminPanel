@@ -1,21 +1,22 @@
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Text;
 using System.Windows.Data;
+using AdminPanel.Collections;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Microsoft.Win32;
 
 namespace AdminPanel.ViewModels;
 
 public partial class AuditLogViewModel : ObservableObject
 {
     private readonly AuditLogService _auditLogService;
+    private readonly IDialogService _dialogs;
+    private CancellationTokenSource? _searchDebounceCts;
 
-    public ObservableCollection<AuditEntry> Entries { get; } = [];
+    public RangeObservableCollection<AuditEntry> Entries { get; } = [];
     public ICollectionView FilteredEntries { get; }
 
     public IReadOnlyList<string> StatusFilters { get; } = ["Wszystkie", "Sukces", "Błąd", "Ostrzeżenie", "Zakończono", "Informacja"];
@@ -25,14 +26,34 @@ public partial class AuditLogViewModel : ObservableObject
     [ObservableProperty] private string statusMessage = "Historia operacji.";
     [ObservableProperty] private bool isBusy;
 
-    public AuditLogViewModel(AuditLogService auditLogService)
+    public AuditLogViewModel(AuditLogService auditLogService, IDialogService dialogs)
     {
         _auditLogService = auditLogService;
+        _dialogs = dialogs;
         FilteredEntries = CollectionViewSource.GetDefaultView(Entries);
         FilteredEntries.Filter = FilterEntry;
     }
 
-    partial void OnSearchTextChanged(string value) => FilteredEntries.Refresh();
+    partial void OnSearchTextChanged(string value)
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _searchDebounceCts = cts;
+        _ = DebounceFilterAsync(cts.Token);
+    }
+
+    private async Task DebounceFilterAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(200, cancellationToken);
+            FilteredEntries.Refresh();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
     partial void OnSelectedStatusFilterChanged(string value) => FilteredEntries.Refresh();
 
     private bool FilterEntry(object item)
@@ -63,9 +84,7 @@ public partial class AuditLogViewModel : ObservableObject
         try
         {
             var entries = await _auditLogService.GetRecentAsync(cancellationToken: cancellationToken);
-            Entries.Clear();
-            foreach (var entry in entries)
-                Entries.Add(entry);
+            Entries.ReplaceAll(entries);
             FilteredEntries.Refresh();
             StatusMessage = $"Liczba wpisów w rejestrze: {Entries.Count}. Czasy prezentowane są w UTC.";
         }
@@ -92,23 +111,20 @@ public partial class AuditLogViewModel : ObservableObject
             return;
         }
 
-        var dialog = new SaveFileDialog
-        {
-            Title = "Eksportuj historię audytu",
-            Filter = "Plik CSV (*.csv)|*.csv",
-            DefaultExt = ".csv",
-            AddExtension = true,
-            FileName = $"AdminPanel_Audyt_{DateTime.Now:yyyyMMdd_HHmm}.csv"
-        };
+        var filePath = _dialogs.ShowSaveFileDialog(
+            "Eksportuj historię audytu",
+            "Plik CSV (*.csv)|*.csv",
+            ".csv",
+            $"AdminPanel_Audyt_{DateTime.Now:yyyyMMdd_HHmm}.csv");
 
-        if (dialog.ShowDialog() != true)
+        if (string.IsNullOrWhiteSpace(filePath))
             return;
 
         try
         {
             var csv = AuditLogService.BuildCsv(rows);
-            await File.WriteAllTextAsync(dialog.FileName, csv, new UTF8Encoding(true));
-            StatusMessage = $"Wyeksportowano {rows.Length} wpisów do {dialog.FileName}.";
+            await File.WriteAllTextAsync(filePath, csv, new UTF8Encoding(true));
+            StatusMessage = $"Wyeksportowano {rows.Length} wpisów do {filePath}.";
         }
         catch (Exception ex)
         {

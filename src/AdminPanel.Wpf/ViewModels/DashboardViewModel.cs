@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using AdminPanel.Collections;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -10,12 +10,13 @@ public partial class DashboardViewModel : ObservableObject
 {
     private readonly DashboardService _dashboardService;
     private readonly TaskQueueService _taskQueue;
+    private readonly IDialogService _dialogs;
 
-    public ObservableCollection<AuditEntry> RecentOperations { get; } = [];
-    public ObservableCollection<ExpiryAlertItem> ExpiryAlerts { get; } = [];
-    public ObservableCollection<WorkstationInventory> RebootPendingList { get; } = [];
-    public ObservableCollection<WindowsUpdateScanResult> ComputersRequiringUpdates { get; } = [];
-    public ObservableCollection<UpcomingMaintenanceWindow> UpcomingWindows { get; } = [];
+    public RangeObservableCollection<AuditEntry> RecentOperations { get; } = [];
+    public RangeObservableCollection<ExpiryAlertItem> ExpiryAlerts { get; } = [];
+    public RangeObservableCollection<WorkstationInventory> RebootPendingList { get; } = [];
+    public RangeObservableCollection<WindowsUpdateScanResult> ComputersRequiringUpdates { get; } = [];
+    public RangeObservableCollection<UpcomingMaintenanceWindow> UpcomingWindows { get; } = [];
 
     private DashboardSnapshot? _lastSnapshot;
 
@@ -41,10 +42,11 @@ public partial class DashboardViewModel : ObservableObject
     [ObservableProperty] private int scanProgress;
     [ObservableProperty] private string scanProgressText = string.Empty;
 
-    public DashboardViewModel(DashboardService dashboardService, TaskQueueService taskQueue)
+    public DashboardViewModel(DashboardService dashboardService, TaskQueueService taskQueue, IDialogService dialogs)
     {
         _dashboardService = dashboardService;
         _taskQueue = taskQueue;
+        _dialogs = dialogs;
     }
 
     public async Task LoadCachedAsync(CancellationToken cancellationToken = default)
@@ -144,31 +146,17 @@ public partial class DashboardViewModel : ObservableObject
         ExpiredPasswordsCount = snapshot.ExpiredPasswordsCount;
         ExpiringCertificatesCount = snapshot.ExpiringCertificatesCount;
         TotalExpiryAlertsCount = snapshot.ExpiringAccountsCount + snapshot.ExpiringCertificatesCount;
-        ExpiryAlerts.Clear();
-        if (snapshot.ExpiryAlerts is not null)
-        {
-            foreach (var alert in snapshot.ExpiryAlerts)
-                ExpiryAlerts.Add(alert);
-        }
+        ExpiryAlerts.ReplaceAll(snapshot.ExpiryAlerts ?? []);
 
-        ComputersRequiringUpdates.Clear();
-        foreach (var item in (snapshot.Updates ?? Array.Empty<WindowsUpdateScanResult>())
-                     .Where(x => x.Status == "Online" && x.UpdateCount > 0)
-                     .OrderByDescending(x => x.UpdateCount)
-                     .ThenBy(x => x.ComputerName, StringComparer.OrdinalIgnoreCase))
-            ComputersRequiringUpdates.Add(item);
+        ComputersRequiringUpdates.ReplaceAll(
+            (snapshot.Updates ?? Array.Empty<WindowsUpdateScanResult>())
+                .Where(x => x.Status == "Online" && x.UpdateCount > 0)
+                .OrderByDescending(x => x.UpdateCount)
+                .ThenBy(x => x.ComputerName, StringComparer.OrdinalIgnoreCase));
 
-        RebootPendingList.Clear();
-        foreach (var item in snapshot.Inventory.Where(x => x.Status == "Online" && x.RebootPending))
-            RebootPendingList.Add(item);
-
-        UpcomingWindows.Clear();
-        foreach (var window in snapshot.UpcomingWindows)
-            UpcomingWindows.Add(window);
-
-        RecentOperations.Clear();
-        foreach (var entry in snapshot.RecentOperations)
-            RecentOperations.Add(entry);
+        RebootPendingList.ReplaceAll(snapshot.Inventory.Where(x => x.Status == "Online" && x.RebootPending));
+        UpcomingWindows.ReplaceAll(snapshot.UpcomingWindows);
+        RecentOperations.ReplaceAll(snapshot.RecentOperations);
 
         RefreshedAtText = $"Ostatnia aktualizacja danych: {snapshot.RefreshedAt:yyyy-MM-dd HH:mm:ss}";
     }
@@ -182,15 +170,12 @@ public partial class DashboardViewModel : ObservableObject
             return;
         }
 
-        var dialog = new Microsoft.Win32.SaveFileDialog
-        {
-            Title = "Zapisz raport stanu infrastruktury",
-            Filter = "Raport CSV (*.csv)|*.csv",
-            FileName = $"AdminPanel_Raport_{DateTime.Now:yyyyMMdd_HHmm}.csv",
-            DefaultExt = ".csv",
-            AddExtension = true
-        };
-        if (dialog.ShowDialog() != true) return;
+        var filePath = _dialogs.ShowSaveFileDialog(
+            "Zapisz raport stanu infrastruktury",
+            "Raport CSV (*.csv)|*.csv",
+            ".csv",
+            $"AdminPanel_Raport_{DateTime.Now:yyyyMMdd_HHmm}.csv");
+        if (string.IsNullOrWhiteSpace(filePath)) return;
 
         static string Csv(string? value) => InputValidation.CsvEscape(value);
 
@@ -221,9 +206,9 @@ public partial class DashboardViewModel : ObservableObject
 
         try
         {
-            await System.IO.File.WriteAllTextAsync(dialog.FileName, "\uFEFF" + string.Join(Environment.NewLine, lines),
+            await System.IO.File.WriteAllTextAsync(filePath, "\uFEFF" + string.Join(Environment.NewLine, lines),
                 System.Text.Encoding.UTF8);
-            StatusText = $"Raport zapisano: {dialog.FileName}";
+            StatusText = $"Raport zapisano: {filePath}";
         }
         catch (Exception ex)
         {

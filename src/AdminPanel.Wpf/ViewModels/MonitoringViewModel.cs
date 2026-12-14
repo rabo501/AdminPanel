@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using AdminPanel.Collections;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -11,7 +11,7 @@ public partial class MonitoringViewModel : ObservableObject
     private readonly ActiveDirectoryService _directory;
     private readonly WorkstationMonitoringService _monitoring;
     private readonly TaskQueueService _queue;
-    public ObservableCollection<WorkstationMonitoringResult> Results { get; } = [];
+    public RangeObservableCollection<WorkstationMonitoringResult> Results { get; } = [];
 
     [ObservableProperty] private bool includeServers;
     [ObservableProperty] private bool isBusy;
@@ -55,9 +55,7 @@ public partial class MonitoringViewModel : ObservableObject
                     await _queue.UpdateProgressAsync(taskId, 100, "Zakończono odczyt monitoringu.");
                 });
             SelectedResult = null;
-            Results.Clear();
-            foreach (var item in result.OrderByDescending(x => x.HasWarning).ThenBy(x => x.ComputerName))
-                Results.Add(item);
+            Results.ReplaceAll(result.OrderByDescending(x => x.HasWarning).ThenBy(x => x.ComputerName));
             TotalCount = Results.Count;
             OnlineCount = Results.Count(x => x.Success);
             WarningCount = Results.Count(x => x.HasWarning);

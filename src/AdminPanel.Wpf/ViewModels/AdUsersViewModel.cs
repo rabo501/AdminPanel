@@ -1,8 +1,7 @@
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Security;
-using System.Windows;
 using System.Windows.Data;
+using AdminPanel.Collections;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -16,12 +15,14 @@ public partial class AdUsersViewModel : ObservableObject
     private readonly UserTemplateService _templateService;
     private readonly HostInventoryCacheService _hostCache;
     private readonly ApplicationSettingsService _settings;
+    private readonly IDialogService _dialogs;
+    private CancellationTokenSource? _searchDebounceCts;
     private bool _hasLoaded;
 
-    public ObservableCollection<AdUser> Users { get; } = [];
-    public ObservableCollection<AdOrganizationalUnit> OrganizationalUnits { get; } = [];
-    public ObservableCollection<AdGroup> GroupSearchResults { get; } = [];
-    public ObservableCollection<UserTemplate> UserTemplates { get; } = [];
+    public RangeObservableCollection<AdUser> Users { get; } = [];
+    public RangeObservableCollection<AdOrganizationalUnit> OrganizationalUnits { get; } = [];
+    public RangeObservableCollection<AdGroup> GroupSearchResults { get; } = [];
+    public RangeObservableCollection<UserTemplate> UserTemplates { get; } = [];
     public ICollectionView FilteredUsers { get; }
 
     public IReadOnlyList<string> QuickFilters { get; } =
@@ -83,27 +84,46 @@ public partial class AdUsersViewModel : ObservableObject
         EditOffice = value?.Office ?? string.Empty;
         EditPhone = value?.OfficePhone ?? string.Empty;
         EditCompany = value?.Company ?? string.Empty;
-        ExpirationDateText = DateTime.TryParse(value?.AccountExpirationDate,
-            System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.AssumeLocal, out var date)
-            ? date.ToString("yyyy-MM-dd") : string.Empty;
+        ExpirationDateText = value?.AccountExpirationParsed is { } date
+            ? date.ToLocalTime().ToString("yyyy-MM-dd") : string.Empty;
     }
 
     public AdUsersViewModel(
         ActiveDirectoryUserService service,
         UserTemplateService templateService,
         HostInventoryCacheService hostCache,
-        ApplicationSettingsService settings)
+        ApplicationSettingsService settings,
+        IDialogService dialogs)
     {
         _service = service;
         _templateService = templateService;
         _hostCache = hostCache;
         _settings = settings;
+        _dialogs = dialogs;
         FilteredUsers = CollectionViewSource.GetDefaultView(Users);
         FilteredUsers.Filter = FilterUser;
     }
 
-    partial void OnSearchTextChanged(string value) => FilteredUsers.Refresh();
+    partial void OnSearchTextChanged(string value)
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _searchDebounceCts = cts;
+        _ = DebounceFilterAsync(cts.Token);
+    }
+
+    private async Task DebounceFilterAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(200, cancellationToken);
+            FilteredUsers.Refresh();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
     partial void OnSelectedQuickFilterChanged(string value) => FilteredUsers.Refresh();
 
     private bool FilterUser(object item)
@@ -117,9 +137,8 @@ public partial class AdUsersViewModel : ObservableObject
             "Wyłączeni" => !user.Enabled,
             "Hasło wygasłe" => user.PasswordExpired,
             "Hasło bezterminowe" => user.PasswordNeverExpires,
-            "Nieaktywni" => user.Enabled && (string.IsNullOrWhiteSpace(user.LastLogonDate) ||
-                (DateTimeOffset.TryParse(user.LastLogonDate, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AssumeLocal, out var lastLogon) &&
-                 (DateTimeOffset.Now - lastLogon).TotalDays >= inactiveDays)),
+            "Nieaktywni" => user.Enabled && (user.LastLogonParsed is not { } lastLogon ||
+                 (DateTimeOffset.Now - lastLogon).TotalDays >= inactiveDays),
             _ => true
         };
         if (!passesQuickFilter) return false;
@@ -150,8 +169,7 @@ public partial class AdUsersViewModel : ObservableObject
         try
         {
             var templates = await _templateService.GetAllAsync();
-            UserTemplates.Clear();
-            foreach (var t in templates) UserTemplates.Add(t);
+            UserTemplates.ReplaceAll(templates);
         }
         catch { }
     }
@@ -163,32 +181,9 @@ public partial class AdUsersViewModel : ObservableObject
 
         IsBusy = true;
         StatusText = "Pobieranie kont użytkowników i jednostek organizacyjnych…";
-        var selectedSam = SelectedUser?.SamAccountName;
-
         try
         {
-            var snapshot = await _service.GetUsersAsync();
-            Users.Clear();
-            foreach (var user in snapshot.Users) Users.Add(user);
-
-            OrganizationalUnits.Clear();
-            foreach (var ou in snapshot.OrganizationalUnits) OrganizationalUnits.Add(ou);
-
-            DomainName = snapshot.Domain;
-            DomainController = snapshot.DomainController;
-            UserCount = Users.Count;
-            EnabledCount = Users.Count(x => x.Enabled);
-            DisabledCount = UserCount - EnabledCount;
-            LockedCount = Users.Count(x => x.LockedOut);
-
-            FilteredUsers.Refresh();
-            SelectedUser = string.IsNullOrWhiteSpace(selectedSam)
-                ? Users.FirstOrDefault()
-                : Users.FirstOrDefault(x => x.SamAccountName.Equals(selectedSam, StringComparison.OrdinalIgnoreCase))
-                    ?? Users.FirstOrDefault();
-
-            _hasLoaded = true;
-            StatusText = $"Pobrano {UserCount} kont użytkowników i {OrganizationalUnits.Count} jednostek OU.";
+            await RefreshCoreAsync();
         }
         catch (Exception ex)
         {
@@ -198,6 +193,30 @@ public partial class AdUsersViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    private async Task RefreshCoreAsync(string? preferredSam = null)
+    {
+        var selectedSam = preferredSam ?? SelectedUser?.SamAccountName;
+        var snapshot = await _service.GetUsersAsync();
+        Users.ReplaceAll(snapshot.Users);
+        OrganizationalUnits.ReplaceAll(snapshot.OrganizationalUnits);
+
+        DomainName = snapshot.Domain;
+        DomainController = snapshot.DomainController;
+        UserCount = Users.Count;
+        EnabledCount = Users.Count(x => x.Enabled);
+        DisabledCount = UserCount - EnabledCount;
+        LockedCount = Users.Count(x => x.LockedOut);
+
+        FilteredUsers.Refresh();
+        SelectedUser = string.IsNullOrWhiteSpace(selectedSam)
+            ? Users.FirstOrDefault()
+            : Users.FirstOrDefault(x => x.SamAccountName.Equals(selectedSam, StringComparison.OrdinalIgnoreCase))
+                ?? Users.FirstOrDefault();
+
+        _hasLoaded = true;
+        StatusText = $"Pobrano {UserCount} kont użytkowników i {OrganizationalUnits.Count} jednostek OU.";
     }
 
 
@@ -238,11 +257,12 @@ public partial class AdUsersViewModel : ObservableObject
             ? "\nSkopiowane zostanie członkostwo w grupach konta wzorcowego: " +
               TemplateGroupsSummary
             : "\nCzłonkostwo w grupach nie będzie kopiowane.";
-        var answer = MessageBox.Show(
-            $"Utworzyć konto {NewUserSam.Trim()} w OU {SelectedOrganizationalUnit.Name}?\n" +
-            "Konto zostanie utworzone jako WYŁĄCZONE i bez hasła." + groupsText,
-            "Potwierdzenie utworzenia konta", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (answer != MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm(
+                $"Utworzyć konto {NewUserSam.Trim()} w OU {SelectedOrganizationalUnit.Name}?\n" +
+                "Konto zostanie utworzone jako WYŁĄCZONE i bez hasła." + groupsText,
+                "Potwierdzenie utworzenia konta",
+                isWarning: true))
+            return;
 
         IsBusy = true;
         LastErrorText = string.Empty;
@@ -296,11 +316,13 @@ public partial class AdUsersViewModel : ObservableObject
         }
 
         var label = action switch { "Enable" => "włączyć", "Disable" => "wyłączyć", _ => "odblokować" };
-        var answer = MessageBox.Show($"Czy {label} {targets.Length} zaznaczonych kont?\n\n" +
-            string.Join(", ", targets.Select(x => x.SamAccountName)) +
-            "\n\nOperacja zostanie wykonana bezpośrednio w Active Directory.",
-            "Potwierdzenie operacji zbiorczej", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (answer != MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm(
+                $"Czy {label} {targets.Length} zaznaczonych kont?\n\n" +
+                string.Join(", ", targets.Select(x => x.SamAccountName)) +
+                "\n\nOperacja zostanie wykonana bezpośrednio w Active Directory.",
+                "Potwierdzenie operacji zbiorczej",
+                isWarning: true))
+            return;
 
         IsBusy = true;
         LastErrorText = string.Empty;
@@ -435,10 +457,9 @@ public partial class AdUsersViewModel : ObservableObject
         try
         {
             var groups = await _service.SearchGroupsAsync(GroupSearchText);
-            GroupSearchResults.Clear();
             GroupName = string.Empty;
             SelectedGroup = null;
-            foreach (var group in groups) GroupSearchResults.Add(group);
+            GroupSearchResults.ReplaceAll(groups);
             SelectedGroup = GroupSearchResults.FirstOrDefault();
             StatusText = $"Znaleziono {GroupSearchResults.Count} grup. Wybierz grupę, aby użyć jej DN w operacji.";
         }
@@ -478,9 +499,11 @@ public partial class AdUsersViewModel : ObservableObject
     {
         var user = SelectedUser;
         if (user is null || IsBusy) return;
-        var answer = MessageBox.Show(confirmation + "\n\nKonto: " + user.SamAccountName + "\nOperacja zostanie wykonana bezpośrednio w Active Directory.",
-            "Potwierdzenie operacji", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (answer != MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm(
+                confirmation + "\n\nKonto: " + user.SamAccountName + "\nOperacja zostanie wykonana bezpośrednio w Active Directory.",
+                "Potwierdzenie operacji",
+                isWarning: true))
+            return;
         IsBusy = true; StatusText = "Wykonywanie operacji w Active Directory…";
         LastErrorText = string.Empty;
         try
@@ -505,14 +528,11 @@ public partial class AdUsersViewModel : ObservableObject
         var user = SelectedUser;
         if (user is null) return;
 
-        var answer = MessageBox.Show(
-            confirmation + "?\n\nOperacja zostanie wykonana bezpośrednio w Active Directory.",
-            "Potwierdzenie operacji",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
-
-        if (answer != MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm(
+                confirmation + "?\n\nOperacja zostanie wykonana bezpośrednio w Active Directory.",
+                "Potwierdzenie operacji",
+                isWarning: true))
+            return;
 
         IsBusy = true;
         LastErrorText = string.Empty;
@@ -547,20 +567,7 @@ public partial class AdUsersViewModel : ObservableObject
 
     private async Task RefreshAfterActionAsync(string samAccountName)
     {
-        var snapshot = await _service.GetUsersAsync();
-        Users.Clear();
-        foreach (var user in snapshot.Users) Users.Add(user);
-
-        OrganizationalUnits.Clear();
-        foreach (var ou in snapshot.OrganizationalUnits) OrganizationalUnits.Add(ou);
-
-        UserCount = Users.Count;
-        EnabledCount = Users.Count(x => x.Enabled);
-        DisabledCount = UserCount - EnabledCount;
-        LockedCount = Users.Count(x => x.LockedOut);
-        FilteredUsers.Refresh();
-        SelectedUser = Users.FirstOrDefault(x =>
-            x.SamAccountName.Equals(samAccountName, StringComparison.OrdinalIgnoreCase));
+        await RefreshCoreAsync(samAccountName);
         StatusText = $"Operacja wykonana. Odświeżono dane konta {samAccountName}.";
     }
 
@@ -722,7 +729,7 @@ public partial class AdUsersViewModel : ObservableObject
                 }
             }
 
-            await RefreshAsync();
+            await RefreshCoreAsync();
             var summary = $"Import CSV zakończony: utworzono {ok}, błędy {fail}." +
                           (errors.Count > 0 ? Environment.NewLine + string.Join(Environment.NewLine, errors.Take(10)) : string.Empty);
             StatusText = $"Import CSV: utworzono {ok} kont, błędy: {fail}.";

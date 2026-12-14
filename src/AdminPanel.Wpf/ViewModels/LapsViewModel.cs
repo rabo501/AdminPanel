@@ -1,5 +1,5 @@
-using System.Collections.ObjectModel;
 using System.Windows;
+using AdminPanel.Collections;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -10,8 +10,9 @@ namespace AdminPanel.ViewModels;
 public partial class LapsViewModel : ObservableObject
 {
     private readonly DirectorySecurityService _service;
+    private readonly IDialogService _dialogs;
     private CancellationTokenSource? _secretTimeout;
-    public ObservableCollection<LapsComputerStatus> Computers { get; } = [];
+    public RangeObservableCollection<LapsComputerStatus> Computers { get; } = [];
 
     [ObservableProperty] private LapsComputerStatus? selectedComputer;
     [ObservableProperty] private LapsPasswordResult? revealedPassword;
@@ -25,7 +26,11 @@ public partial class LapsViewModel : ObservableObject
     partial void OnSearchTextChanged(string value) => OnPropertyChanged(nameof(FilteredComputers));
     partial void OnSelectedComputerChanged(LapsComputerStatus? value) => ClearSecret();
 
-    public LapsViewModel(DirectorySecurityService service) => _service = service;
+    public LapsViewModel(DirectorySecurityService service, IDialogService dialogs)
+    {
+        _service = service;
+        _dialogs = dialogs;
+    }
 
     [RelayCommand]
     private async Task RefreshAsync()
@@ -36,8 +41,7 @@ public partial class LapsViewModel : ObservableObject
         try
         {
             var rows = await _service.GetLapsStatusesAsync();
-            Computers.Clear();
-            foreach (var row in rows) Computers.Add(row);
+            Computers.ReplaceAll(rows);
             OnPropertyChanged(nameof(FilteredComputers));
             StatusText = $"Sprawdzono {Computers.Count} aktywnych komputerów. Brak danych LAPS: {Computers.Count(x => x.Status == "Brak danych")}; wygasłe: {Computers.Count(x => x.Status == "Wygasło")}.";
         }
@@ -49,10 +53,11 @@ public partial class LapsViewModel : ObservableObject
     private async Task RevealPasswordAsync()
     {
         if (IsBusy || SelectedComputer is null) return;
-        var answer = MessageBox.Show(
-            $"Czy odczytać hasło LAPS dla komputera {SelectedComputer.ComputerName}?\n\nOdczyt zostanie zapisany w audycie. Hasło nie będzie zapisywane w bazie ani logach.",
-            "Kontrolowany odczyt hasła LAPS", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-        if (answer != MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm(
+                $"Czy odczytać hasło LAPS dla komputera {SelectedComputer.ComputerName}?\n\nOdczyt zostanie zapisany w audycie. Hasło nie będzie zapisywane w bazie ani logach.",
+                "Kontrolowany odczyt hasła LAPS",
+                isWarning: true))
+            return;
 
         IsBusy = true;
         ClearSecret();
@@ -76,8 +81,18 @@ public partial class LapsViewModel : ObservableObject
             await Task.Delay(TimeSpan.FromSeconds(60), cancellationToken);
             var dispatcher = Application.Current?.Dispatcher;
             if (dispatcher is not null)
-                await dispatcher.InvokeAsync(ClearSecret);
-            StatusText = "Hasło LAPS zostało automatycznie ukryte.";
+            {
+                await dispatcher.InvokeAsync(() =>
+                {
+                    ClearSecret();
+                    StatusText = "Hasło LAPS zostało automatycznie ukryte.";
+                });
+            }
+            else
+            {
+                ClearSecret();
+                StatusText = "Hasło LAPS zostało automatycznie ukryte.";
+            }
         }
         catch (OperationCanceledException) { }
     }

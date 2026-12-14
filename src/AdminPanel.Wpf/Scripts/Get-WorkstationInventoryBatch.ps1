@@ -1,15 +1,21 @@
 ﻿[CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
-    [ValidateNotNullOrEmpty()]
     [string[]]$ComputerNames,
+    [string]$ComputerNamesCsv,
     [ValidateRange(1, 32)]
     [int]$ThrottleLimit = 5
 )
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-$targets = @($ComputerNames | ForEach-Object { $_.Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object -Unique)
+$rawNames = @()
+if (-not [string]::IsNullOrWhiteSpace($ComputerNamesCsv)) {
+    $rawNames += ($ComputerNamesCsv -split '[,;]')
+}
+if ($ComputerNames) {
+    $rawNames += $ComputerNames
+}
+$targets = @($rawNames | ForEach-Object { $_.Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object -Unique)
 if ($targets.Count -eq 0) { throw 'Nie przekazano komputerów do inwentaryzacji.' }
 $results = @()
 try {

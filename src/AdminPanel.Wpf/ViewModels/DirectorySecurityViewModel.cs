@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using AdminPanel.Collections;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -9,7 +9,7 @@ namespace AdminPanel.ViewModels;
 public partial class DirectorySecurityViewModel : ObservableObject
 {
     private readonly DirectorySecurityService _service;
-    public ObservableCollection<SecurityFinding> Findings { get; } = [];
+    public RangeObservableCollection<SecurityFinding> Findings { get; } = [];
 
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private string statusText = "Uruchom audyt, aby sprawdzić konfigurację bezpieczeństwa Active Directory.";
@@ -31,10 +31,10 @@ public partial class DirectorySecurityViewModel : ObservableObject
         try
         {
             var result = await _service.RunAuditAsync();
-            Findings.Clear();
-            foreach (var finding in result.Findings.OrderByDescending(x => x.Severity == "Krytyczny")
-                         .ThenByDescending(x => x.Severity == "Wysoki").ThenBy(x => x.Target))
-                Findings.Add(finding);
+            Findings.ReplaceAll(result.Findings
+                .OrderByDescending(x => x.Severity == "Krytyczny")
+                .ThenByDescending(x => x.Severity == "Wysoki")
+                .ThenBy(x => x.Target));
             DomainName = result.Domain;
             DomainController = result.DomainController;
             ScannedAt = result.ScannedAt;

@@ -1,12 +1,11 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
     [string]$ComputerName,
 
-    [Parameter(Mandatory = $true)]
-    [ValidateNotNullOrEmpty()]
-    [string[]]$UpdateIds
+    [string[]]$UpdateIds,
+    [string]$UpdateIdsCsv
 )
 
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
@@ -14,6 +13,14 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 try {
+    $resolvedIds = @()
+    if (-not [string]::IsNullOrWhiteSpace($UpdateIdsCsv)) {
+        $resolvedIds += ($UpdateIdsCsv -split '[,;]' | ForEach-Object { $_.Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    }
+    if ($UpdateIds) {
+        $resolvedIds += ($UpdateIds | ForEach-Object { $_.Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    }
+    $UpdateIds = @($resolvedIds | Select-Object -Unique)
     if ($UpdateIds.Count -eq 0) { throw 'Nie wskazano aktualizacji do instalacji.' }
     foreach ($entry in $UpdateIds) {
         if ($entry -notmatch '^[0-9a-fA-F-]{36}\|[0-9]{1,6}$') {
@@ -63,8 +70,8 @@ try {
             $powershellExe = Join-Path $PSHOME 'powershell.exe'
             $quotedScript = '"' + $taskScriptPath + '"'
             $quotedResult = '"' + $resultPath + '"'
-            $updateArguments = ($RequestedUpdateIds | ForEach-Object { '"' + $_ + '"' }) -join ' '
-            $taskArguments = "-NoLogo -NoProfile -NonInteractive -File $quotedScript -UpdateIds $updateArguments -ResultPath $quotedResult"
+            $updateCsv = '"' + ($RequestedUpdateIds -join ',') + '"'
+            $taskArguments = "-NoLogo -NoProfile -NonInteractive -File $quotedScript -UpdateIdsCsv $updateCsv -ResultPath $quotedResult"
 
             $action = New-ScheduledTaskAction -Execute $powershellExe -Argument $taskArguments
             $trigger = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(5)
