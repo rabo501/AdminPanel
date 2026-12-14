@@ -64,15 +64,13 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="True">
-                <StackPanel>
-                    <TextBlock Text="{Binding PageTitle}" FontSize="21" FontWeight="Bold" Foreground="{StaticResource TextBrush}"/>
-                    <TextBlock Text="{Binding PageSubtitle}" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
-                </StackPanel>
-                <Border DockPanel.Dock="Right" Background="White" CornerRadius="12" Padding="8,5" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="220">
+            <StackPanel Grid.Row="0" Margin="0,0,0,16">
+                <TextBlock Text="{Binding PageTitle}" FontSize="21" FontWeight="Bold" Foreground="{StaticResource TextBrush}"/>
+                <TextBlock Text="{Binding PageSubtitle}" Foreground="{StaticResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                <Border Background="White" CornerRadius="12" Padding="8,5" HorizontalAlignment="Right" Margin="0,8,0,0" MaxWidth="320">
                     <TextBlock Text="{Binding EnvironmentLabel}" Foreground="#334155" FontSize="10" TextWrapping="Wrap"/>
                 </Border>
-            </DockPanel>
+            </StackPanel>
 
             <Border Grid.Row="1" Margin="0,0,0,10" Padding="10,7" CornerRadius="6"
                     Background="#FFF7ED" BorderBrush="#FDBA74" BorderThickness="1">
