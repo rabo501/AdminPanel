@@ -29,6 +29,44 @@ $work = {
         return $sum
     }
 
+    function Get-UserTempPaths {
+        $paths = @()
+        # Zmienne TEMP/LOCALAPPDATA procesu PowerShell mogą wskazywać konto
+        # administracyjne, a nie profile użytkowników komputera docelowego.
+        # Dlatego uwzględniamy katalogi profili z dysku systemowego.
+        $profilesRoot = Join-Path $root 'Users'
+        if (Test-Path -LiteralPath $profilesRoot -PathType Container) {
+            $excludedProfiles = @('Public', 'Default', 'Default User', 'All Users')
+            foreach ($profile in Get-ChildItem -LiteralPath $profilesRoot -Directory -Force -ErrorAction SilentlyContinue) {
+                if ($excludedProfiles -contains $profile.Name) { continue }
+                $tempPath = Join-Path $profile.FullName 'AppData\Local\Temp'
+                if (Test-Path -LiteralPath $tempPath -PathType Container) { $paths += $tempPath }
+            }
+        }
+
+        # Uwzględnij także profile zarejestrowane przez Windows, jeśli mają
+        # niestandardową lokalizację poza katalogiem Users.
+        try {
+            $userProfiles = @(Get-CimInstance -ClassName Win32_UserProfile -ErrorAction Stop |
+                Where-Object { -not $_.Special -and -not [string]::IsNullOrWhiteSpace($_.LocalPath) })
+            foreach ($profile in $userProfiles) {
+                $tempPath = Join-Path $profile.LocalPath 'AppData\Local\Temp'
+                if (Test-Path -LiteralPath $tempPath -PathType Container) { $paths += $tempPath }
+            }
+        } catch { }
+
+        # Dodaj TEMP bieżącego kontekstu, jeżeli leży poza katalogami profili.
+        foreach ($candidate in @($env:TEMP, (Join-Path $env:LOCALAPPDATA 'Temp'))) {
+            if (-not [string]::IsNullOrWhiteSpace([string]$candidate) -and
+                (Test-Path -LiteralPath $candidate -PathType Container)) {
+                $paths += $candidate
+            }
+        }
+
+        return @($paths | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+            Select-Object -Unique)
+    }
+
     function Get-DriverInventory {
         $items = @()
         try {
@@ -76,7 +114,7 @@ $work = {
 
     $areas = @(
         @{ Id='WindowsTemp'; Name='Pliki tymczasowe Windows'; Paths=@((Join-Path $env:SystemRoot 'Temp')) },
-        @{ Id='UserTemp'; Name='Pliki tymczasowe użytkowników'; Paths=@($env:TEMP, (Join-Path $env:LOCALAPPDATA 'Temp')) },
+        @{ Id='UserTemp'; Name='Pliki tymczasowe użytkowników'; Paths=@(Get-UserTempPaths) },
         @{ Id='WindowsUpdateCache'; Name='Pobrane pliki Windows Update'; Paths=@((Join-Path $env:SystemRoot 'SoftwareDistribution\Download')) },
         @{ Id='DeliveryOptimization'; Name='Pamięć optymalizacji dostarczania'; Paths=@((Join-Path $env:SystemRoot 'ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache')) },
         @{ Id='ErrorReports'; Name='Raporty błędów i zrzuty pamięci'; Paths=@((Join-Path $env:ProgramData 'Microsoft\Windows\WER\ReportArchive'),(Join-Path $env:ProgramData 'Microsoft\Windows\WER\ReportQueue'),(Join-Path $env:SystemRoot 'Minidump')) },
@@ -117,7 +155,7 @@ $work = {
             foreach ($path in $area.Paths) { $before += Get-FolderBytes $path }
             switch ($area.Id) {
                 'WindowsTemp' { $paths = $area.Paths }
-                'UserTemp' { $paths = @($env:TEMP, (Join-Path $env:LOCALAPPDATA 'Temp')) }
+                'UserTemp' { $paths = @(Get-UserTempPaths) }
                 'WindowsUpdateCache' {
                     $paths = $area.Paths
                 }
