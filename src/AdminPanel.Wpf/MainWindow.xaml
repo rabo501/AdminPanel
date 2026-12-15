@@ -104,16 +104,14 @@
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
-                <Button Content="{Binding CurrentViewActionText}"
-                        Command="{Binding CurrentViewActionCommand}"
-                        Visibility="Visible"
-                        MinWidth="210"
-                        MinHeight="38"
-                        Padding="16,8"
-                        HorizontalAlignment="Right"
-                        Background="#2563EB"
-                        Foreground="White"
-                        FontWeight="SemiBold"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button Content="{Binding CurrentViewActionText}" Command="{Binding CurrentViewActionCommand}"
+                            MinWidth="210" MinHeight="38" Padding="16,8"
+                            Background="#2563EB" Foreground="White" FontWeight="SemiBold"/>
+                    <Button Content="Anuluj" Command="{Binding CurrentViewCancelCommand}"
+                            Margin="8,0,0,0" MinHeight="38" Padding="16,8"
+                            Background="#B91C1C" Foreground="White" FontWeight="SemiBold"/>
+                </StackPanel>
             </Border>
 
             <ContentControl Grid.Row="3" Content="{Binding CurrentView}"/>

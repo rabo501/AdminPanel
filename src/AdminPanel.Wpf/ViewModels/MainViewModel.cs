@@ -40,6 +40,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private object currentView = null!;
     [ObservableProperty] private string currentViewActionText = string.Empty;
     [ObservableProperty] private ICommand? currentViewActionCommand;
+    [ObservableProperty] private ICommand? currentViewCancelCommand;
     [ObservableProperty] private bool hasCurrentViewAction;
     [ObservableProperty] private string pageTitle = "Pulpit główny";
     [ObservableProperty] private string pageSubtitle = "Przegląd środowiska i najważniejszych zadań administracyjnych";
@@ -112,11 +113,11 @@ public partial class MainViewModel : ObservableObject
         PageTitle = title;
         PageSubtitle = subtitle;
         CurrentView = viewModel;
-        (CurrentViewActionText, CurrentViewActionCommand) = viewModel switch
+        (CurrentViewActionText, CurrentViewActionCommand, CurrentViewCancelCommand) = viewModel switch
         {
-            InfrastructureHealthViewModel => ("Sprawdź kondycję domeny", _infrastructureHealth.RefreshCommand),
-            SoftwareInventoryViewModel => ("Skanuj oprogramowanie", _softwareInventory.RefreshCommand),
-            _ => (string.Empty, null)
+            InfrastructureHealthViewModel => ("Sprawdź kondycję domeny", _infrastructureHealth.RefreshCommand, _infrastructureHealth.CancelRefreshCommand),
+            SoftwareInventoryViewModel => ("Skanuj oprogramowanie", _softwareInventory.RefreshCommand, _softwareInventory.CancelRefreshCommand),
+            _ => (string.Empty, (ICommand?)null, (ICommand?)null)
         };
         HasCurrentViewAction = CurrentViewActionCommand is not null;
         StatusMessage = $"Wybrano moduł: {title}.";
