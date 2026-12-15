@@ -4,7 +4,16 @@
  <Grid>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <DockPanel Margin="0,0,0,10">
-   <Button Content="Skanuj oprogramowanie" Command="{Binding RefreshCommand}" DockPanel.Dock="Right" Padding="14,8" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBooleanConverter}, FallbackValue=True}"/>
+   <Button Content="Skanuj oprogramowanie" Command="{Binding RefreshCommand}" DockPanel.Dock="Right" Padding="14,8">
+    <Button.Style>
+     <Style TargetType="Button">
+      <Setter Property="IsEnabled" Value="True"/>
+      <Style.Triggers>
+       <DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
+      </Style.Triggers>
+     </Style>
+    </Button.Style>
+   </Button>
    <StackPanel><TextBlock Text="Inwentaryzacja oprogramowania" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="{Binding StatusText}" Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel>
   </DockPanel>
   <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,10">
@@ -14,15 +23,33 @@
   </UniformGrid>
   <DockPanel Grid.Row="2">
    <TextBox DockPanel.Dock="Top" Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filtruj po komputerze, nazwie, wersji lub wydawcy" Margin="0,0,0,8"/>
-   <DataGrid ItemsSource="{Binding Items}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" EnableRowVirtualization="True">
-    <DataGrid.Columns>
-     <DataGridTextColumn Header="Komputer" Binding="{Binding ComputerName}" Width="1.1*"/>
-     <DataGridTextColumn Header="Program" Binding="{Binding Name}" Width="2*"/>
-     <DataGridTextColumn Header="Wersja" Binding="{Binding Version}" Width="*"/>
-     <DataGridTextColumn Header="Wydawca" Binding="{Binding Publisher}" Width="1.4*"/>
-     <DataGridTextColumn Header="Data instalacji" Binding="{Binding InstallDate}" Width="110"/>
-    </DataGrid.Columns>
-   </DataGrid>
+   <Grid>
+    <DataGrid ItemsSource="{Binding Items}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" EnableRowVirtualization="True">
+     <DataGrid.Columns>
+      <DataGridTextColumn Header="Komputer" Binding="{Binding ComputerName}" Width="1.1*"/>
+      <DataGridTextColumn Header="Program" Binding="{Binding Name}" Width="2*"/>
+      <DataGridTextColumn Header="Wersja" Binding="{Binding Version}" Width="*"/>
+      <DataGridTextColumn Header="Wydawca" Binding="{Binding Publisher}" Width="1.4*"/>
+      <DataGridTextColumn Header="Data instalacji" Binding="{Binding InstallDate}" Width="110"/>
+     </DataGrid.Columns>
+    </DataGrid>
+    <TextBlock Text="Brak wyników. Uruchom skanowanie lub zmień filtr." Foreground="#64748B" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+     <TextBlock.Style>
+      <Style TargetType="TextBlock">
+       <Setter Property="Visibility" Value="Collapsed"/>
+       <Style.Triggers>
+        <MultiDataTrigger>
+         <MultiDataTrigger.Conditions>
+          <Condition Binding="{Binding Items.Count}" Value="0"/>
+          <Condition Binding="{Binding IsBusy}" Value="False"/>
+         </MultiDataTrigger.Conditions>
+         <Setter Property="Visibility" Value="Visible"/>
+        </MultiDataTrigger>
+       </Style.Triggers>
+      </Style>
+     </TextBlock.Style>
+    </TextBlock>
+   </Grid>
   </DockPanel>
  </Grid>
 </UserControl>
