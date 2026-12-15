@@ -4,16 +4,7 @@
  <Grid>
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <DockPanel Margin="0,0,0,10">
-   <Button Content="Skanuj oprogramowanie" Command="{Binding RefreshCommand}" DockPanel.Dock="Right" Padding="14,8">
-    <Button.Style>
-     <Style TargetType="Button">
-      <Setter Property="IsEnabled" Value="True"/>
-      <Style.Triggers>
-       <DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="IsEnabled" Value="False"/></DataTrigger>
-      </Style.Triggers>
-     </Style>
-    </Button.Style>
-   </Button>
+   <Button Content="Skanuj oprogramowanie" Command="{Binding RefreshCommand}" DockPanel.Dock="Right" Padding="14,8"/>
    <StackPanel><TextBlock Text="Inwentaryzacja oprogramowania" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="{Binding StatusText}" Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel>
   </DockPanel>
   <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,10">
