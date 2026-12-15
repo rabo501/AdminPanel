@@ -16,16 +16,6 @@
      <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding DnsName}" Foreground="#64748B" FontSize="10"/></DataTemplate></ItemsControl.ItemTemplate>
     </ItemsControl>
    </StackPanel>
-   <Button Grid.Column="1"
-           Content="Sprawdź kondycję domeny"
-           Command="{Binding RefreshCommand}"
-           Visibility="Visible"
-           MinWidth="190"
-           Height="36"
-           Padding="14,8"
-           HorizontalAlignment="Right"
-           VerticalAlignment="Top"
-           ToolTip="Uruchom ponowną kontrolę kontrolerów domeny, replikacji, DNS i usług."/>
   </Grid>
   <Grid>
    <DataGrid ItemsSource="{Binding Controllers}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" EnableRowVirtualization="True">
