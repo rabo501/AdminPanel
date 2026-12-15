@@ -187,23 +187,17 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task NavigateInfrastructureHealthAsync()
+    private void NavigateInfrastructureHealth()
     {
-        var token = Navigate("Centrum kondycji infrastruktury", "Kontrola kontrolerów domeny, replikacji, synchronizacji czasu i usług krytycznych", _infrastructureHealth);
-        if (_infrastructureHealth.Controllers.Count == 0)
-            await _infrastructureHealth.RefreshCommand.ExecuteAsync(null);
-        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _infrastructureHealth))
-            StatusMessage = _infrastructureHealth.StatusText;
+        Navigate("Centrum kondycji infrastruktury", "Kontrola kontrolerów domeny, replikacji, synchronizacji czasu i usług krytycznych", _infrastructureHealth);
+        StatusMessage = _infrastructureHealth.StatusText;
     }
 
     [RelayCommand]
-    private async Task NavigateSoftwareInventoryAsync()
+    private void NavigateSoftwareInventory()
     {
-        var token = Navigate("Inwentaryzacja oprogramowania", "Zestawienie zainstalowanych programów i wersji na stacjach roboczych", _softwareInventory);
-        if (_softwareInventory.Items.Count == 0)
-            await _softwareInventory.RefreshCommand.ExecuteAsync(null);
-        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _softwareInventory))
-            StatusMessage = _softwareInventory.StatusText;
+        Navigate("Inwentaryzacja oprogramowania", "Zestawienie zainstalowanych programów i wersji na stacjach roboczych", _softwareInventory);
+        StatusMessage = _softwareInventory.StatusText;
     }
 
     [RelayCommand]
