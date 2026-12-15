@@ -1,5 +1,6 @@
 using System.Security.Principal;
 using System.Windows;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using AdminPanel.Views;
@@ -37,6 +38,9 @@ public partial class MainViewModel : ObservableObject
     private CancellationTokenSource? _navigationCts;
 
     [ObservableProperty] private object currentView = null!;
+    [ObservableProperty] private string currentViewActionText = string.Empty;
+    [ObservableProperty] private ICommand? currentViewActionCommand;
+    [ObservableProperty] private bool hasCurrentViewAction;
     [ObservableProperty] private string pageTitle = "Pulpit główny";
     [ObservableProperty] private string pageSubtitle = "Przegląd środowiska i najważniejszych zadań administracyjnych";
     [ObservableProperty] private string statusMessage = "Aplikacja uruchomiona.";
@@ -108,6 +112,13 @@ public partial class MainViewModel : ObservableObject
         PageTitle = title;
         PageSubtitle = subtitle;
         CurrentView = viewModel;
+        (CurrentViewActionText, CurrentViewActionCommand) = viewModel switch
+        {
+            InfrastructureHealthViewModel => ("Sprawdź kondycję domeny", _infrastructureHealth.RefreshCommand),
+            SoftwareInventoryViewModel => ("Skanuj oprogramowanie", _softwareInventory.RefreshCommand),
+            _ => (string.Empty, null)
+        };
+        HasCurrentViewAction = CurrentViewActionCommand is not null;
         StatusMessage = $"Wybrano moduł: {title}.";
         return _navigationCts.Token;
     }
