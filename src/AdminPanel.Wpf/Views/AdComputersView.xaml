@@ -9,19 +9,20 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <DockPanel Grid.Row="0" Margin="0,0,0,14" LastChildFill="False">
+        <StackPanel Grid.Row="0" Margin="0,0,0,8">
             <StackPanel>
                 <TextBlock Text="{Binding DomainName}" FontSize="18" FontWeight="SemiBold" Foreground="#182230"/>
-                <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                <WrapPanel HorizontalAlignment="Right" Margin="0,4,0,0">
                     <TextBlock Text="Kontroler domeny: " FontSize="11" Foreground="#64748B"/>
                     <TextBlock Text="{Binding DomainController}" FontSize="11" Foreground="#64748B"/>
-                </StackPanel>
+                </WrapPanel>
             </StackPanel>
-            <Button DockPanel.Dock="Right" Content="Odśwież listę" Command="{Binding RefreshCommand}"
-                    Padding="18,9" VerticalAlignment="Center"/>
-        </DockPanel>
+            <WrapPanel HorizontalAlignment="Right" Margin="0,4,0,0">
+                <Button Content="Odśwież listę" Command="{Binding RefreshCommand}" Padding="18,9"/>
+            </WrapPanel>
+        </StackPanel>
 
-        <WrapPanel Grid.Row="1" Margin="0,0,0,12">
+        <WrapPanel Grid.Row="1" Margin="0,0,0,8">
             <TextBox Width="230" Height="34" VerticalContentAlignment="Center" Padding="8,4" Margin="0,0,6,6"
                      Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                      ToolTip="Szukaj po nazwie, DNS, systemie lub jednostce organizacyjnej"/>
@@ -80,7 +81,7 @@
                         <TextBlock Text="{Binding SelectedComputer.LastLogonDateDisplay, StringFormat='Ostatnie logowanie: {0}'}" Foreground="#64748B" FontSize="11" Margin="0,4,0,0"/>
                         <TextBlock Text="{Binding SelectedComputer.DistinguishedName}" Foreground="#475569" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/>
 
-                        <Separator Margin="0,12,0,12"/>
+                        <Separator Margin="0,8,0,8"/>
                         <TextBlock Text="OPERACJE AD" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
                         <WrapPanel>
                             <Button Content="Włącz konto" Command="{Binding EnableComputerCommand}" Margin="0,0,6,6" Padding="10,7"/>
@@ -95,7 +96,7 @@
                                   ToolTip="Wybierz znane OU z listy lub wpisz pełny Distinguished Name docelowego OU"/>
                         <Button Content="Przenieś komputer do OU" Command="{Binding MoveComputerCommand}" Margin="0,8,0,4" Padding="10,8"/>
 
-                        <Separator Margin="0,12,0,12"/>
+                        <Separator Margin="0,8,0,8"/>
                         <TextBlock Text="ODZYSKIWANIE: BITLOCKER" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
                         <Button Content="Pobierz klucze BitLocker" Command="{Binding LoadRecoveryKeysCommand}" Padding="10,8" Background="#0F766E" Margin="0,0,0,8"/>
                         <TextBox Text="{Binding RecoverySummaryText, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"

@@ -17,8 +17,11 @@ public partial class ApplicationSettingsViewModel : ObservableObject
     [ObservableProperty] private int certificateExpiryDays = 30;
     [ObservableProperty] private int inactiveAccountDays = 90;
     [ObservableProperty] private string remoteDesktopClientPath = "mstsc.exe";
+    [ObservableProperty] private bool readOnlyMode;
     [ObservableProperty] private string statusText = "Ustawienia są przechowywane lokalnie w bazie AdminPanel.";
     [ObservableProperty] private bool isBusy;
+
+    public bool IsReadOnlyModeActive => _settings.ReadOnlyMode;
 
     public ApplicationSettingsViewModel(ApplicationSettingsService settings)
     {
@@ -37,6 +40,7 @@ public partial class ApplicationSettingsViewModel : ObservableObject
         CertificateExpiryDays = _settings.CertificateExpiryDays;
         InactiveAccountDays = _settings.InactiveAccountDays;
         RemoteDesktopClientPath = _settings.RemoteDesktopClientPath;
+        ReadOnlyMode = _settings.ReadOnlyMode;
     }
 
     [RelayCommand]
@@ -76,9 +80,13 @@ public partial class ApplicationSettingsViewModel : ObservableObject
                 DiskWarningThresholdPercent,
                 CertificateExpiryDays,
                 InactiveAccountDays,
-                RemoteDesktopClientPath);
+                RemoteDesktopClientPath,
+                ReadOnlyMode);
 
-            StatusText = "Ustawienia zapisano w bazie. Nowe limity równoległości, progi alertów, OU i narzędzia obowiązują od razu.";
+            OnPropertyChanged(nameof(IsReadOnlyModeActive));
+            StatusText = ReadOnlyMode
+                ? "Ustawienia zapisano. Tryb Tylko do odczytu jest aktywny — operacje modyfikujące zostały zablokowane."
+                : "Ustawienia zapisano w bazie. Nowe limity równoległości, progi alertów, OU i narzędzia obowiązują od razu.";
         }
         catch (Exception ex)
         {
@@ -102,6 +110,7 @@ public partial class ApplicationSettingsViewModel : ObservableObject
         CertificateExpiryDays = 30;
         InactiveAccountDays = 90;
         RemoteDesktopClientPath = "mstsc.exe";
+        ReadOnlyMode = false;
         StatusText = "Przywrócono wartości domyślne w formularzu. Zapisz, aby je zastosować.";
     }
 }

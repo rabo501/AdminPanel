@@ -1,8 +1,7 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
-    [Parameter(Mandatory = $true)]
-    [ValidateNotNullOrEmpty()]
     [string[]]$UpdateIds,
+    [string]$UpdateIdsCsv,
 
     [Parameter(Mandatory = $true)]
     [ValidateNotNullOrEmpty()]
@@ -19,6 +18,14 @@ $operationStage = 'Inicjalizacja lokalnego Windows Update Agent'
 $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 
 try {
+    $resolvedIds = @()
+    if (-not [string]::IsNullOrWhiteSpace($UpdateIdsCsv)) {
+        $resolvedIds += ($UpdateIdsCsv -split '[,;]' | ForEach-Object { $_.Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    }
+    if ($UpdateIds) {
+        $resolvedIds += ($UpdateIds | ForEach-Object { $_.Trim() } | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+    }
+    $UpdateIds = @($resolvedIds | Select-Object -Unique)
     if ($UpdateIds.Count -eq 0) { throw 'Nie wskazano aktualizacji do instalacji.' }
     foreach ($entry in $UpdateIds) {
         if ($entry -notmatch '^[0-9a-fA-F-]{36}\|[0-9]{1,6}$') {

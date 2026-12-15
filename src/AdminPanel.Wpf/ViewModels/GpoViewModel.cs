@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using AdminPanel.Collections;
 using System.IO;
 using AdminPanel.Models;
 using AdminPanel.Services;
@@ -10,9 +10,10 @@ namespace AdminPanel.ViewModels;
 public partial class GpoViewModel : ObservableObject
 {
     private readonly GpoInventoryService _service;
-    public ObservableCollection<GpoSummary> Gpos { get; } = [];
-    public ObservableCollection<GpoLinkInfo> Links { get; } = [];
-    public ObservableCollection<string> Warnings { get; } = [];
+    private readonly IDialogService _dialogs;
+    public RangeObservableCollection<GpoSummary> Gpos { get; } = [];
+    public RangeObservableCollection<GpoLinkInfo> Links { get; } = [];
+    public RangeObservableCollection<string> Warnings { get; } = [];
 
     [ObservableProperty] private GpoSummary? selectedGpo;
     [ObservableProperty] private string domainText = "Domena: nieodczytana";
@@ -22,7 +23,11 @@ public partial class GpoViewModel : ObservableObject
     [ObservableProperty] private int linkCount;
     [ObservableProperty] private int unlinkedGpoCount;
 
-    public GpoViewModel(GpoInventoryService service) => _service = service;
+    public GpoViewModel(GpoInventoryService service, IDialogService dialogs)
+    {
+        _service = service;
+        _dialogs = dialogs;
+    }
 
     [RelayCommand]
     private async Task RefreshAsync()
@@ -34,14 +39,9 @@ public partial class GpoViewModel : ObservableObject
         {
             var snapshot = await _service.GetInventoryAsync();
             SelectedGpo = null;
-            Gpos.Clear();
-            foreach (var gpo in snapshot.Gpos.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase))
-                Gpos.Add(gpo);
-            Links.Clear();
-            foreach (var link in snapshot.Links.OrderBy(x => x.Target).ThenBy(x => x.Order))
-                Links.Add(link);
-            Warnings.Clear();
-            foreach (var warning in snapshot.Warnings) Warnings.Add(warning);
+            Gpos.ReplaceAll(snapshot.Gpos.OrderBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase));
+            Links.ReplaceAll(snapshot.Links.OrderBy(x => x.Target).ThenBy(x => x.Order));
+            Warnings.ReplaceAll(snapshot.Warnings);
             GpoCount = Gpos.Count;
             LinkCount = Links.Count;
             var linkedIds = Links.Select(x => Guid.TryParse(x.GpoId, out var linkId) ? linkId.ToString("D") : x.GpoId.Trim('{', '}'))
@@ -65,21 +65,18 @@ public partial class GpoViewModel : ObservableObject
     private async Task ExportSelectedReportAsync()
     {
         if (SelectedGpo is null) { StatusText = "Wybierz zasadę GPO z listy."; return; }
-        var dialog = new Microsoft.Win32.SaveFileDialog
-        {
-            Title = "Zapisz raport ustawień GPO",
-            Filter = "Raport HTML (*.html)|*.html",
-            FileName = $"GPO_{string.Concat(SelectedGpo.DisplayName.Select(ch => char.IsLetterOrDigit(ch) ? ch : '_'))}.html",
-            DefaultExt = ".html",
-            AddExtension = true
-        };
-        if (dialog.ShowDialog() != true) return;
+        var filePath = _dialogs.ShowSaveFileDialog(
+            "Zapisz raport ustawień GPO",
+            "Raport HTML (*.html)|*.html",
+            ".html",
+            $"GPO_{string.Concat(SelectedGpo.DisplayName.Select(ch => char.IsLetterOrDigit(ch) ? ch : '_'))}.html");
+        if (string.IsNullOrWhiteSpace(filePath)) return;
         IsBusy = true;
         try
         {
             var html = await _service.GetHtmlReportAsync(SelectedGpo.Id);
-            await File.WriteAllTextAsync(dialog.FileName, html, new System.Text.UTF8Encoding(true));
-            StatusText = $"Zapisano szczegółowy raport GPO: {dialog.FileName}";
+            await File.WriteAllTextAsync(filePath, html, new System.Text.UTF8Encoding(true));
+            StatusText = $"Zapisano szczegółowy raport GPO: {filePath}";
         }
         catch (Exception ex) { StatusText = "Nie udało się wygenerować raportu GPO: " + ex.Message; }
         finally { IsBusy = false; }

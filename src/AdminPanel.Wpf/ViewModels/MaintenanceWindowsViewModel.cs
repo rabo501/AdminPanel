@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using AdminPanel.Collections;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -9,7 +9,7 @@ namespace AdminPanel.ViewModels;
 public partial class MaintenanceWindowsViewModel : ObservableObject
 {
     private readonly MaintenanceWindowService _service;
-    public ObservableCollection<MaintenanceWindow> Windows { get; } = [];
+    public RangeObservableCollection<MaintenanceWindow> Windows { get; } = [];
 
     [ObservableProperty] private MaintenanceWindow? selectedWindow;
     [ObservableProperty] private string startTime = "22:00";
@@ -31,8 +31,7 @@ public partial class MaintenanceWindowsViewModel : ObservableObject
         try
         {
             var items = await _service.GetAllAsync();
-            Windows.Clear();
-            foreach (var item in items) Windows.Add(item);
+            Windows.ReplaceAll(items);
             SelectedWindow = Windows.FirstOrDefault();
             StatusText = $"Wczytano {Windows.Count} okien serwisowych.";
         }
@@ -66,8 +65,7 @@ public partial class MaintenanceWindowsViewModel : ObservableObject
             await _service.SaveAsync(SelectedWindow);
             var savedId = SelectedWindow.Id;
             var refreshed = await _service.GetAllAsync();
-            Windows.Clear();
-            foreach (var item in refreshed) Windows.Add(item);
+            Windows.ReplaceAll(refreshed);
             SelectedWindow = Windows.FirstOrDefault(x => x.Id == savedId) ?? Windows.LastOrDefault();
             StatusText = "Okno serwisowe zostało zapisane w lokalnej bazie AdminPanel.";
         }

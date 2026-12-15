@@ -35,6 +35,7 @@ public partial class App : Application
                 })
                 .ConfigureServices((context, services) =>
                 {
+                    services.AddSingleton<IDialogService, WpfDialogService>();
                     services.AddSingleton<PowerShellRunner>();
                     services.AddSingleton<DiskCleanupService>();
                     services.AddSingleton<DiskCleanupViewModel>();
@@ -52,6 +53,10 @@ public partial class App : Application
                     services.AddSingleton<ActiveDirectoryUserService>();
                     services.AddSingleton<WorkstationInventoryService>();
                     services.AddSingleton<WorkstationMonitoringService>();
+                    services.AddSingleton<MonitoringHistoryService>();
+                    services.AddSingleton<SoftwareInventoryService>();
+                    services.AddSingleton<WindowsEventLogService>();
+                    services.AddSingleton<NetworkDiagnosticsService>();
                     services.AddSingleton<GpoInventoryService>();
                     services.AddSingleton<WorkstationActionService>();
                     services.AddSingleton<ServerManagementService>();
@@ -71,6 +76,10 @@ public partial class App : Application
                     services.AddSingleton<AdUsersViewModel>();
                     services.AddSingleton<WorkstationsViewModel>();
                     services.AddSingleton<MonitoringViewModel>();
+                    services.AddSingleton<InfrastructureHealthViewModel>();
+                    services.AddSingleton<SoftwareInventoryViewModel>();
+                    services.AddSingleton<EventLogViewModel>();
+                    services.AddSingleton<NetworkDiagnosticsViewModel>();
                     services.AddSingleton<GpoViewModel>();
                     services.AddSingleton<WindowsUpdateComplianceViewModel>();
                     services.AddSingleton<ServersViewModel>();

@@ -1,5 +1,4 @@
-using System.Collections.ObjectModel;
-using System.Windows;
+using AdminPanel.Collections;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -14,10 +13,12 @@ public partial class WindowsUpdatesViewModel : ObservableObject
     private readonly TaskQueueService _taskQueue;
     private readonly ServerManagementService _serverService;
     private readonly WorkstationActionService _actionService;
+    private readonly IDialogService _dialogs;
     private CancellationTokenSource? _installQueueCancellation;
+    private CancellationTokenSource? _scanCancellation;
 
-    public ObservableCollection<WindowsUpdateTarget> Computers { get; } = [];
-    public ObservableCollection<WindowsUpdateInfo> Updates { get; } = [];
+    public RangeObservableCollection<WindowsUpdateTarget> Computers { get; } = [];
+    public RangeObservableCollection<WindowsUpdateInfo> Updates { get; } = [];
 
     [ObservableProperty] private bool isBusy;
     [ObservableProperty] private string statusText = "Wczytaj komputery z Active Directory i zaznacz stacje do sprawdzenia.";
@@ -30,6 +31,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
     [ObservableProperty] private string scanProgressText = "Oczekiwanie na skanowanie";
     [ObservableProperty] private string installResultText = string.Empty;
     [ObservableProperty] private bool isInstallQueueRunning;
+    [ObservableProperty] private bool isScanRunning;
     [ObservableProperty] private bool runPrePostServiceCheck;
     [ObservableProperty] private bool restartServersAfterInstall;
 
@@ -38,13 +40,15 @@ public partial class WindowsUpdatesViewModel : ObservableObject
         WindowsUpdateService updateService,
         TaskQueueService taskQueue,
         ServerManagementService serverService,
-        WorkstationActionService actionService)
+        WorkstationActionService actionService,
+        IDialogService dialogs)
     {
         _activeDirectory = activeDirectory;
         _updateService = updateService;
         _taskQueue = taskQueue;
         _serverService = serverService;
         _actionService = actionService;
+        _dialogs = dialogs;
     }
 
     [RelayCommand]
@@ -57,17 +61,15 @@ public partial class WindowsUpdatesViewModel : ObservableObject
         try
         {
             var snapshot = await _activeDirectory.GetComputersAsync();
-            Computers.Clear();
-            foreach (var computer in snapshot.Computers.OrderBy(x => x.Name))
-            {
-                Computers.Add(new WindowsUpdateTarget
+            Computers.ReplaceAll(snapshot.Computers
+                .OrderBy(x => x.Name)
+                .Select(computer => new WindowsUpdateTarget
                 {
                     Name = computer.Name,
                     DnsHostName = computer.DnsHostName,
                     OperatingSystem = computer.OperatingSystem,
                     Enabled = computer.Enabled
-                });
-            }
+                }));
 
             ComputerCount = Computers.Count;
             ScannedComputerCount = 0;
@@ -105,6 +107,9 @@ public partial class WindowsUpdatesViewModel : ObservableObject
         }
 
         IsBusy = true;
+        IsScanRunning = true;
+        _scanCancellation?.Dispose();
+        _scanCancellation = new CancellationTokenSource();
         ScannedComputerCount = 0;
         ComputersWithUpdates = 0;
         UnavailableCount = 0;
@@ -148,8 +153,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                             : update.Result.ErrorMessage;
                     }
 
-                    foreach (var item in update.Result.Updates)
-                        Updates.Add(item);
+                    Updates.AddRange(update.Result.Updates);
 
                     ScannedComputerCount = update.Completed;
                     UpdatesFound = Updates.Count;
@@ -177,7 +181,9 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                 async (taskId, cancellationToken) =>
                 {
                     queueTaskId = taskId;
-                    results = await _updateService.ScanAsync(scanTargets, progress, cancellationToken);
+                    using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                        cancellationToken, _scanCancellation?.Token ?? CancellationToken.None);
+                    results = await _updateService.ScanAsync(scanTargets, progress, linkedCancellation.Token);
                 });
 
             ScannedComputerCount = results.Count;
@@ -190,7 +196,7 @@ public partial class WindowsUpdatesViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            StatusText = "Skanowanie Windows Update anulowano przed rozpoczęciem.";
+            StatusText = "Skanowanie Windows Update zostało anulowane. Trwające wywołanie PowerShell/WinRM przerwano.";
         }
         catch (Exception ex)
         {
@@ -198,6 +204,9 @@ public partial class WindowsUpdatesViewModel : ObservableObject
         }
         finally
         {
+            _scanCancellation?.Dispose();
+            _scanCancellation = null;
+            IsScanRunning = false;
             IsBusy = false;
         }
     }
@@ -275,18 +284,14 @@ public partial class WindowsUpdatesViewModel : ObservableObject
                 string.Join(Environment.NewLine, request.Updates.Select(x =>
                     string.IsNullOrWhiteSpace(x.KbArticles) ? x.Title : $"{x.Title} ({x.KbArticles})"))));
 
-        var confirmation = MessageBox.Show(
-            $"Czy rozpocząć pobieranie i instalację na {requests.Count} komputerach?\n\n" +
-            $"{updateDescription}\n\n" +
-            (RunPrePostServiceCheck ? "Tryb Pre/Post-Check: przed instalacją zostanie zapisany stan bazowy usług automatycznych.\n" : string.Empty) +
-            (RestartServersAfterInstall ? "UWAGA: włączono automatyczny restart (60 s) po instalacji dla komputerów wymagających ponownego uruchomienia.\n\n" : "Komputery NIE zostaną automatycznie uruchomione ponownie.\n\n") +
-            "Instalacje będą wykonywane z ograniczeniem równoległości. W razie poważnego błędu kolejne oczekujące stacje zostaną pominięte; instalacje już rozpoczęte zostaną dokończone.",
-            "Potwierdzenie instalacji Windows Update",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
-
-        if (confirmation != MessageBoxResult.Yes)
+        if (!_dialogs.Confirm(
+                $"Czy rozpocząć pobieranie i instalację na {requests.Count} komputerach?\n\n" +
+                $"{updateDescription}\n\n" +
+                (RunPrePostServiceCheck ? "Tryb Pre/Post-Check: przed instalacją zostanie zapisany stan bazowy usług automatycznych.\n" : string.Empty) +
+                (RestartServersAfterInstall ? "UWAGA: włączono automatyczny restart (60 s) po instalacji dla komputerów wymagających ponownego uruchomienia.\n\n" : "Komputery NIE zostaną automatycznie uruchomione ponownie.\n\n") +
+                "Instalacje będą wykonywane z ograniczeniem równoległości. W razie poważnego błędu kolejne oczekujące stacje zostaną pominięte; instalacje już rozpoczęte zostaną dokończone.",
+                "Potwierdzenie instalacji Windows Update",
+                isWarning: true))
         {
             StatusText = "Instalacja została anulowana przez użytkownika.";
             return;
@@ -483,6 +488,16 @@ public partial class WindowsUpdatesViewModel : ObservableObject
 
         _installQueueCancellation.Cancel();
         StatusText = "Wysłano żądanie anulowania kolejki. Instalacje już rozpoczęte zostaną dokończone; oczekujące zadania zostaną pominięte.";
+    }
+
+    [RelayCommand]
+    private void CancelScan()
+    {
+        if (!IsScanRunning || _scanCancellation is null)
+            return;
+
+        _scanCancellation.Cancel();
+        StatusText = "Wysłano żądanie anulowania skanowania Windows Update…";
     }
 
     [RelayCommand]

@@ -4,11 +4,11 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel>
             <TextBlock Text="Konfiguracja AdminPanel" FontSize="20" FontWeight="SemiBold" Foreground="#182230"/>
-            <TextBlock Text="Ustawienia są zapisywane lokalnie w bazie SQLite użytkownika Windows." Foreground="#64748B" Margin="0,5,0,18"/>
+            <TextBlock Text="Ustawienia są zapisywane lokalnie w bazie SQLite użytkownika Windows." Foreground="#64748B" Margin="0,8,0,20"/>
 
             <Border Background="White" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="8" Padding="18" MaxWidth="880" HorizontalAlignment="Left">
                 <StackPanel>
-                    <TextBlock Text="ACTIVE DIRECTORY" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,12"/>
+                    <TextBlock Text="ACTIVE DIRECTORY" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
                     <TextBlock Text="Kontroler domeny (opcjonalnie)" Foreground="#334155"/>
                     <TextBox Text="{Binding DomainController, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,10"
                              ToolTip="Np. dc01.bolkow.local. Puste pole oznacza automatyczny wybór kontrolera."/>
@@ -26,9 +26,9 @@
                              ToolTip="Np. OU=Disabled Users,DC=firma,DC=local"/>
 
                     <Separator Margin="0,0,0,14"/>
-                    <TextBlock Text="PROGI ALERTOWE I ZDALNE OPERACJE" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,12"/>
+                    <TextBlock Text="PROGI ALERTOWE I ZDALNE OPERACJE" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,8"/>
 
-                    <UniformGrid Columns="4" Margin="0,0,0,10">
+                    <UniformGrid Columns="4" Margin="0,0,0,6">
                         <StackPanel Margin="0,0,10,0">
                             <TextBlock Text="Równoległe zadania (1–20)" Foreground="#334155" FontSize="12"/>
                             <TextBox Text="{Binding MaxConcurrentTasks, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,0"/>
@@ -46,6 +46,14 @@
                             <TextBox Text="{Binding InactiveAccountDays, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,0"/>
                         </StackPanel>
                     </UniformGrid>
+
+                    <Separator Margin="0,0,0,14"/>
+                    <TextBlock Text="TRYB BEZPIECZEŃSTWA" FontSize="11" FontWeight="Bold" Foreground="#64748B" Margin="0,0,0,6"/>
+                    <CheckBox Content="Tylko do odczytu (Safe / Helpdesk Read-Only)"
+                              IsChecked="{Binding ReadOnlyMode, UpdateSourceTrigger=PropertyChanged}"
+                              FontWeight="SemiBold" Foreground="#9A3412" Margin="0,0,0,6"/>
+                    <TextBlock Text="Blokuje zmiany w AD, offboarding, instalowanie aktualizacji, restarty, wyłączanie komputerów i inne akcje zdalne. Diagnostyka, inwentaryzacja i raportowanie pozostają dostępne."
+                               TextWrapping="Wrap" Foreground="#64748B" Margin="0,0,0,8"/>
 
                     <TextBlock Text="Klient Pulpitu Zdalnego (RDP)" Foreground="#334155" Margin="0,6,0,0"/>
                     <TextBox Text="{Binding RemoteDesktopClientPath, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,4,0,16"

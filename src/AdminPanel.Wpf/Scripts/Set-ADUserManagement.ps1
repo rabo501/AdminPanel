@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [Parameter(Mandatory)]
     [ValidateSet('ResetPassword','Unlock','Enable','Disable','Move','SetProperties','AddToGroup','RemoveFromGroup','SetExpiration','ClearExpiration','PasswordNeverExpires','PasswordExpires','RequirePasswordChange')]

@@ -1,7 +1,6 @@
-using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Windows;
 using System.Windows.Data;
+using AdminPanel.Collections;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -17,10 +16,13 @@ public partial class ServersViewModel : ObservableObject
     private readonly HostInventoryCacheService _cacheService;
     private readonly ApplicationSettingsService _settings;
     private readonly TaskQueueService _taskQueue;
+    private readonly IDialogService _dialogs;
+    private bool _hasLoaded;
+    private CancellationTokenSource? _scanCancellation;
 
-    public ObservableCollection<ServerTarget> Servers { get; } = [];
-    public ObservableCollection<RemoteServiceInfo> SelectedServerServices { get; } = [];
-    public ObservableCollection<DomainControllerHealthInfo> DomainControllers { get; } = [];
+    public RangeObservableCollection<ServerTarget> Servers { get; } = [];
+    public RangeObservableCollection<RemoteServiceInfo> SelectedServerServices { get; } = [];
+    public RangeObservableCollection<DomainControllerHealthInfo> DomainControllers { get; } = [];
     public ICollectionView FilteredServices { get; }
 
     [ObservableProperty] private ServerTarget? selectedServer;
@@ -38,6 +40,7 @@ public partial class ServersViewModel : ObservableObject
     [ObservableProperty] private int scanProgress;
     [ObservableProperty] private string scanProgressText = string.Empty;
     [ObservableProperty] private bool isScanProgressVisible;
+    [ObservableProperty] private bool isScanRunning;
 
     private string _lastPreCheckServicesCsv = string.Empty;
     private string _lastPreCheckServer = string.Empty;
@@ -48,7 +51,8 @@ public partial class ServersViewModel : ObservableObject
         WorkstationActionService actionService,
         HostInventoryCacheService cacheService,
         ApplicationSettingsService settings,
-        TaskQueueService taskQueue)
+        TaskQueueService taskQueue,
+        IDialogService dialogs)
     {
         _activeDirectory = activeDirectory;
         _serverService = serverService;
@@ -56,21 +60,26 @@ public partial class ServersViewModel : ObservableObject
         _cacheService = cacheService;
         _settings = settings;
         _taskQueue = taskQueue;
+        _dialogs = dialogs;
 
         FilteredServices = CollectionViewSource.GetDefaultView(SelectedServerServices);
         FilteredServices.Filter = FilterService;
+    }
+
+    public async Task LoadIfNeededAsync()
+    {
+        if (!_hasLoaded)
+            await LoadFromAdAsync();
     }
 
     partial void OnShowOnlyStoppedAutoServicesChanged(bool value) => FilteredServices.Refresh();
 
     partial void OnSelectedServerChanged(ServerTarget? value)
     {
-        SelectedServerServices.Clear();
         if (value?.Health is { } health)
-        {
-            foreach (var svc in health.AllServices)
-                SelectedServerServices.Add(svc);
-        }
+            SelectedServerServices.ReplaceAll(health.AllServices);
+        else
+            SelectedServerServices.Clear();
         FilteredServices.Refresh();
     }
 
@@ -96,29 +105,31 @@ public partial class ServersViewModel : ObservableObject
             var cached = await _cacheService.LoadServersAsync();
             var ouFilter = _settings.ServerOuFilter;
 
-            Servers.Clear();
-            foreach (var computer in snapshot.Computers
-                         .Where(x => x.IsServer || (!string.IsNullOrWhiteSpace(ouFilter) && x.DistinguishedName.Contains(ouFilter, StringComparison.OrdinalIgnoreCase)))
-                         .OrderBy(x => x.Name))
-            {
-                var target = new ServerTarget
+            var targets = snapshot.Computers
+                .Where(x => x.IsServer || (!string.IsNullOrWhiteSpace(ouFilter) && x.DistinguishedName.Contains(ouFilter, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(x => x.Name)
+                .Select(computer =>
                 {
-                    Name = computer.Name,
-                    DnsHostName = computer.DnsHostName,
-                    OperatingSystem = computer.OperatingSystem,
-                    DistinguishedName = computer.DistinguishedName,
-                    Enabled = computer.Enabled,
-                    IsSelected = computer.Enabled
-                };
+                    var target = new ServerTarget
+                    {
+                        Name = computer.Name,
+                        DnsHostName = computer.DnsHostName,
+                        OperatingSystem = computer.OperatingSystem,
+                        DistinguishedName = computer.DistinguishedName,
+                        Enabled = computer.Enabled,
+                        IsSelected = computer.Enabled
+                    };
 
-                if (cached.TryGetValue(target.TargetHost, out var health) || cached.TryGetValue(target.Name, out health))
-                    target.Health = health;
+                    if (cached.TryGetValue(target.TargetHost, out var health) || cached.TryGetValue(target.Name, out health))
+                        target.Health = health;
 
-                Servers.Add(target);
-            }
+                    return target;
+                });
 
+            Servers.ReplaceAll(targets);
             UpdateSummaryCounters();
             SelectedServer = Servers.FirstOrDefault();
+            _hasLoaded = true;
             StatusText = $"Wczytano {ServerCount} serwerów z domeny {snapshot.Domain} (w pamięci podręcznej online: {OnlineCount}).";
         }
         catch (Exception ex)
@@ -152,6 +163,9 @@ public partial class ServersViewModel : ObservableObject
         }
 
         IsBusy = true;
+        IsScanRunning = true;
+        _scanCancellation?.Dispose();
+        _scanCancellation = new CancellationTokenSource();
         ScanProgress = 0;
         IsScanProgressVisible = true;
         ScanProgressText = $"0 / {selected.Length}";
@@ -178,7 +192,9 @@ public partial class ServersViewModel : ObservableObject
                 async (taskId, ct) =>
                 {
                     queueTaskId = taskId;
-                    results = await _serverService.ScanServersAsync(selected, progress, ct);
+                    using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
+                        ct, _scanCancellation?.Token ?? CancellationToken.None);
+                    results = await _serverService.ScanServersAsync(selected, progress, linkedCancellation.Token);
                 });
 
             var map = results.ToDictionary(x => x.ComputerName, StringComparer.OrdinalIgnoreCase);
@@ -196,14 +212,31 @@ public partial class ServersViewModel : ObservableObject
             ScanProgressText = $"{selected.Length} / {selected.Length} (100%)";
             StatusText = $"Zakończono kontrolę serwerów: {OnlineCount}/{ServerCount} online, zatrzymanych usług Auto: {StoppedAutoServicesTotal}, alertów dyskowych: {DiskAlertCount}.";
         }
+        catch (OperationCanceledException)
+        {
+            StatusText = "Skanowanie serwerów zostało anulowane. Trwające wywołanie PowerShell/WinRM przerwano.";
+        }
         catch (Exception ex)
         {
             StatusText = $"Błąd kontroli serwerów: {ex.Message}";
         }
         finally
         {
+            _scanCancellation?.Dispose();
+            _scanCancellation = null;
+            IsScanRunning = false;
             IsBusy = false;
         }
+    }
+
+    [RelayCommand]
+    private void CancelScan()
+    {
+        if (!IsScanRunning || _scanCancellation is null)
+            return;
+
+        _scanCancellation.Cancel();
+        StatusText = "Wysłano żądanie anulowania skanowania serwerów…";
     }
 
     [RelayCommand]
@@ -301,13 +334,11 @@ public partial class ServersViewModel : ObservableObject
     {
         if (IsBusy || SelectedServer is null) return;
         var host = SelectedServer.TargetHost;
-        var confirm = MessageBox.Show(
-            $"Wykonać kontrolowany restart serwera {host}?\n\nNajpierw zostanie zapisany punkt bazowy usług automatycznych (Pre-Check), a następnie uruchomiony restart z opóźnieniem 60 s.",
-            "Kontrolowany restart serwera",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
-        if (confirm != MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm(
+                $"Wykonać kontrolowany restart serwera {host}?\n\nNajpierw zostanie zapisany punkt bazowy usług automatycznych (Pre-Check), a następnie uruchomiony restart z opóźnieniem 60 s.",
+                "Kontrolowany restart serwera",
+                isWarning: true))
+            return;
 
         IsBusy = true;
         try
@@ -371,9 +402,7 @@ public partial class ServersViewModel : ObservableObject
         try
         {
             var dcs = await _serverService.GetDomainControllersHealthAsync();
-            DomainControllers.Clear();
-            foreach (var dc in dcs)
-                DomainControllers.Add(dc);
+            DomainControllers.ReplaceAll(dcs);
             var issues = dcs.Count(x => !string.Equals(x.ReplicationStatus, "OK", StringComparison.OrdinalIgnoreCase));
             StatusText = $"Sprawdzono {dcs.Count} kontrolerów domeny. Problemy z replikacją: {issues}.";
         }
@@ -393,13 +422,11 @@ public partial class ServersViewModel : ObservableObject
         if (IsBusy || SelectedServer is null || SelectedSmbFile is null) return;
         var host = SelectedServer.TargetHost;
         var file = SelectedSmbFile;
-        var confirm = MessageBox.Show(
-            $"Czy zamknąć otwarty uchwyt SMB?\n\nPlik: {file.Path}\nUżytkownik: {file.ClientUserName} ({file.ClientComputerName})",
-            "Zamknięcie pliku SMB",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
-        if (confirm != MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm(
+                $"Czy zamknąć otwarty uchwyt SMB?\n\nPlik: {file.Path}\nUżytkownik: {file.ClientUserName} ({file.ClientComputerName})",
+                "Zamknięcie pliku SMB",
+                isWarning: true))
+            return;
 
         IsBusy = true;
         try

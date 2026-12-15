@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [ValidateSet('Scan','Clean','RemoveDriver')]
     [string]$Mode = 'Scan',

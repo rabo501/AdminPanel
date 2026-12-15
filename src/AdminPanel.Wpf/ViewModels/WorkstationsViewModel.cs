@@ -1,7 +1,6 @@
-using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Windows;
 using System.Windows.Data;
+using AdminPanel.Collections;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -16,18 +15,21 @@ public partial class WorkstationsViewModel : ObservableObject
     private readonly WorkstationActionService _actionService;
     private readonly HostInventoryCacheService _cacheService;
     private readonly TaskQueueService _taskQueue;
+    private readonly IDialogService _dialogs;
+    private CancellationTokenSource? _searchDebounceCts;
+    private bool _hasLoaded;
 
     private readonly List<WorkstationTarget> _allTargets = [];
 
-    public ObservableCollection<WorkstationTarget> Workstations { get; } = [];
+    public RangeObservableCollection<WorkstationTarget> Workstations { get; } = [];
     public ICollectionView FilteredWorkstations { get; }
 
-    public ObservableCollection<RemoteProcessInfo> DiagnosticsProcesses { get; } = [];
-    public ObservableCollection<RemoteServiceInfo> DiagnosticsServices { get; } = [];
-    public ObservableCollection<RemoteEventLogEntry> DiagnosticsEvents { get; } = [];
-    public ObservableCollection<RemoteSoftwareInfo> DiagnosticsSoftware { get; } = [];
-    public ObservableCollection<RemoteShareInfo> DiagnosticsShares { get; } = [];
-    public ObservableCollection<RemotePortCheck> DiagnosticsPorts { get; } = [];
+    public RangeObservableCollection<RemoteProcessInfo> DiagnosticsProcesses { get; } = [];
+    public RangeObservableCollection<RemoteServiceInfo> DiagnosticsServices { get; } = [];
+    public RangeObservableCollection<RemoteEventLogEntry> DiagnosticsEvents { get; } = [];
+    public RangeObservableCollection<RemoteSoftwareInfo> DiagnosticsSoftware { get; } = [];
+    public RangeObservableCollection<RemoteShareInfo> DiagnosticsShares { get; } = [];
+    public RangeObservableCollection<RemotePortCheck> DiagnosticsPorts { get; } = [];
 
     [ObservableProperty] private WorkstationTarget? selectedWorkstation;
     [ObservableProperty] private RemoteProcessInfo? selectedProcess;
@@ -55,19 +57,46 @@ public partial class WorkstationsViewModel : ObservableObject
         WorkstationInventoryService inventoryService,
         WorkstationActionService actionService,
         HostInventoryCacheService cacheService,
-        TaskQueueService taskQueue)
+        TaskQueueService taskQueue,
+        IDialogService dialogs)
     {
         _activeDirectory = activeDirectory;
         _inventoryService = inventoryService;
         _actionService = actionService;
         _cacheService = cacheService;
         _taskQueue = taskQueue;
+        _dialogs = dialogs;
 
         FilteredWorkstations = CollectionViewSource.GetDefaultView(Workstations);
         FilteredWorkstations.Filter = FilterWorkstation;
     }
 
-    partial void OnSearchTextChanged(string value) => FilteredWorkstations.Refresh();
+    partial void OnSearchTextChanged(string value)
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _searchDebounceCts = cts;
+        _ = DebounceFilterAsync(cts.Token);
+    }
+
+    private async Task DebounceFilterAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(200, cancellationToken);
+            FilteredWorkstations.Refresh();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    public async Task LoadIfNeededAsync()
+    {
+        if (!_hasLoaded)
+            await LoadFromAdAsync();
+    }
 
     partial void OnIncludeServersChanged(bool value) => RebuildVisibleWorkstations();
 
@@ -101,9 +130,7 @@ public partial class WorkstationsViewModel : ObservableObject
     private void RebuildVisibleWorkstations()
     {
         var previousName = SelectedWorkstation?.Name;
-        Workstations.Clear();
-        foreach (var item in _allTargets.Where(x => IncludeServers || !x.IsServer))
-            Workstations.Add(item);
+        Workstations.ReplaceAll(_allTargets.Where(x => IncludeServers || !x.IsServer));
 
         WorkstationCount = Workstations.Count;
         OnlineCount = Workstations.Count(x => x.Inventory?.Status == "Online");
@@ -149,6 +176,7 @@ public partial class WorkstationsViewModel : ObservableObject
             }
 
             RebuildVisibleWorkstations();
+            _hasLoaded = true;
             StatusText = $"Wczytano {WorkstationCount} stacji z domeny {snapshot.Domain} (w pamięci podręcznej: {OnlineCount} online).";
         }
         catch (Exception ex)
@@ -286,15 +314,12 @@ public partial class WorkstationsViewModel : ObservableObject
             return;
         }
 
-        if (requireConfirm)
-        {
-            var answer = MessageBox.Show(
+        if (requireConfirm && !_dialogs.Confirm(
                 $"{confirmMessage}\n\nDocelowe stacje ({hosts.Length}): {string.Join(", ", hosts.Take(10))}{(hosts.Length > 10 ? "…" : string.Empty)}",
                 "Potwierdzenie zdalnej akcji",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning,
-                MessageBoxResult.No);
-            if (answer != MessageBoxResult.Yes) return;
+                isWarning: true))
+        {
+            return;
         }
 
         IsBusy = true;
@@ -394,23 +419,12 @@ public partial class WorkstationsViewModel : ObservableObject
         try
         {
             var diag = await _actionService.GetDiagnosticsAsync(host);
-            DiagnosticsProcesses.Clear();
-            foreach (var p in diag.Processes) DiagnosticsProcesses.Add(p);
-
-            DiagnosticsServices.Clear();
-            foreach (var s in diag.Services) DiagnosticsServices.Add(s);
-
-            DiagnosticsEvents.Clear();
-            foreach (var ev in diag.Events) DiagnosticsEvents.Add(ev);
-
-            DiagnosticsSoftware.Clear();
-            foreach (var sw in diag.InstalledSoftware) DiagnosticsSoftware.Add(sw);
-
-            DiagnosticsShares.Clear();
-            foreach (var sh in diag.Shares) DiagnosticsShares.Add(sh);
-
-            DiagnosticsPorts.Clear();
-            foreach (var pt in diag.ConnectivityChecks) DiagnosticsPorts.Add(pt);
+            DiagnosticsProcesses.ReplaceAll(diag.Processes);
+            DiagnosticsServices.ReplaceAll(diag.Services);
+            DiagnosticsEvents.ReplaceAll(diag.Events);
+            DiagnosticsSoftware.ReplaceAll(diag.InstalledSoftware);
+            DiagnosticsShares.ReplaceAll(diag.Shares);
+            DiagnosticsPorts.ReplaceAll(diag.ConnectivityChecks);
 
             DiagnosticsStatusText = diag.Success
                 ? $"Diagnostyka {host}: procesy {diag.Processes.Count}, usługi {diag.Services.Count}, zdarzenia (48h) {diag.Events.Count}, programy {diag.InstalledSoftware.Count}."
@@ -435,13 +449,11 @@ public partial class WorkstationsViewModel : ObservableObject
         var proc = SelectedProcess;
         var host = SelectedWorkstation.TargetHost;
 
-        var confirm = MessageBox.Show(
-            $"Czy zakończyć proces {proc.Name} (PID {proc.ProcessId}) na stacji {host}?",
-            "Zakończ proces",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
-        if (confirm != MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm(
+                $"Czy zakończyć proces {proc.Name} (PID {proc.ProcessId}) na stacji {host}?",
+                "Zakończ proces",
+                isWarning: true))
+            return;
 
         IsBusy = true;
         try
@@ -475,13 +487,11 @@ public partial class WorkstationsViewModel : ObservableObject
         var svc = SelectedService;
         var host = SelectedWorkstation.TargetHost;
 
-        var confirmation = MessageBox.Show(
-            $"Czy wykonać operację {action} na usłudze {svc.DisplayName} ({svc.Name}) komputera {host}?",
-            "Potwierdzenie operacji na usłudze",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning,
-            MessageBoxResult.No);
-        if (confirmation != MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm(
+                $"Czy wykonać operację {action} na usłudze {svc.DisplayName} ({svc.Name}) komputera {host}?",
+                "Potwierdzenie operacji na usłudze",
+                isWarning: true))
+            return;
 
         IsBusy = true;
         try
@@ -509,13 +519,11 @@ public partial class WorkstationsViewModel : ObservableObject
             return;
         }
         var host = SelectedWorkstation.TargetHost;
-        var confirmation = MessageBox.Show(
-            $"Uruchomić ofertę Pomocy zdalnej do komputera {host}? Na stacji docelowej użytkownik może zostać poproszony o zaakceptowanie połączenia.",
-            "Uruchomienie Pomocy zdalnej",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question,
-            MessageBoxResult.No);
-        if (confirmation != MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm(
+                $"Uruchomić ofertę Pomocy zdalnej do komputera {host}? Na stacji docelowej użytkownik może zostać poproszony o zaakceptowanie połączenia.",
+                "Uruchomienie Pomocy zdalnej",
+                isWarning: false))
+            return;
         try
         {
             await _actionService.LaunchRemoteAssistanceAsync(host);

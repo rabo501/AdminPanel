@@ -1,7 +1,7 @@
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Data;
+using AdminPanel.Collections;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -13,9 +13,13 @@ public partial class AdComputersViewModel : ObservableObject
 {
     private readonly ActiveDirectoryService _activeDirectory;
     private readonly ApplicationSettingsService _settings;
+    private readonly IDialogService _dialogs;
+    private CancellationTokenSource? _searchDebounceCts;
+    private CancellationTokenSource? _recoverySecretTimeout;
+    private bool _hasLoaded;
 
-    public ObservableCollection<AdComputer> Computers { get; } = [];
-    public ObservableCollection<string> KnownOus { get; } = [];
+    public RangeObservableCollection<AdComputer> Computers { get; } = [];
+    public RangeObservableCollection<string> KnownOus { get; } = [];
     public ICollectionView FilteredComputers { get; }
 
     public IReadOnlyList<string> CategoryFilters { get; } =
@@ -37,22 +41,40 @@ public partial class AdComputersViewModel : ObservableObject
     [ObservableProperty] private ComputerRecoveryInfo? recoveryInfo;
     [ObservableProperty] private string recoverySummaryText = "Wybierz komputer i pobierz klucze odzyskiwania BitLocker. Hasła LAPS są dostępne w osobnym module.";
 
-    public AdComputersViewModel(ActiveDirectoryService activeDirectory, ApplicationSettingsService settings)
+    public AdComputersViewModel(ActiveDirectoryService activeDirectory, ApplicationSettingsService settings, IDialogService dialogs)
     {
         _activeDirectory = activeDirectory;
         _settings = settings;
+        _dialogs = dialogs;
         FilteredComputers = CollectionViewSource.GetDefaultView(Computers);
         FilteredComputers.Filter = FilterComputer;
     }
 
-    partial void OnSearchTextChanged(string value) => FilteredComputers.Refresh();
+    partial void OnSearchTextChanged(string value)
+    {
+        _searchDebounceCts?.Cancel();
+        _searchDebounceCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _searchDebounceCts = cts;
+        _ = DebounceFilterAsync(cts.Token);
+    }
+
+    private async Task DebounceFilterAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(200, cancellationToken);
+            FilteredComputers.Refresh();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
     partial void OnSelectedCategoryFilterChanged(string value) => FilteredComputers.Refresh();
     partial void OnSelectedComputerChanged(AdComputer? value)
     {
-        RecoveryInfo = null;
-        RecoverySummaryText = value is null
-            ? "Wybierz komputer z listy."
-            : $"Wybrano: {value.Name} ({value.RoleLabel}). Kliknij „Pobierz klucze BitLocker”, aby odczytać dane z AD.";
+        ClearRecoverySecret();
     }
 
     private bool FilterComputer(object item)
@@ -95,19 +117,12 @@ public partial class AdComputersViewModel : ObservableObject
         try
         {
             var snapshot = await _activeDirectory.GetComputersAsync();
-            Computers.Clear();
-            foreach (var computer in snapshot.Computers)
-                Computers.Add(computer);
-
-            KnownOus.Clear();
-            foreach (var ou in snapshot.Computers
-                         .Select(x => x.OrganizationalUnit)
-                         .Where(x => !string.IsNullOrWhiteSpace(x))
-                         .Distinct(StringComparer.OrdinalIgnoreCase)
-                         .OrderBy(x => x))
-            {
-                KnownOus.Add(ou);
-            }
+            Computers.ReplaceAll(snapshot.Computers);
+            KnownOus.ReplaceAll(snapshot.Computers
+                .Select(x => x.OrganizationalUnit)
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(x => x));
 
             DomainName = snapshot.Domain;
             DomainController = snapshot.DomainController;
@@ -123,6 +138,7 @@ public partial class AdComputersViewModel : ObservableObject
                 : Computers.FirstOrDefault(x => x.Name.Equals(selectedName, StringComparison.OrdinalIgnoreCase))
                   ?? Computers.FirstOrDefault();
 
+            _hasLoaded = true;
             StatusText = $"Pobrano {ComputerCount} obiektów komputerów (serwery: {ServerCount}, nieaktywne >{_settings.InactiveAccountDays}d: {StaleCount}).";
         }
         catch (Exception ex)
@@ -133,6 +149,12 @@ public partial class AdComputersViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    public async Task LoadIfNeededAsync()
+    {
+        if (!_hasLoaded)
+            await RefreshAsync();
     }
 
     public Task RefreshDataAsync() => RefreshAsync();
@@ -164,14 +186,10 @@ public partial class AdComputersViewModel : ObservableObject
         if (IsBusy || SelectedComputer is null)
             return;
 
-        var confirm = MessageBox.Show(
-            $"{confirmText}\n\nKomputer: {SelectedComputer.Name}",
-            "Active Directory – komputery",
-            MessageBoxButton.YesNo,
-            action == "Delete" ? MessageBoxImage.Warning : MessageBoxImage.Question,
-            MessageBoxResult.No);
-
-        if (confirm != MessageBoxResult.Yes)
+        if (!_dialogs.Confirm(
+                $"{confirmText}\n\nKomputer: {SelectedComputer.Name}",
+                "Active Directory – komputery",
+                isWarning: action == "Delete"))
             return;
 
         IsBusy = true;
@@ -195,9 +213,7 @@ public partial class AdComputersViewModel : ObservableObject
     {
         var selectedName = SelectedComputer?.Name;
         var snapshot = await _activeDirectory.GetComputersAsync();
-        Computers.Clear();
-        foreach (var computer in snapshot.Computers)
-            Computers.Add(computer);
+        Computers.ReplaceAll(snapshot.Computers);
         ComputerCount = Computers.Count;
         EnabledCount = Computers.Count(x => x.Enabled);
         DisabledCount = ComputerCount - EnabledCount;
@@ -215,7 +231,7 @@ public partial class AdComputersViewModel : ObservableObject
             return;
 
         IsBusy = true;
-        StatusText = $"Pobieranie kluczy BitLocker / LAPS dla {SelectedComputer.Name}…";
+        StatusText = $"Pobieranie kluczy odzyskiwania BitLocker dla {SelectedComputer.Name}…";
         try
         {
             var info = await _activeDirectory.GetRecoveryKeysAsync(SelectedComputer.Name);
@@ -226,9 +242,13 @@ public partial class AdComputersViewModel : ObservableObject
             if (!string.IsNullOrWhiteSpace(info.LapsPassword))
                 lines.Add($"LAPS ({info.LapsAccount}, wygasa: {info.LapsExpiration}): {info.LapsPassword}");
             else
-                lines.Add("LAPS: brak hasła w atrybutach AD lub brak uprawnień odczytu.");
+                lines.Add("Hasła LAPS są dostępne w osobnym module Windows LAPS.");
             RecoverySummaryText = string.Join(Environment.NewLine, lines);
-            StatusText = $"Odczytano informacje odzyskiwania dla {SelectedComputer.Name} (wpis zapisano w audycie).";
+            _recoverySecretTimeout?.Cancel();
+            _recoverySecretTimeout?.Dispose();
+            _recoverySecretTimeout = new CancellationTokenSource();
+            _ = ClearRecoverySecretAfterDelayAsync(_recoverySecretTimeout.Token);
+            StatusText = $"Odczytano informacje odzyskiwania dla {SelectedComputer.Name} (wpis zapisano w audycie). Dane zostaną ukryte po 60 sekundach.";
         }
         catch (Exception ex)
         {
@@ -238,6 +258,42 @@ public partial class AdComputersViewModel : ObservableObject
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    public void ClearRecoverySecret()
+    {
+        _recoverySecretTimeout?.Cancel();
+        _recoverySecretTimeout?.Dispose();
+        _recoverySecretTimeout = null;
+        RecoveryInfo = null;
+        RecoverySummaryText = SelectedComputer is null
+            ? "Wybierz komputer z listy."
+            : $"Wybrano: {SelectedComputer.Name} ({SelectedComputer.RoleLabel}). Kliknij „Pobierz klucze BitLocker”, aby odczytać dane z AD.";
+    }
+
+    private async Task ClearRecoverySecretAfterDelayAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(60), cancellationToken);
+            var dispatcher = Application.Current?.Dispatcher;
+            if (dispatcher is not null)
+            {
+                await dispatcher.InvokeAsync(() =>
+                {
+                    ClearRecoverySecret();
+                    StatusText = "Klucze odzyskiwania BitLocker/LAPS zostały automatycznie ukryte.";
+                });
+            }
+            else
+            {
+                ClearRecoverySecret();
+                StatusText = "Klucze odzyskiwania BitLocker/LAPS zostały automatycznie ukryte.";
+            }
+        }
+        catch (OperationCanceledException)
+        {
         }
     }
 }

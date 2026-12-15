@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using AdminPanel.Collections;
 using System.IO;
 using AdminPanel.Models;
 using AdminPanel.Services;
@@ -13,7 +13,8 @@ public partial class WindowsUpdateComplianceViewModel : ObservableObject
     private readonly WindowsUpdateService _updates;
     private readonly WorkstationInventoryService _inventory;
     private readonly TaskQueueService _queue;
-    public ObservableCollection<WindowsUpdateComplianceItem> Computers { get; } = [];
+    private readonly IDialogService _dialogs;
+    public RangeObservableCollection<WindowsUpdateComplianceItem> Computers { get; } = [];
 
     [ObservableProperty] private bool includeServers;
     [ObservableProperty] private bool isBusy;
@@ -24,8 +25,8 @@ public partial class WindowsUpdateComplianceViewModel : ObservableObject
     [ObservableProperty] private int rebootCount;
 
     public WindowsUpdateComplianceViewModel(ActiveDirectoryService directory, WindowsUpdateService updates,
-        WorkstationInventoryService inventory, TaskQueueService queue)
-    { _directory = directory; _updates = updates; _inventory = inventory; _queue = queue; }
+        WorkstationInventoryService inventory, TaskQueueService queue, IDialogService dialogs)
+    { _directory = directory; _updates = updates; _inventory = inventory; _queue = queue; _dialogs = dialogs; }
 
     [RelayCommand]
     private async Task RefreshAsync()
@@ -52,26 +53,28 @@ public partial class WindowsUpdateComplianceViewModel : ObservableObject
                 });
 
             var inventory = inventoryResults.ToDictionary(x => x.ComputerName, StringComparer.OrdinalIgnoreCase);
-            Computers.Clear();
-            foreach (var scan in updateResults.OrderBy(x => x.ComputerName, StringComparer.OrdinalIgnoreCase))
-            {
-                inventory.TryGetValue(scan.ComputerName, out var pc);
-                var rebootCheckSucceeded = pc?.Status == "Online";
-                var isCurrent = scan.Status == "Online" && rebootCheckSucceeded && scan.UpdateCount == 0 && pc?.RebootPending != true;
-                Computers.Add(new WindowsUpdateComplianceItem
+            var rows = updateResults
+                .OrderBy(x => x.ComputerName, StringComparer.OrdinalIgnoreCase)
+                .Select(scan =>
                 {
-                    ComputerName = scan.ComputerName,
-                    ScanStatus = scan.Status,
-                    PendingUpdates = scan.UpdateCount,
-                    RebootCheckSucceeded = rebootCheckSucceeded,
-                    RebootPending = pc?.RebootPending == true,
-                    ScannedAt = scan.ScannedAt,
-                    Details = !string.IsNullOrWhiteSpace(scan.ErrorMessage) ? scan.ErrorMessage :
-                        !string.IsNullOrWhiteSpace(scan.WarningMessage) ? scan.WarningMessage :
-                        !rebootCheckSucceeded ? "Nie udało się potwierdzić stanu restartu." :
-                        isCurrent ? "Aktualny – brak oczekujących aktualizacji i restartu." : string.Empty
+                    inventory.TryGetValue(scan.ComputerName, out var pc);
+                    var rebootCheckSucceeded = pc?.Status == "Online";
+                    var isCurrent = scan.Status == "Online" && rebootCheckSucceeded && scan.UpdateCount == 0 && pc?.RebootPending != true;
+                    return new WindowsUpdateComplianceItem
+                    {
+                        ComputerName = scan.ComputerName,
+                        ScanStatus = scan.Status,
+                        PendingUpdates = scan.UpdateCount,
+                        RebootCheckSucceeded = rebootCheckSucceeded,
+                        RebootPending = pc?.RebootPending == true,
+                        ScannedAt = scan.ScannedAt,
+                        Details = !string.IsNullOrWhiteSpace(scan.ErrorMessage) ? scan.ErrorMessage :
+                            !string.IsNullOrWhiteSpace(scan.WarningMessage) ? scan.WarningMessage :
+                            !rebootCheckSucceeded ? "Nie udało się potwierdzić stanu restartu." :
+                            isCurrent ? "Aktualny – brak oczekujących aktualizacji i restartu." : string.Empty
+                    };
                 });
-            }
+            Computers.ReplaceAll(rows);
             ScannedCount = Computers.Count(x => x.ScanStatus == "Online" && x.RebootCheckSucceeded);
             CompliantCount = Computers.Count(x => x.ScanStatus == "Online" && x.RebootCheckSucceeded && x.PendingUpdates == 0 && !x.RebootPending);
             UpdatesCount = Computers.Sum(x => x.PendingUpdates);
@@ -86,13 +89,12 @@ public partial class WindowsUpdateComplianceViewModel : ObservableObject
     private async Task ExportCsvAsync()
     {
         if (Computers.Count == 0) { StatusText = "Najpierw wykonaj skan zgodności."; return; }
-        var dialog = new Microsoft.Win32.SaveFileDialog
-        {
-            Title = "Eksport raportu zgodności Windows Update",
-            Filter = "CSV (*.csv)|*.csv",
-            FileName = $"AdminPanel_Zgodnosc_WindowsUpdate_{DateTime.Now:yyyyMMdd_HHmm}.csv"
-        };
-        if (dialog.ShowDialog() != true) return;
+        var filePath = _dialogs.ShowSaveFileDialog(
+            "Eksport raportu zgodności Windows Update",
+            "CSV (*.csv)|*.csv",
+            ".csv",
+            $"AdminPanel_Zgodnosc_WindowsUpdate_{DateTime.Now:yyyyMMdd_HHmm}.csv");
+        if (string.IsNullOrWhiteSpace(filePath)) return;
         static string Csv(string? value) => InputValidation.CsvEscape(value);
         var lines = new List<string> { "Komputer;Status skanu;Oczekujące aktualizacje;Weryfikacja restartu;Wymagany restart;Czas skanu;Szczegóły" };
         lines.AddRange(Computers.Select(x => string.Join(";", Csv(x.ComputerName), Csv(x.ScanStatus),
@@ -100,8 +102,8 @@ public partial class WindowsUpdateComplianceViewModel : ObservableObject
             Csv(x.RebootPending ? "Tak" : "Nie"), Csv(x.ScannedAt), Csv(x.Details))));
         try
         {
-            await File.WriteAllTextAsync(dialog.FileName, "\uFEFF" + string.Join(Environment.NewLine, lines), System.Text.Encoding.UTF8);
-            StatusText = "Raport zapisano: " + dialog.FileName;
+            await File.WriteAllTextAsync(filePath, "\uFEFF" + string.Join(Environment.NewLine, lines), System.Text.Encoding.UTF8);
+            StatusText = "Raport zapisano: " + filePath;
         }
         catch (Exception ex) { StatusText = "Eksport nie powiódł się: " + ex.Message; }
     }

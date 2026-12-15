@@ -1,5 +1,4 @@
-using System.Collections.ObjectModel;
-using System.Windows;
+using AdminPanel.Collections;
 using AdminPanel.Models;
 using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -10,8 +9,9 @@ namespace AdminPanel.ViewModels;
 public partial class DiskCleanupViewModel : ObservableObject
 {
     private readonly DiskCleanupService _service;
-    public ObservableCollection<DiskCleanupArea> Areas { get; } = [];
-    public ObservableCollection<DiskCleanupDriver> Drivers { get; } = [];
+    private readonly IDialogService _dialogs;
+    public RangeObservableCollection<DiskCleanupArea> Areas { get; } = [];
+    public RangeObservableCollection<DiskCleanupDriver> Drivers { get; } = [];
 
     [ObservableProperty] private string computerName = Environment.MachineName;
     [ObservableProperty] private string statusText = "Wybierz komputer i rozpocznij analizę dysku.";
@@ -25,7 +25,11 @@ public partial class DiskCleanupViewModel : ObservableObject
     [ObservableProperty] private DiskCleanupDriver? selectedDriver;
     [ObservableProperty] private long freeBytes;
 
-    public DiskCleanupViewModel(DiskCleanupService service) => _service = service;
+    public DiskCleanupViewModel(DiskCleanupService service, IDialogService dialogs)
+    {
+        _service = service;
+        _dialogs = dialogs;
+    }
 
     [RelayCommand(CanExecute = nameof(CanStartOperation))]
     private async Task ScanAsync()
@@ -55,13 +59,12 @@ public partial class DiskCleanupViewModel : ObservableObject
         }
 
         var names = string.Join(Environment.NewLine, Areas.Where(x => x.IsSelected).Select(x => "• " + x.Name));
-        var confirm = MessageBox.Show(
-            $"Czy wykonać oczyszczanie na komputerze {ComputerName} dla kategorii:{Environment.NewLine}{names}{Environment.NewLine}{Environment.NewLine}" +
-            "Operacja usuwa pliki tymczasowe i pamięci podręczne. Nie można jej cofnąć.",
-            "Potwierdzenie głębokiego oczyszczania",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        if (confirm != MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm(
+                $"Czy wykonać oczyszczanie na komputerze {ComputerName} dla kategorii:{Environment.NewLine}{names}{Environment.NewLine}{Environment.NewLine}" +
+                "Operacja usuwa pliki tymczasowe i pamięci podręczne. Nie można jej cofnąć.",
+                "Potwierdzenie głębokiego oczyszczania",
+                isWarning: true))
+            return;
 
         IsBusy = true;
         CleanupSummary = "";
@@ -102,13 +105,12 @@ public partial class DiskCleanupViewModel : ObservableObject
             StatusText = "Ten pakiet nie został oznaczony jako bezpieczny kandydat do weryfikacji/usunięcia.";
             return;
         }
-        var confirm = MessageBox.Show(
-            $"Usunąć pakiet {driver.PublishedName}?{Environment.NewLine}{driver.Provider}{Environment.NewLine}{driver.OriginalName}{Environment.NewLine}Wersja: {driver.Version}{Environment.NewLine}{Environment.NewLine}" +
-            "Usuwanie zostanie wykonane bez wymuszania (/force). Jeśli Windows uzna pakiet za używany, operacja zostanie odrzucona.",
-            "Potwierdzenie usunięcia pakietu sterownika",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Warning);
-        if (confirm != MessageBoxResult.Yes) return;
+        if (!_dialogs.Confirm(
+                $"Usunąć pakiet {driver.PublishedName}?{Environment.NewLine}{driver.Provider}{Environment.NewLine}{driver.OriginalName}{Environment.NewLine}Wersja: {driver.Version}{Environment.NewLine}{Environment.NewLine}" +
+                "Usuwanie zostanie wykonane bez wymuszania (/force). Jeśli Windows uzna pakiet za używany, operacja zostanie odrzucona.",
+                "Potwierdzenie usunięcia pakietu sterownika",
+                isWarning: true))
+            return;
 
         IsBusy = true;
         StatusText = $"Usuwanie pakietu {driver.PublishedName} na {ComputerName}…";
@@ -131,11 +133,8 @@ public partial class DiskCleanupViewModel : ObservableObject
     {
         StatusText = $"Pobieranie informacji o dysku i plikach na {ComputerName}…";
         var result = await _service.ScanAsync(ComputerName);
-        Areas.Clear();
-        foreach (var area in result.Areas) Areas.Add(area);
-        Drivers.Clear();
-        foreach (var driver in result.Drivers.OrderByDescending(x => x.Candidate).ThenBy(x => x.Provider).ThenBy(x => x.PublishedName))
-            Drivers.Add(driver);
+        Areas.ReplaceAll(result.Areas);
+        Drivers.ReplaceAll(result.Drivers.OrderByDescending(x => x.Candidate).ThenBy(x => x.Provider).ThenBy(x => x.PublishedName));
         FreeBytes = result.FreeBytes;
         DriveSummary = $"{result.Drive} — wolne {FormatBytes(result.FreeBytes)} z {FormatBytes(result.TotalBytes)}";
         StatusText = $"Analiza zakończona: {result.Areas.Count(x => x.Bytes > 0)} kategorii zawiera dane; wykryto {result.DriverCandidates.Count} potencjalnie starszych pakietów sterowników.";

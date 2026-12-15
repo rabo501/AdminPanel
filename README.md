@@ -9,12 +9,12 @@ AdminPanel to aplikacja desktopowa wspomagająca administrację środowiskiem Wi
 
 Aplikacja korzysta z bieżącej tożsamości Windows. Nie przechowuje haseł administratorów ani osobnego hasła do domeny. Zakres działania poszczególnych funkcji zależy od uprawnień użytkownika, konfiguracji domeny i dostępności usług zdalnego zarządzania.
 
-> Dokumentacja opisuje stan projektu w gałęzi Alpha. Przed wdrożeniem produkcyjnym należy przeprowadzić testy w docelowym środowisku.
+> Dokumentacja opisuje funkcjonalności udostępnione w gałęzi **Gamma**. Przed wdrożeniem produkcyjnym należy przeprowadzić testy w docelowym środowisku.
 
 ## 1. Funkcjonalności
 
 ### Pulpit główny
-Zbiorczy widok stanu środowiska i najważniejszych informacji administracyjnych. Wykorzystuje lokalną pamięć podręczną, aby przyspieszyć prezentację ostatnio zebranych danych.
+Zbiorczy widok stanu środowiska i najważniejszych informacji administracyjnych. Wykorzystuje lokalną pamięć podręczną, aby przyspieszyć prezentację ostatnio zebranych danych. Nowy układ grupuje statystyki w kaflach i eksponuje niedostępne komputery, urządzenia oczekujące na restart, aktualizacje, alerty wygasania oraz ostatnie operacje. Pulpit pokazuje również licznik **zadań wykonywanych w tle**. Liczba jest aktualizowana na bieżąco na podstawie zdarzeń centralnej kolejki i obejmuje wyłącznie zadania ze statusem „W trakcie” – nie obejmuje pozycji oczekujących na uruchomienie. Przy wejściu na pulpit licznik jest odtwarzany z zapisanych danych kolejki.
 
 ### Active Directory – komputery
 Przeglądanie i zarządzanie kontami komputerów domenowych, odczyt informacji o obiektach oraz wybranych danych związanych z kluczami odzyskiwania BitLocker. Operacje wymagają odpowiednich uprawnień w AD.
@@ -31,7 +31,19 @@ Można zaznaczyć wiele kont i usunąć je z wybranej grupy. Operacja dotyczy cz
 Pobieranie listy komputerów z AD i zdalna inwentaryzacja. Zbierane dane obejmują m.in. system operacyjny, wersję i kompilację, producenta i model, procesor, pamięć, adresy IP i MAC, dyski, czas pracy oraz informację o oczekującym restarcie. Moduł zawiera także narzędzia wsparcia i zdalne akcje administracyjne.
 
 ### Monitoring infrastruktury
-Odczyt obciążenia procesora, pamięci, wolnego miejsca na dyskach, stanu wybranych usług i wybranych zdarzeń systemowych. Progi ostrzegawcze są konfigurowalne. Skanowanie wielu komputerów wykorzystuje limit równoległości.
+Odczyt obciążenia procesora, pamięci, wolnego miejsca na dyskach, stanu wybranych usług, oczekującego restartu, kanału zabezpieczeń domeny, zarejestrowanego produktu antywirusowego w Windows Security Center oraz liczby krytycznych zdarzeń systemowych z ostatnich 24 godzin. Pokazywany jest również stan usługi Windows Update (jej zatrzymanie nie jest samo w sobie traktowane jako błąd, ponieważ usługa może działać na żądanie). Progi ostrzegawcze są konfigurowalne. Skanowanie wielu komputerów wykorzystuje limit równoległości i pojedynczy proces PowerShell w trybie wsadowym. Po każdym skanowaniu migawki CPU, RAM, zdarzeń, dysków i alertów są zapisywane w lokalnej tabeli SQLite `MonitoringHistory`. Widok prezentuje ostatnie pomiary. Historia powstaje wyłącznie po ręcznie uruchomionym skanowaniu; aplikacja nie uruchamia w tle ciągłego monitoringu. Jest to skanowanie uruchamiane na żądanie, a nie ciągły agent monitorujący.
+
+### Centrum kondycji infrastruktury
+Osobny widok sprawdza kontrolery domeny: status replikacji AD, synchronizację czasu, DNS, WinRM, lokalizację AD, rolę Global Catalog oraz podstawowe usługi (NTDS, DNS, Netlogon, W32Time i DFSR). Jeżeli moduł RSAT DHCP jest dostępny, odczytuje również autoryzowane serwery DHCP. Kontrola jest uruchamiana ręcznie. Sprawdza także rozwiązywanie nazw DNS i dostępność WinRM do każdego kontrolera. Jeśli moduł RSAT DHCP jest dostępny na komputerze administratora, odczytuje autoryzowane serwery DHCP. Brak modułu DHCP lub odpowiedzi z hosta nie jest traktowany jako potwierdzona awaria usługi.
+
+### Inwentaryzacja oprogramowania
+Nowy moduł zbiera nazwy, wersje, wydawców i daty instalacji programów ze stacji roboczych domeny. Odczyt odbywa się wsadowo przez WinRM, z limitem równoległości zgodnym z konfiguracją aplikacji. Widok umożliwia filtrowanie po komputerze, nazwie programu, wersji i wydawcy oraz pokazuje liczbę komputerów, wpisów i unikalnych nazw programów. Dane pochodzą z rejestru Windows Uninstall (widoki 64-bit i WOW6432Node); aplikacje przenośne, pakiety użytkownika i część instalacji MSIX mogą nie być ujęte.
+
+### Analizator zdarzeń Windows
+Zdalny odczyt dzienników System i Application z wybranego komputera. Można wskazać zakres czasu (1–720 godzin) i limit wyników (10–1000). Wyniki obejmują zdarzenia krytyczne, błędy i ostrzeżenia, czas, identyfikator, źródło oraz opis. Dostępny jest filtr poziomu ważności. Moduł nie modyfikuje dzienników ani konfiguracji komputera. Odczyt wymaga łączności WinRM i odpowiednich praw do dzienników.
+
+### Diagnostyka sieci
+Testy wykonywane z komputera administratora do wskazanego hosta: rozwiązywanie DNS, ICMP/ping, WinRM HTTP/HTTPS oraz wybrane porty TCP (domyślnie 5985, 5986, 445 i 3389). Lista portów jest edytowalna. Wynik pomaga odróżnić problem DNS, brak odpowiedzi ICMP i niedostępność konkretnej usługi TCP. Brak odpowiedzi na ping sam w sobie nie oznacza awarii hosta, ponieważ ICMP może być blokowany przez zaporę.
 
 ### Serwery
 Kontrola stanu serwerów, usług automatycznych, dysków, certyfikatów i informacji związanych z restartem. Dostępna jest kontrola przed i po pracach serwisowych (Pre-Check / Post-Check), pozwalająca porównać stan wybranych usług.
@@ -56,7 +68,7 @@ Odczytowa kontrola wybranych obszarów bezpieczeństwa Active Directory, m.in. k
 Sprawdzanie stanu danych Windows LAPS w AD oraz – przy odpowiednich uprawnieniach – odczyt hasła lokalnego administratora wskazanego komputera. Próba i wynik odczytu są rejestrowane w audycie, ale sama wartość hasła nie jest zapisywana w dzienniku.
 
 ### Okna serwisowe i konsola zadań
-Definiowanie okien serwisowych, zakresu komputerów, czasu trwania i cykliczności. Konsola zadań prezentuje kolejkę operacji, ich stan, postęp i historię. Domyślny limit równoległości wynosi 5 zadań.
+Definiowanie okien serwisowych, zakresu komputerów, czasu trwania i cykliczności. Konsola zadań prezentuje kolejkę operacji, ich stan, postęp i historię. Zadania oczekujące są odróżniane od aktualnie wykonywanych; pulpit główny pokazuje liczbę tych drugich. Domyślny limit równoległości operacji zdalnych wynosi 5. Anulowanie pozycji oczekującej usuwa ją z wykonania; anulowanie zadania już uruchomionego zależy od obsługi tokenu anulowania przez daną operację. Nie każdą rozpoczętą czynność zdalną można bezpiecznie przerwać.
 
 ### Historia i logi
 Rejestr działań administracyjnych: czas, użytkownik Windows, rodzaj operacji, cel, status i opis. Dane są przechowywane lokalnie w SQLite.

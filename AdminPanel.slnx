@@ -1,3 +1,5 @@
 <Solution>
+  <Project Path="src/AdminPanel.Core/AdminPanel.Core.csproj" />
   <Project Path="src/AdminPanel.Wpf/AdminPanel.Wpf.csproj" />
+  <Project Path="src/AdminPanel.Tests/AdminPanel.Tests.csproj" />
 </Solution>

@@ -8,17 +8,17 @@
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <DockPanel Grid.Row="0" Margin="0,0,0,10">
+        <StackPanel Grid.Row="0" Margin="0,0,0,8">
             <StackPanel>
                 <TextBlock Text="Głębokie oczyszczanie dysku" FontSize="20" FontWeight="SemiBold" Foreground="#182230"/>
                 <TextBlock Text="Odzyskiwanie miejsca na dysku systemowym: pliki tymczasowe, cache Windows, magazyn składników i analiza pakietów sterowników." Foreground="#64748B" Margin="0,4,0,0" TextWrapping="Wrap"/>
             </StackPanel>
-            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+            <WrapPanel HorizontalAlignment="Right" Margin="0,4,0,0">
                 <TextBox Width="170" Text="{Binding ComputerName, UpdateSourceTrigger=PropertyChanged}" VerticalContentAlignment="Center" Padding="7,5" Margin="0,0,6,0" ToolTip="Nazwa lokalnego lub zdalnego komputera; kropka oznacza komputer lokalny"/>
                 <Button Content="Analizuj" Command="{Binding ScanCommand}" Padding="12,7" Background="#1D4ED8" Foreground="White"/>
-            </StackPanel>
-        </DockPanel>
-        <Grid Grid.Row="1" Margin="0,0,0,10">
+            </WrapPanel>
+        </StackPanel>
+        <Grid Grid.Row="1" Margin="0,0,0,6">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <Border Background="#EFF6FF" CornerRadius="6" Padding="10">
                 <TextBlock Text="{Binding DriveSummary}" Foreground="#1E40AF" FontWeight="SemiBold"/>
@@ -36,7 +36,7 @@
                             <DataGridTextColumn Header="Dane do oczyszczenia" Binding="{Binding SizeDisplay}" IsReadOnly="True" Width="1*"/>
                         </DataGrid.Columns>
                     </DataGrid>
-                    <Button Grid.Row="1" Content="Wykonaj głębokie oczyszczanie" Command="{Binding CleanSelectedCommand}" Padding="14,8" Margin="0,8,0,0" HorizontalAlignment="Right" Background="#B45309" Foreground="White"/>
+                    <Button Grid.Row="1" Content="Wykonaj głębokie oczyszczanie" Command="{Binding CleanSelectedCommand}" Padding="14,8" Margin="0,4,0,0" HorizontalAlignment="Right" Background="#B45309" Foreground="White"/>
                 </Grid>
             </TabItem>
             <TabItem Header="Sterowniki">
@@ -54,11 +54,11 @@
                             <DataGridTextColumn Header="Status" Binding="{Binding Status}" Width="2*"/>
                         </DataGrid.Columns>
                     </DataGrid>
-                    <Button Grid.Row="2" Content="Usuń zaznaczony pakiet (bez wymuszania)" Command="{Binding RemoveSelectedDriverCommand}" Padding="12,7" Margin="0,8,0,0" HorizontalAlignment="Right" Background="#B91C1C" Foreground="White"/>
+                    <Button Grid.Row="2" Content="Usuń zaznaczony pakiet (bez wymuszania)" Command="{Binding RemoveSelectedDriverCommand}" Padding="12,7" Margin="0,4,0,0" HorizontalAlignment="Right" Background="#B91C1C" Foreground="White"/>
                 </Grid>
             </TabItem>
         </TabControl>
-        <Border Grid.Row="3" Background="#F8FAFC" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="6" Padding="9" Margin="0,8,0,0">
+        <Border Grid.Row="3" Background="#F8FAFC" BorderBrush="#DCE2EA" BorderThickness="1" CornerRadius="6" Padding="9" Margin="0,4,0,0">
             <StackPanel>
                 <ProgressBar Height="5" Margin="0,0,0,8" IsIndeterminate="{Binding IsBusy}" Minimum="0" Maximum="100">
                     <ProgressBar.Style>

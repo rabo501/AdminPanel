@@ -1,0 +1,52 @@
+<UserControl x:Class="AdminPanel.Views.SoftwareInventoryView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <Grid Grid.Row="0" Margin="0,0,0,10">
+   <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="*"/>
+    <ColumnDefinition Width="Auto"/>
+   </Grid.ColumnDefinitions>
+   <StackPanel Grid.Column="0" Margin="0,0,12,0">
+    <TextBlock Text="Inwentaryzacja oprogramowania" FontSize="20" FontWeight="SemiBold"/>
+    <TextBlock Text="{Binding StatusText}" Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,0"/>
+   </StackPanel>
+  </Grid>
+  <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,10">
+   <Border Background="White" Padding="10" Margin="0,0,6,0"><StackPanel><TextBlock Text="KOMPUTERY" FontSize="10" Foreground="#64748B"/><TextBlock Text="{Binding ComputerCount}" FontSize="22" FontWeight="Bold"/></StackPanel></Border>
+   <Border Background="White" Padding="10" Margin="0,0,6,0"><StackPanel><TextBlock Text="WPISY" FontSize="10" Foreground="#64748B"/><TextBlock Text="{Binding SoftwareCount}" FontSize="22" FontWeight="Bold"/></StackPanel></Border>
+   <Border Background="White" Padding="10"><StackPanel><TextBlock Text="UNIKALNE PROGRAMY" FontSize="10" Foreground="#64748B"/><TextBlock Text="{Binding DistinctSoftwareCount}" FontSize="22" FontWeight="Bold"/></StackPanel></Border>
+  </UniformGrid>
+  <DockPanel Grid.Row="2">
+   <TextBox DockPanel.Dock="Top" Text="{Binding FilterText, UpdateSourceTrigger=PropertyChanged}" ToolTip="Filtruj po komputerze, nazwie, wersji lub wydawcy" Margin="0,0,0,8"/>
+   <Grid>
+    <DataGrid ItemsSource="{Binding Items}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" EnableRowVirtualization="True">
+     <DataGrid.Columns>
+      <DataGridTextColumn Header="Komputer" Binding="{Binding ComputerName}" Width="1.1*"/>
+      <DataGridTextColumn Header="Program" Binding="{Binding Name}" Width="2*"/>
+      <DataGridTextColumn Header="Wersja" Binding="{Binding Version}" Width="*"/>
+      <DataGridTextColumn Header="Wydawca" Binding="{Binding Publisher}" Width="1.4*"/>
+      <DataGridTextColumn Header="Data instalacji" Binding="{Binding InstallDate}" Width="110"/>
+     </DataGrid.Columns>
+    </DataGrid>
+    <TextBlock Text="Brak wyników. Uruchom skanowanie lub zmień filtr." Foreground="#64748B" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+     <TextBlock.Style>
+      <Style TargetType="TextBlock">
+       <Setter Property="Visibility" Value="Collapsed"/>
+       <Style.Triggers>
+        <MultiDataTrigger>
+         <MultiDataTrigger.Conditions>
+          <Condition Binding="{Binding Items.Count}" Value="0"/>
+          <Condition Binding="{Binding IsBusy}" Value="False"/>
+         </MultiDataTrigger.Conditions>
+         <Setter Property="Visibility" Value="Visible"/>
+        </MultiDataTrigger>
+       </Style.Triggers>
+      </Style>
+     </TextBlock.Style>
+    </TextBlock>
+   </Grid>
+  </DockPanel>
+ </Grid>
+</UserControl>

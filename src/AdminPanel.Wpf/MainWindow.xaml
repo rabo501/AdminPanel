@@ -31,7 +31,11 @@
                     <Button Content="  Serwery" Command="{Binding NavigateServersCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Aktualizacje" Command="{Binding NavigateUpdatesCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Zgodność Windows Update" Command="{Binding NavigateUpdateComplianceCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
-                    <Button Content="  Monitoring infrastruktury" Command="{Binding NavigateMonitoringCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Centrum kondycji infrastruktury" Command="{Binding NavigateInfrastructureHealthCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Monitoring stacji" Command="{Binding NavigateMonitoringCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Inwentaryzacja oprogramowania" Command="{Binding NavigateSoftwareInventoryCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Analizator zdarzeń Windows" Command="{Binding NavigateEventLogsCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
+                    <Button Content="  Diagnostyka sieci" Command="{Binding NavigateNetworkDiagnosticsCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Zasady grupy (GPO)" Command="{Binding NavigateGpoCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
                     <Button Content="  Okna serwisowe" Command="{Binding NavigateMaintenanceCommand}" HorizontalContentAlignment="Left" Margin="10,2" Background="Transparent" Foreground="#DCE5F1"/>
 
@@ -50,7 +54,7 @@
                         <TextBlock Text="KONTEKST URUCHOMIENIA" Foreground="#91A2BA" FontSize="9" FontWeight="Bold"/>
                         <TextBlock Text="{Binding CurrentIdentity}" Foreground="White" FontSize="12" Margin="0,6,0,0"/>
                         <TextBlock Text="Windows PowerShell 5.1" Foreground="#AAB8CC" FontSize="10"/>
-                        <Button Content="O programie" Click="About_Click" Margin="0,10,0,0" Padding="8,5" HorizontalAlignment="Stretch" Background="#31445F" Foreground="White" BorderThickness="0" Cursor="Hand"/>
+                        <Button Content="O programie" Click="About_Click" Margin="0,6,0,0" Padding="8,5" HorizontalAlignment="Stretch" Background="#31445F" Foreground="White" BorderThickness="0" Cursor="Hand"/>
                     </StackPanel>
                 </Border>
             </DockPanel>
@@ -59,26 +63,65 @@
         <Grid Grid.Column="1" Margin="14,14,14,12">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <DockPanel Grid.Row="0" Margin="0,0,0,10" LastChildFill="True">
-                <StackPanel>
-                    <TextBlock Text="{Binding PageTitle}" FontSize="21" FontWeight="Bold" Foreground="{StaticResource TextBrush}"/>
-                    <TextBlock Text="{Binding PageSubtitle}" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0"/>
-                </StackPanel>
-                <Border DockPanel.Dock="Right" Background="White" CornerRadius="12" Padding="8,5" VerticalAlignment="Center" Margin="8,0,0,0" MaxWidth="220">
+            <StackPanel Grid.Row="0" Margin="0,0,0,8">
+                <TextBlock Text="{Binding PageTitle}" FontSize="21" FontWeight="Bold" Foreground="{StaticResource TextBrush}"/>
+                <TextBlock Text="{Binding PageSubtitle}" Foreground="{StaticResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                <Border Background="White" CornerRadius="12" Padding="8,5" HorizontalAlignment="Right" Margin="0,4,0,0" MaxWidth="320">
                     <TextBlock Text="{Binding EnvironmentLabel}" Foreground="#334155" FontSize="10" TextWrapping="Wrap"/>
                 </Border>
-            </DockPanel>
+            </StackPanel>
 
-            <ContentControl Grid.Row="1" Content="{Binding CurrentView}"/>
+            <Border Grid.Row="1" Margin="0,0,0,6" Padding="10,7" CornerRadius="6"
+                    Background="#FFF7ED" BorderBrush="#FDBA74" BorderThickness="1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsReadOnlyMode}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="TRYB TYLKO DO ODCZYTU — operacje modyfikujące i destrukcyjne są zablokowane."
+                           Foreground="#9A3412" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            </Border>
 
-            <Border Grid.Row="2" Margin="0,8,0,0" Padding="0,7,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
-                <DockPanel>
+            <Border Grid.Row="2" Margin="0,0,0,8" Padding="8,6" Background="White" CornerRadius="6">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasCurrentViewAction}" Value="True">
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Button Content="{Binding CurrentViewActionText}"
+                        Command="{Binding CurrentViewActionCommand}"
+                        Visibility="Visible"
+                        MinWidth="210"
+                        MinHeight="38"
+                        Padding="16,8"
+                        HorizontalAlignment="Right"
+                        Background="#2563EB"
+                        Foreground="White"
+                        FontWeight="SemiBold"/>
+            </Border>
+
+            <ContentControl Grid.Row="3" Content="{Binding CurrentView}"/>
+
+            <Border Grid.Row="4" Margin="0,4,0,0" Padding="0,5,0,0" BorderBrush="#DCE2EA" BorderThickness="0,1,0,0">
+                <DockPanel LastChildFill="False">
                     <TextBlock Text="{Binding StatusMessage}" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
-                    <TextBlock DockPanel.Dock="Right" Text="AdminPanel • Gałąź Beta" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
+                    <TextBlock DockPanel.Dock="Right" Text="AdminPanel • Gałąź Gamma" Foreground="{StaticResource MutedBrush}" FontSize="11"/>
                 </DockPanel>
             </Border>
         </Grid>

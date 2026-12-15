@@ -1,5 +1,6 @@
 using System.Security.Principal;
 using System.Windows;
+using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using AdminPanel.Views;
@@ -14,6 +15,10 @@ public partial class MainViewModel : ObservableObject
     private readonly AdUsersViewModel _adUsers;
     private readonly WorkstationsViewModel _workstations;
     private readonly MonitoringViewModel _monitoring;
+    private readonly InfrastructureHealthViewModel _infrastructureHealth;
+    private readonly SoftwareInventoryViewModel _softwareInventory;
+    private readonly EventLogViewModel _eventLogs;
+    private readonly NetworkDiagnosticsViewModel _networkDiagnostics;
     private readonly GpoViewModel _gpo;
     private readonly WindowsUpdateComplianceViewModel _updateCompliance;
     private readonly ServersViewModel _servers;
@@ -22,13 +27,20 @@ public partial class MainViewModel : ObservableObject
     private readonly MaintenanceWindowsViewModel _maintenanceWindows;
     private readonly TaskQueueViewModel _taskQueue;
     private readonly ApplicationSettingsViewModel _settings;
+
+    public bool IsReadOnlyMode => _settings.IsReadOnlyModeActive;
     private readonly EnvironmentCheckViewModel _environmentCheck;
     private readonly DirectorySecurityViewModel _directorySecurity;
     private readonly LapsViewModel _laps;
     private readonly DiskCleanupViewModel _diskCleanup;
     private readonly IServiceProvider _services;
 
+    private CancellationTokenSource? _navigationCts;
+
     [ObservableProperty] private object currentView = null!;
+    [ObservableProperty] private string currentViewActionText = string.Empty;
+    [ObservableProperty] private ICommand? currentViewActionCommand;
+    [ObservableProperty] private bool hasCurrentViewAction;
     [ObservableProperty] private string pageTitle = "Pulpit główny";
     [ObservableProperty] private string pageSubtitle = "Przegląd środowiska i najważniejszych zadań administracyjnych";
     [ObservableProperty] private string statusMessage = "Aplikacja uruchomiona.";
@@ -41,6 +53,10 @@ public partial class MainViewModel : ObservableObject
         AdUsersViewModel adUsers,
         WorkstationsViewModel workstations,
         MonitoringViewModel monitoring,
+        InfrastructureHealthViewModel infrastructureHealth,
+        SoftwareInventoryViewModel softwareInventory,
+        EventLogViewModel eventLogs,
+        NetworkDiagnosticsViewModel networkDiagnostics,
         GpoViewModel gpo,
         WindowsUpdateComplianceViewModel updateCompliance,
         ServersViewModel servers,
@@ -60,6 +76,10 @@ public partial class MainViewModel : ObservableObject
         _adUsers = adUsers;
         _workstations = workstations;
         _monitoring = monitoring;
+        _infrastructureHealth = infrastructureHealth;
+        _softwareInventory = softwareInventory;
+        _eventLogs = eventLogs;
+        _networkDiagnostics = networkDiagnostics;
         _gpo = gpo;
         _updateCompliance = updateCompliance;
         _servers = servers;
@@ -68,113 +88,166 @@ public partial class MainViewModel : ObservableObject
         _maintenanceWindows = maintenanceWindows;
         _taskQueue = taskQueue;
         _settings = settings;
+        _settings.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ApplicationSettingsViewModel.IsReadOnlyModeActive))
+                OnPropertyChanged(nameof(IsReadOnlyMode));
+        };
         _environmentCheck = environmentCheck;
         _directorySecurity = directorySecurity;
         _laps = laps;
         _diskCleanup = diskCleanup;
         _services = services;
-        CurrentView = new DashboardView { DataContext = _dashboard };
+        CurrentView = _dashboard;
     }
 
-    private void Navigate(string title, string subtitle, object view)
+    private CancellationToken Navigate(string title, string subtitle, object viewModel)
     {
+        _navigationCts?.Cancel();
+        _navigationCts?.Dispose();
+        _navigationCts = new CancellationTokenSource();
+
         _laps.ClearSecret();
+        _adComputers.ClearRecoverySecret();
         PageTitle = title;
         PageSubtitle = subtitle;
-        CurrentView = view;
+        CurrentView = viewModel;
+        (CurrentViewActionText, CurrentViewActionCommand) = viewModel switch
+        {
+            InfrastructureHealthViewModel => ("Sprawdź kondycję domeny", _infrastructureHealth.RefreshCommand),
+            SoftwareInventoryViewModel => ("Skanuj oprogramowanie", _softwareInventory.RefreshCommand),
+            _ => (string.Empty, null)
+        };
+        HasCurrentViewAction = CurrentViewActionCommand is not null;
         StatusMessage = $"Wybrano moduł: {title}.";
+        return _navigationCts.Token;
     }
 
     [RelayCommand]
     private void NavigateDashboard()
     {
-        Navigate("Pulpit główny", "Bieżący stan domeny, stacji roboczych, serwerów, aktualizacji i operacji administracyjnych", new DashboardView { DataContext = _dashboard });
+        Navigate("Pulpit główny", "Bieżący stan domeny, stacji roboczych, serwerów, aktualizacji i operacji administracyjnych", _dashboard);
         StatusMessage = _dashboard.StatusText;
     }
 
     [RelayCommand]
     private async Task NavigateAdAsync()
     {
-        Navigate("Active Directory – komputery", "Zarządzanie kontami komputerów domenowych, OU oraz odczyt kluczy BitLocker", new AdComputersView { DataContext = _adComputers });
-        await _adComputers.RefreshDataAsync();
-        StatusMessage = _adComputers.StatusText;
+        var token = Navigate("Active Directory – komputery", "Zarządzanie kontami komputerów domenowych, OU oraz odczyt kluczy BitLocker", _adComputers);
+        await _adComputers.LoadIfNeededAsync();
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _adComputers))
+            StatusMessage = _adComputers.StatusText;
     }
 
     [RelayCommand]
     private async Task NavigateUsersAsync()
     {
-        Navigate("Użytkownicy AD", "Zarządzanie kontami, szablonami onboardingu, offboardingiem, hasłami i grupami AD", new AdUsersView { DataContext = _adUsers });
+        var token = Navigate("Użytkownicy AD", "Zarządzanie kontami, szablonami onboardingu, offboardingiem, hasłami i grupami AD", _adUsers);
         await _adUsers.LoadIfNeededAsync();
-        StatusMessage = _adUsers.StatusText;
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _adUsers))
+            StatusMessage = _adUsers.StatusText;
     }
 
     [RelayCommand]
     private async Task NavigateComputersAsync()
     {
-        Navigate("Stacje robocze", "Inwentaryzacja CIM/WinRM, szybkie akcje wsparcia oraz zdalna diagnostyka", new WorkstationsView { DataContext = _workstations });
-        await _workstations.LoadFromAdCommand.ExecuteAsync(null);
-        StatusMessage = _workstations.StatusText;
+        var token = Navigate("Stacje robocze", "Inwentaryzacja CIM/WinRM, szybkie akcje wsparcia oraz zdalna diagnostyka", _workstations);
+        await _workstations.LoadIfNeededAsync();
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _workstations))
+            StatusMessage = _workstations.StatusText;
     }
 
     [RelayCommand]
     private async Task NavigateServersAsync()
     {
-        Navigate("Serwery", "Kontrola zdrowia serwerów, usług automatycznych, dysków, certyfikatów i okien restartów", new ServersView { DataContext = _servers });
-        await _servers.LoadFromAdCommand.ExecuteAsync(null);
-        StatusMessage = _servers.StatusText;
+        var token = Navigate("Serwery", "Kontrola zdrowia serwerów, usług automatycznych, dysków, certyfikatów i okien restartów", _servers);
+        await _servers.LoadIfNeededAsync();
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _servers))
+            StatusMessage = _servers.StatusText;
     }
 
     [RelayCommand]
     private async Task NavigateUpdatesAsync()
     {
-        Navigate("Aktualizacje", "Skanowanie oraz kontrolowana instalacja aktualizacji Windows na stacjach i serwerach", new WindowsUpdatesView { DataContext = _windowsUpdates });
+        var token = Navigate("Aktualizacje", "Skanowanie oraz kontrolowana instalacja aktualizacji Windows na stacjach i serwerach", _windowsUpdates);
         if (_windowsUpdates.Computers.Count == 0)
             await _windowsUpdates.LoadFromAdCommand.ExecuteAsync(null);
-        StatusMessage = _windowsUpdates.StatusText;
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _windowsUpdates))
+            StatusMessage = _windowsUpdates.StatusText;
     }
-
 
     [RelayCommand]
     private async Task NavigateMonitoringAsync()
     {
-        Navigate("Monitoring infrastruktury", "Bieżący odczyt zasobów, dysków, usług i zdarzeń stacji roboczych", new MonitoringView { DataContext = _monitoring });
+        var token = Navigate("Monitoring infrastruktury", "Bieżący odczyt zasobów, dysków, usług i zdarzeń stacji roboczych", _monitoring);
         if (_monitoring.Results.Count == 0)
             await _monitoring.RefreshCommand.ExecuteAsync(null);
-        StatusMessage = _monitoring.StatusText;
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _monitoring))
+            StatusMessage = _monitoring.StatusText;
+    }
+
+    [RelayCommand]
+    private void NavigateInfrastructureHealth()
+    {
+        Navigate("Centrum kondycji infrastruktury", "Kontrola kontrolerów domeny, replikacji, synchronizacji czasu i usług krytycznych", _infrastructureHealth);
+        StatusMessage = _infrastructureHealth.StatusText;
+    }
+
+    [RelayCommand]
+    private void NavigateSoftwareInventory()
+    {
+        Navigate("Inwentaryzacja oprogramowania", "Zestawienie zainstalowanych programów i wersji na stacjach roboczych", _softwareInventory);
+        StatusMessage = _softwareInventory.StatusText;
+    }
+
+    [RelayCommand]
+    private void NavigateEventLogs()
+    {
+        Navigate("Analizator zdarzeń Windows", "Zdalny odczyt dzienników System i Application, filtrowanie po czasie i poziomie", _eventLogs);
+    }
+
+    [RelayCommand]
+    private void NavigateNetworkDiagnostics()
+    {
+        Navigate("Diagnostyka sieci", "Test DNS, ICMP, WinRM i wybranych portów TCP z komputera administratora", _networkDiagnostics);
     }
 
     [RelayCommand]
     private async Task NavigateGpoAsync()
     {
-        Navigate("Zasady grupy (GPO)", "Odczyt zasad domenowych i ich powiązań z jednostkami OU", new GpoView { DataContext = _gpo });
+        var token = Navigate("Zasady grupy (GPO)", "Odczyt zasad domenowych i ich powiązań z jednostkami OU", _gpo);
         if (_gpo.Gpos.Count == 0)
             await _gpo.RefreshCommand.ExecuteAsync(null);
-        StatusMessage = _gpo.StatusText;
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _gpo))
+            StatusMessage = _gpo.StatusText;
     }
 
     [RelayCommand]
     private async Task NavigateUpdateComplianceAsync()
     {
-        Navigate("Zgodność Windows Update", "Raport aktualizacji oczekujących i wymaganych restartów", new WindowsUpdateComplianceView { DataContext = _updateCompliance });
+        var token = Navigate("Zgodność Windows Update", "Raport aktualizacji oczekujących i wymaganych restartów", _updateCompliance);
         if (_updateCompliance.Computers.Count == 0)
             await _updateCompliance.RefreshCommand.ExecuteAsync(null);
-        StatusMessage = _updateCompliance.StatusText;
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _updateCompliance))
+            StatusMessage = _updateCompliance.StatusText;
     }
 
     [RelayCommand]
     private async Task NavigateMaintenanceAsync()
     {
-        Navigate("Okna serwisowe", "Planowanie terminów i zakresu prac konserwacyjnych", new MaintenanceWindowsView { DataContext = _maintenanceWindows });
+        var token = Navigate("Okna serwisowe", "Planowanie terminów i zakresu prac konserwacyjnych", _maintenanceWindows);
         await _maintenanceWindows.LoadCommand.ExecuteAsync(null);
-        StatusMessage = _maintenanceWindows.StatusText;
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _maintenanceWindows))
+            StatusMessage = _maintenanceWindows.StatusText;
     }
 
     [RelayCommand]
     private async Task NavigateTasksAsync()
     {
-        Navigate("Konsola zadań", "Centralna kolejka, postęp i historia operacji administracyjnych", new TaskQueueView { DataContext = _taskQueue });
+        var token = Navigate("Konsola zadań", "Centralna kolejka, postęp i historia operacji administracyjnych", _taskQueue);
         await _taskQueue.RefreshCommand.ExecuteAsync(null);
-        StatusMessage = _taskQueue.StatusText;
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _taskQueue))
+            StatusMessage = _taskQueue.StatusText;
     }
 
     [RelayCommand]
@@ -182,11 +255,10 @@ public partial class MainViewModel : ObservableObject
     {
         var targets = CurrentView switch
         {
-            WorkstationsView => _workstations.Workstations.Where(x => x.IsSelected).Select(x => x.TargetHost).ToArray(),
-            ServersView => _servers.Servers.Where(x => x.IsSelected).Select(x => x.TargetHost).ToArray(),
+            WorkstationsViewModel => _workstations.Workstations.Where(x => x.IsSelected).Select(x => x.TargetHost).ToArray(),
+            ServersViewModel => _servers.Servers.Where(x => x.IsSelected).Select(x => x.TargetHost).ToArray(),
             _ => Array.Empty<string>()
         };
-
         var window = _services.GetRequiredService<PowerShellConsoleWindow>();
         if (targets.Length > 0)
             window.PrepopulateTargets(targets);
@@ -196,40 +268,43 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void NavigateLogs() => Navigate("Historia i logi", "Rejestr działań administratora, filtrowanie i eksport audytu", new AuditLogView { DataContext = _auditLog });
+    private void NavigateLogs() => Navigate("Historia i logi", "Rejestr działań administratora, filtrowanie i eksport audytu", _auditLog);
 
     [RelayCommand]
-    private void NavigateSettings() => Navigate("Konfiguracja", "Ustawienia domeny, jednostek OU, progów alertowych i narzędzi", new ApplicationSettingsView { DataContext = _settings });
+    private void NavigateSettings() => Navigate("Konfiguracja", "Ustawienia domeny, jednostek OU, progów alertowych i narzędzi", _settings);
 
     [RelayCommand]
     private async Task NavigateSecurityAuditAsync()
     {
-        Navigate("Audyt bezpieczeństwa AD", "Kontrola kont uprzywilejowanych, haseł, Kerberos i nieaktywnych obiektów", new DirectorySecurityView { DataContext = _directorySecurity });
+        var token = Navigate("Audyt bezpieczeństwa AD", "Kontrola kont uprzywilejowanych, haseł, Kerberos i nieaktywnych obiektów", _directorySecurity);
         if (_directorySecurity.Findings.Count == 0)
             await _directorySecurity.RunAuditCommand.ExecuteAsync(null);
-        StatusMessage = _directorySecurity.StatusText;
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _directorySecurity))
+            StatusMessage = _directorySecurity.StatusText;
     }
 
     [RelayCommand]
     private async Task NavigateLapsAsync()
     {
-        Navigate("Windows LAPS", "Stan rotacji haseł administratora lokalnego i kontrolowany odczyt", new LapsView { DataContext = _laps });
+        var token = Navigate("Windows LAPS", "Stan rotacji haseł administratora lokalnego i kontrolowany odczyt", _laps);
         if (_laps.Computers.Count == 0)
             await _laps.RefreshCommand.ExecuteAsync(null);
-        StatusMessage = _laps.StatusText;
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _laps))
+            StatusMessage = _laps.StatusText;
     }
 
     [RelayCommand]
     private void NavigateDiskCleanup()
     {
-        Navigate("Głębokie oczyszczanie dysku", "Odzyskiwanie miejsca na dysku systemowym i kontrola pakietów sterowników", new DiskCleanupView { DataContext = _diskCleanup });
+        Navigate("Głębokie oczyszczanie dysku", "Odzyskiwanie miejsca na dysku systemowym i kontrola pakietów sterowników", _diskCleanup);
     }
 
     [RelayCommand]
     private async Task NavigateEnvironmentCheckAsync()
     {
-        Navigate("Stan środowiska", "Kontrola lokalnych składników wymaganych do pracy AdminPanel", new EnvironmentCheckView { DataContext = _environmentCheck });
+        var token = Navigate("Stan środowiska", "Kontrola lokalnych składników wymaganych do pracy AdminPanel", _environmentCheck);
         await _environmentCheck.RunCommand.ExecuteAsync(null);
-        StatusMessage = _environmentCheck.StatusText;
+        if (!token.IsCancellationRequested && ReferenceEquals(CurrentView, _environmentCheck))
+            StatusMessage = _environmentCheck.StatusText;
     }
 }

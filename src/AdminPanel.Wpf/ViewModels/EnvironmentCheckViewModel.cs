@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+using AdminPanel.Collections;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using AdminPanel.Services;
@@ -9,7 +9,7 @@ public partial class EnvironmentCheckViewModel : ObservableObject
 {
     private readonly EnvironmentCheckService _service;
     private readonly AuditLogService _audit;
-    public ObservableCollection<EnvironmentCheckItem> Checks { get; } = [];
+    public RangeObservableCollection<EnvironmentCheckItem> Checks { get; } = [];
 
     [ObservableProperty] private string statusText = "Kontrola lokalnego środowiska nie została jeszcze wykonana.";
     [ObservableProperty] private bool isBusy;
@@ -30,8 +30,7 @@ public partial class EnvironmentCheckViewModel : ObservableObject
         try
         {
             var results = await _service.CheckAsync();
-            Checks.Clear();
-            foreach (var item in results) Checks.Add(item);
+            Checks.ReplaceAll(results);
             ProblemCount = results.Count(x => x.Required && x.Status is not "OK");
             StatusText = ProblemCount == 0
                 ? "Kontrola zakończona. Wymagane składniki lokalne są dostępne."
