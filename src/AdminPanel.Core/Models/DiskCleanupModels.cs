@@ -9,7 +9,11 @@ public sealed partial class DiskCleanupArea : ObservableObject
     [JsonPropertyName("Name")] public string Name { get; set; } = "";
     [JsonPropertyName("Bytes")] public long Bytes { get; set; }
     [ObservableProperty] private bool isSelected;
-    public string SizeDisplay => Bytes <= 0 ? "—" : $"{Bytes / 1024d / 1024d:N1} MB";
+    public string SizeDisplay => Bytes <= 0
+        ? "—"
+        : Bytes >= 1024L * 1024 * 1024
+            ? $"{Bytes / 1024d / 1024d / 1024d:N2} GB"
+            : $"{Bytes / 1024d / 1024d:N1} MB";
 }
 
 public sealed class DiskCleanupDriver

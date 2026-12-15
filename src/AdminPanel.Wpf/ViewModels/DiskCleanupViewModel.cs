@@ -59,9 +59,22 @@ public partial class DiskCleanupViewModel : ObservableObject
         }
 
         var names = string.Join(Environment.NewLine, Areas.Where(x => x.IsSelected).Select(x => "• " + x.Name));
+        var dataWarning = new List<string>();
+        if (selected.Contains("RecycleBin", StringComparer.OrdinalIgnoreCase))
+            dataWarning.Add("Kosz: cała zawartość zostanie trwale usunięta i nie będzie można jej odzyskać.");
+        if (selected.Contains("ErrorReports", StringComparer.OrdinalIgnoreCase))
+            dataWarning.Add("Raporty błędów: starsze niż 7 dni zrzuty pamięci i raporty przydatne w diagnostyce zostaną usunięte.");
+        var operationNotes = new List<string>
+        {
+            "Pliki młodsze niż 7 dni pozostaną na dysku. Nie są usuwane dokumenty użytkowników."
+        };
+        if (selected.Contains("ComponentStore", StringComparer.OrdinalIgnoreCase))
+            operationNotes.Add("Konserwacja magazynu składników nie używa /ResetBase i zachowuje możliwość odinstalowania aktualizacji.");
+        operationNotes.AddRange(dataWarning);
+        var warningText = Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, operationNotes);
         if (!_dialogs.Confirm(
                 $"Czy wykonać oczyszczanie na komputerze {ComputerName} dla kategorii:{Environment.NewLine}{names}{Environment.NewLine}{Environment.NewLine}" +
-                "Operacja usuwa pliki tymczasowe i pamięci podręczne. Nie można jej cofnąć.",
+                "Operacja usuwa wyłącznie zawartość zaznaczonych kategorii i nie można jej cofnąć." + warningText,
                 "Potwierdzenie głębokiego oczyszczania",
                 isWarning: true))
             return;
@@ -69,6 +82,7 @@ public partial class DiskCleanupViewModel : ObservableObject
         IsBusy = true;
         CleanupSummary = "";
         StatusText = $"Przygotowywanie głębokiego oczyszczania na {ComputerName}…";
+        var freeBytesBeforeCleanup = FreeBytes;
         try
         {
             await Task.Delay(100); // pozwól UI pokazać stan przygotowania
@@ -77,12 +91,17 @@ public partial class DiskCleanupViewModel : ObservableObject
 
             var result = await _service.CleanAsync(ComputerName, selected);
             var total = result.Results.Sum(x => x.FreedBytes);
-            var details = string.Join(Environment.NewLine, result.Results.Select(x => $"{x.Name}: {(x.FreedBytes > 0 ? FormatBytes(x.FreedBytes) : x.Message)}"));
-            CleanupSummary = $"Zakończono. Wykryty odzysk: {FormatBytes(total)}{Environment.NewLine}{details}";
+            var details = string.Join(Environment.NewLine, result.Results.Select(x =>
+                $"{x.Name}: {(x.FreedBytes > 0 ? FormatBytes(x.FreedBytes) + " — " : "")}{x.Message}"));
 
             StatusText = "Oczyszczanie zakończone. Ponownie analizuję dysk i aktualizuję listę…";
             await Task.Delay(100);
             await ScanCoreAsync();
+            var observedChange = FreeBytes - freeBytesBeforeCleanup;
+            var observedText = observedChange >= 0
+                ? $"Wolnego miejsca przybyło: {FormatBytes(observedChange)}."
+                : $"Wolnego miejsca ubyło: {FormatBytes(Math.Abs(observedChange))} (zmiany innych procesów mogły wpłynąć na pomiar).";
+            CleanupSummary = $"Szacowany rozmiar usuniętych plików: {FormatBytes(total)}. {observedText}{Environment.NewLine}{details}";
             StatusText = "Oczyszczanie i ponowna analiza zakończone.";
         }
         catch (Exception ex)
@@ -107,7 +126,7 @@ public partial class DiskCleanupViewModel : ObservableObject
         }
         if (!_dialogs.Confirm(
                 $"Usunąć pakiet {driver.PublishedName}?{Environment.NewLine}{driver.Provider}{Environment.NewLine}{driver.OriginalName}{Environment.NewLine}Wersja: {driver.Version}{Environment.NewLine}{Environment.NewLine}" +
-                "Usuwanie zostanie wykonane bez wymuszania (/force). Jeśli Windows uzna pakiet za używany, operacja zostanie odrzucona.",
+                "Usuwanie zostanie wykonane bez wymuszania (/force). Jeśli Windows uzna pakiet za używany, operacja zostanie odrzucona. Usunięcie pakietu może odebrać możliwość powrotu do starszej wersji sterownika.",
                 "Potwierdzenie usunięcia pakietu sterownika",
                 isWarning: true))
             return;
@@ -143,7 +162,7 @@ public partial class DiskCleanupViewModel : ObservableObject
     [RelayCommand]
     private void SelectRecommended()
     {
-        foreach (var area in Areas) area.IsSelected = area.Id is "WindowsTemp" or "UserTemp" or "WindowsUpdateCache" or "DeliveryOptimization" or "ErrorReports" or "Thumbnails" or "RecycleBin" or "ComponentStore";
+        foreach (var area in Areas) area.IsSelected = area.Id is "WindowsTemp" or "UserTemp" or "WindowsUpdateCache" or "DeliveryOptimization" or "Thumbnails" or "ComponentStore";
     }
 
     private static string FormatBytes(long bytes) => bytes >= 1024L * 1024 * 1024

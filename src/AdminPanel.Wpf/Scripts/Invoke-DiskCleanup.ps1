@@ -21,12 +21,53 @@ $work = {
     if ([string]::IsNullOrWhiteSpace($systemDrive)) { $systemDrive = 'C:' }
     $root = $systemDrive.TrimEnd('\') + '\'
 
-    function Get-FolderBytes([string]$Path) {
-        if (-not (Test-Path -LiteralPath $Path -PathType Container)) { return [int64]0 }
+    function Test-CleanupFolder([string]$Path) {
+        try { return [bool](Test-Path -LiteralPath $Path -PathType Container -ErrorAction Stop) }
+        catch { return $false }
+    }
+
+    function Get-FolderBytes([string]$Path, [datetime]$CutoffUtc = [datetime]::MinValue) {
+        if (-not (Test-CleanupFolder $Path)) { return [int64]0 }
+        try {
+            $rootItem = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+            if (($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) { return [int64]0 }
+        } catch { return [int64]0 }
         $sum = [int64]0
+        # -Recurse nie przechodzi przez punkty ponownej analizy w Windows PowerShell 5.1.
         Get-ChildItem -LiteralPath $Path -File -Force -Recurse -ErrorAction SilentlyContinue |
-            ForEach-Object { $sum += [int64]$_.Length }
+            Where-Object {
+                ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -eq 0 -and
+                $_.LastWriteTimeUtc -lt $CutoffUtc
+            } | ForEach-Object { $sum += [int64]$_.Length }
         return $sum
+    }
+
+    function Remove-CleanupContents([string]$Path, [datetime]$CutoffUtc, [System.Collections.Generic.List[string]]$Warnings) {
+        if (-not (Test-CleanupFolder $Path)) { return }
+        try {
+            $rootItem = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+            if (($rootItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                $Warnings.Add("Pominięto katalog będący punktem ponownej analizy: $Path")
+                return
+            }
+            # Usuwamy wyłącznie stare pliki. Katalogi i nowsze pliki pozostają,
+            # aby nie naruszyć danych chwilowo używanych przez aplikacje.
+            $enumerationErrors = @()
+            $files = @(Get-ChildItem -LiteralPath $Path -File -Force -Recurse -ErrorAction SilentlyContinue -ErrorVariable +enumerationErrors)
+            foreach ($enumerationError in $enumerationErrors) {
+                $Warnings.Add("Pominięto niedostępną część '$Path': $($enumerationError.Exception.Message)")
+            }
+            foreach ($file in $files) {
+                if (($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0) {
+                    $Warnings.Add("Pominięto punkt ponownej analizy: $($file.FullName)")
+                    continue
+                }
+                if ($file.LastWriteTimeUtc -ge $CutoffUtc) { continue }
+                try { Remove-Item -LiteralPath $file.FullName -Force -ErrorAction Stop }
+                catch { $Warnings.Add("Nie usunięto '$($file.FullName)': $($_.Exception.Message)") }
+            }
+        }
+        catch { $Warnings.Add("Nie można odczytać '$Path': $($_.Exception.Message)") }
     }
 
     function Get-UserTempPaths {
@@ -35,30 +76,30 @@ $work = {
         # administracyjne, a nie profile użytkowników komputera docelowego.
         # Dlatego uwzględniamy katalogi profili z dysku systemowego.
         $profilesRoot = Join-Path $root 'Users'
-        if (Test-Path -LiteralPath $profilesRoot -PathType Container) {
+        if (Test-CleanupFolder $profilesRoot) {
             $excludedProfiles = @('Public', 'Default', 'Default User', 'All Users')
             foreach ($profile in Get-ChildItem -LiteralPath $profilesRoot -Directory -Force -ErrorAction SilentlyContinue) {
                 if ($excludedProfiles -contains $profile.Name) { continue }
                 $tempPath = Join-Path $profile.FullName 'AppData\Local\Temp'
-                if (Test-Path -LiteralPath $tempPath -PathType Container) { $paths += $tempPath }
+                if (Test-CleanupFolder $tempPath) { $paths += $tempPath }
             }
         }
 
         # Uwzględnij także profile zarejestrowane przez Windows, jeśli mają
         # niestandardową lokalizację poza katalogiem Users.
         try {
-            $userProfiles = @(Get-CimInstance -ClassName Win32_UserProfile -ErrorAction Stop |
+            $userProfiles = @(Get-CimInstance -ClassName Win32_UserProfile -OperationTimeoutSec 5 -ErrorAction Stop |
                 Where-Object { -not $_.Special -and -not [string]::IsNullOrWhiteSpace($_.LocalPath) })
             foreach ($profile in $userProfiles) {
                 $tempPath = Join-Path $profile.LocalPath 'AppData\Local\Temp'
-                if (Test-Path -LiteralPath $tempPath -PathType Container) { $paths += $tempPath }
+                if (Test-CleanupFolder $tempPath) { $paths += $tempPath }
             }
         } catch { }
 
         # Dodaj TEMP bieżącego kontekstu, jeżeli leży poza katalogami profili.
         foreach ($candidate in @($env:TEMP, (Join-Path $env:LOCALAPPDATA 'Temp'))) {
             if (-not [string]::IsNullOrWhiteSpace([string]$candidate) -and
-                (Test-Path -LiteralPath $candidate -PathType Container)) {
+                (Test-CleanupFolder $candidate)) {
                 $paths += $candidate
             }
         }
@@ -100,6 +141,16 @@ $work = {
         return @($items)
     }
 
+    $thumbnailPaths = @()
+    foreach ($tempPath in (Get-UserTempPaths)) {
+        $localAppData = Split-Path -LiteralPath $tempPath -Parent
+        if ((Split-Path -LiteralPath $localAppData -Leaf) -ieq 'Local' -and
+            (Split-Path -LiteralPath (Split-Path -LiteralPath $localAppData -Parent) -Leaf) -ieq 'AppData') {
+            $thumbnailPaths += Join-Path $localAppData 'Microsoft\Windows\Explorer'
+        }
+    }
+    $thumbnailPaths = @($thumbnailPaths | Select-Object -Unique)
+
     if ($Action -eq 'RemoveDriver') {
         if ($DriverName -notmatch '^oem[0-9]+\.inf$') { throw 'Nieprawidłowa nazwa pakietu sterownika.' }
         $drivers = @(Get-DriverInventory)
@@ -117,21 +168,23 @@ $work = {
         @{ Id='UserTemp'; Name='Pliki tymczasowe użytkowników'; Paths=@(Get-UserTempPaths) },
         @{ Id='WindowsUpdateCache'; Name='Pobrane pliki Windows Update'; Paths=@((Join-Path $env:SystemRoot 'SoftwareDistribution\Download')) },
         @{ Id='DeliveryOptimization'; Name='Pamięć optymalizacji dostarczania'; Paths=@((Join-Path $env:SystemRoot 'ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache')) },
-        @{ Id='ErrorReports'; Name='Raporty błędów i zrzuty pamięci'; Paths=@((Join-Path $env:ProgramData 'Microsoft\Windows\WER\ReportArchive'),(Join-Path $env:ProgramData 'Microsoft\Windows\WER\ReportQueue'),(Join-Path $env:SystemRoot 'Minidump')) },
-        @{ Id='Thumbnails'; Name='Pamięć podręczna miniatur'; Paths=@((Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Explorer')) },
-        @{ Id='RecycleBin'; Name='Kosz'; Paths=@() },
+        @{ Id='ErrorReports'; Name='Raporty błędów i zrzuty pamięci (dane diagnostyczne)'; Paths=@((Join-Path $env:ProgramData 'Microsoft\Windows\WER\ReportArchive'),(Join-Path $env:ProgramData 'Microsoft\Windows\WER\ReportQueue'),(Join-Path $env:SystemRoot 'Minidump')) },
+        @{ Id='Thumbnails'; Name='Pamięć podręczna miniatur profili użytkowników'; Paths=$thumbnailPaths },
+        @{ Id='RecycleBin'; Name='Kosz (cała zawartość po potwierdzeniu)'; Paths=@() },
         @{ Id='ComponentStore'; Name='Składniki systemu Windows (DISM; odzysk nie jest szacowany)'; Paths=@() }
     )
 
     if ($Action -eq 'Scan') {
         $results = @()
+        $scanCutoffUtc = [DateTime]::UtcNow.AddDays(-7)
         foreach ($area in $areas) {
+            $areaCutoffUtc = if ($area.Id -eq 'RecycleBin') { [datetime]::MaxValue } else { $scanCutoffUtc }
             $bytes = [int64]0
-            foreach ($path in $area.Paths) { $bytes += Get-FolderBytes $path }
+            foreach ($path in $area.Paths) { $bytes += Get-FolderBytes $path $areaCutoffUtc }
             if ($area.Id -eq 'RecycleBin') {
-                $bytes = Get-FolderBytes (Join-Path $root '$Recycle.Bin')
+                $bytes = Get-FolderBytes (Join-Path $root '$Recycle.Bin') $areaCutoffUtc
             }
-            $results += [pscustomobject]@{ Id=$area.Id; Name=$area.Name; Bytes=$bytes; Available=($area.Id -notin @('RecycleBin','ComponentStore') -or $true) }
+            $results += [pscustomobject]@{ Id=$area.Id; Name=$area.Name; Bytes=$bytes; Available=$true }
         }
         $drivers = @(Get-DriverInventory)
         $disk = Get-CimInstance -ClassName Win32_LogicalDisk -Filter "DeviceID='$systemDrive'"
@@ -151,8 +204,12 @@ $work = {
         $cleaned = @()
         foreach ($area in $areas) {
             if ($SelectedCategories -notcontains $area.Id) { continue }
+            $paths = @($area.Paths)
+            if ($area.Id -eq 'RecycleBin') { $paths = @((Join-Path $root '$Recycle.Bin')) }
             $before = [int64]0
-            foreach ($path in $area.Paths) { $before += Get-FolderBytes $path }
+            $warnings = New-Object 'System.Collections.Generic.List[string]'
+            $cutoffUtc = if ($area.Id -eq 'RecycleBin') { [datetime]::MaxValue } else { [DateTime]::UtcNow.AddDays(-7) }
+            foreach ($path in $paths) { $before += Get-FolderBytes $path $cutoffUtc }
             switch ($area.Id) {
                 'WindowsTemp' { $paths = $area.Paths }
                 'UserTemp' { $paths = @(Get-UserTempPaths) }
@@ -163,19 +220,8 @@ $work = {
                 'ErrorReports' { $paths = $area.Paths }
                 'Thumbnails' { $paths = $area.Paths }
                 'RecycleBin' {
-                    # Nie używamy Clear-RecycleBin: w części środowisk jego wewnętrzny
-                    # mechanizm COM zwraca błąd konwersji argumentu do Int32.
-                    # Czyścimy zawartość katalogów SID, pozostawiając samą strukturę Kosza.
-                    $recycleRoot = Join-Path $root '$Recycle.Bin'
-                    if (Test-Path -LiteralPath $recycleRoot -PathType Container) {
-                        Get-ChildItem -LiteralPath $recycleRoot -Force -ErrorAction SilentlyContinue |
-                            ForEach-Object {
-                                try {
-                                    Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
-                                } catch { }
-                            }
-                    }
-                    $paths = @()
+                    # Opcja jawnie zaznaczana; usuwa dane, które użytkownik mógłby odzyskać z Kosza.
+                    $paths = @((Join-Path $root '$Recycle.Bin'))
                 }
                 'ComponentStore' {
                     $dismOut = & dism.exe /Online /Cleanup-Image /StartComponentCleanup 2>&1 | Out-String
@@ -186,33 +232,43 @@ $work = {
                 default { $paths = @() }
             }
             if ($area.Id -eq 'WindowsUpdateCache') {
-                # Zatrzymanie usług jest potrzebne tylko na czas usuwania pobranych plików.
-                Stop-Service -Name wuauserv -Force -ErrorAction SilentlyContinue
-                Stop-Service -Name bits -Force -ErrorAction SilentlyContinue
+                # Przywróć dokładnie stan usług sprzed operacji.
+                $servicesToRestore = @()
                 try {
-                    foreach ($path in $paths) {
-                        if (-not (Test-Path -LiteralPath $path -PathType Container)) { continue }
-                        Get-ChildItem -LiteralPath $path -Force -ErrorAction SilentlyContinue | ForEach-Object {
-                            try { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop } catch { }
+                    foreach ($serviceName in @('wuauserv', 'bits')) {
+                        $service = Get-Service -Name $serviceName -ErrorAction Stop
+                        if ($service.Status -eq 'Running') {
+                            $servicesToRestore += $serviceName
+                            Stop-Service -Name $serviceName -ErrorAction Stop
+                            (Get-Service -Name $serviceName).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Stopped, [TimeSpan]::FromSeconds(30))
                         }
+                    }
+                    foreach ($path in $paths) {
+                        Remove-CleanupContents $path $cutoffUtc $warnings
                     }
                 }
                 finally {
-                    Start-Service -Name bits -ErrorAction SilentlyContinue
-                    Start-Service -Name wuauserv -ErrorAction SilentlyContinue
-                }
-            }
-            else {
-                foreach ($path in $paths) {
-                    if (-not (Test-Path -LiteralPath $path -PathType Container)) { continue }
-                    Get-ChildItem -LiteralPath $path -Force -ErrorAction SilentlyContinue | ForEach-Object {
-                        try { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop } catch { }
+                    foreach ($serviceName in $servicesToRestore) {
+                        try {
+                            Start-Service -Name $serviceName -ErrorAction Stop
+                            (Get-Service -Name $serviceName).WaitForStatus([System.ServiceProcess.ServiceControllerStatus]::Running, [TimeSpan]::FromSeconds(30))
+                        }
+                        catch { $warnings.Add(("Nie udało się przywrócić stanu usługi {0}: {1}" -f $serviceName, $_.Exception.Message)) }
                     }
                 }
             }
+            else {
+                foreach ($path in $paths) { Remove-CleanupContents $path $cutoffUtc $warnings }
+            }
             $after = [int64]0
-            foreach ($path in $area.Paths) { $after += Get-FolderBytes $path }
-            $cleaned += [pscustomobject]@{ Id=$area.Id; Name=$area.Name; FreedBytes=[Math]::Max([int64]0, [int64]($before - $after)); Message='Zakończono.' }
+            foreach ($path in $paths) { $after += Get-FolderBytes $path $cutoffUtc }
+            $message = if ($area.Id -eq 'RecycleBin') {
+                'Usunięto zawartość zaznaczonego Kosza; plików nie można odzyskać.'
+            } else {
+                'Usunięto pliki starsze niż 7 dni; nowsze pliki pozostawiono.'
+            }
+            if ($warnings.Count -gt 0) { $message += " Ostrzeżenia ($($warnings.Count)): " + (@($warnings | Select-Object -First 3) -join '; ') }
+            $cleaned += [pscustomobject]@{ Id=$area.Id; Name=$area.Name; FreedBytes=[Math]::Max([int64]0, [int64]($before - $after)); Message=$message }
         }
         return [pscustomobject]@{ ComputerName=$env:COMPUTERNAME; Mode='Clean'; Success=$true; Results=@($cleaned) }
     }

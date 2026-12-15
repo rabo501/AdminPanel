@@ -23,7 +23,7 @@
             <Border Background="#EFF6FF" CornerRadius="6" Padding="10">
                 <TextBlock Text="{Binding DriveSummary}" Foreground="#1E40AF" FontWeight="SemiBold"/>
             </Border>
-            <Button Grid.Column="1" Content="Zaznacz wszystkie kategorie" Command="{Binding SelectRecommendedCommand}" Margin="8,0,0,0" Padding="10,6"/>
+            <Button Grid.Column="1" Content="Zaznacz zalecane kategorie" Command="{Binding SelectRecommendedCommand}" Margin="8,0,0,0" Padding="10,6" ToolTip="Zaznacza pliki tymczasowe i cache oraz konserwację magazynu składników. Pomija Kosz i raporty diagnostyczne."/>
         </Grid>
         <TabControl Grid.Row="2">
             <TabItem Header="Oczyszczanie">
@@ -33,7 +33,7 @@
                         <DataGrid.Columns>
                             <DataGridCheckBoxColumn Header="Usuń" Binding="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}" Width="55"/>
                             <DataGridTextColumn Header="Obszar" Binding="{Binding Name}" IsReadOnly="True" Width="2*"/>
-                            <DataGridTextColumn Header="Dane do oczyszczenia" Binding="{Binding SizeDisplay}" IsReadOnly="True" Width="1*"/>
+                            <DataGridTextColumn Header="Szacowany rozmiar" Binding="{Binding SizeDisplay}" IsReadOnly="True" Width="1*"/>
                         </DataGrid.Columns>
                     </DataGrid>
                     <Button Grid.Row="1" Content="Wykonaj głębokie oczyszczanie" Command="{Binding CleanSelectedCommand}" Padding="14,8" Margin="0,4,0,0" HorizontalAlignment="Right" Background="#B45309" Foreground="White"/>
@@ -42,7 +42,7 @@
             <TabItem Header="Sterowniki">
                 <Grid Margin="6">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <TextBlock Text="Kandydaci to pakiety spoza systemu, które wyglądają na starsze duplikaty. To wskazówka do weryfikacji, a nie gwarancja, że sterownik jest zbędny." TextWrapping="Wrap" Foreground="#64748B" Margin="0,0,0,8"/>
+                    <TextBlock Text="Kandydaci to pakiety spoza systemu wyglądające na starsze duplikaty. To tylko wskazówka, nie gwarancja zbędności. Usunięcie pakietu ogranicza możliwość przywrócenia starszego sterownika." TextWrapping="Wrap" Foreground="#64748B" Margin="0,0,0,8"/>
                     <DataGrid Grid.Row="1" ItemsSource="{Binding Drivers}" SelectedItem="{Binding SelectedDriver}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" RowHeaderWidth="0" GridLinesVisibility="Horizontal">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Pakiet" Binding="{Binding PublishedName}" Width="95"/>
