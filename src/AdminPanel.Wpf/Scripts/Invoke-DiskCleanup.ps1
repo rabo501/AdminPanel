@@ -143,10 +143,10 @@ $work = {
 
     $thumbnailPaths = @()
     foreach ($tempPath in (Get-UserTempPaths)) {
-        $localAppData = Split-Path -LiteralPath $tempPath -Parent
-        if ((Split-Path -LiteralPath $localAppData -Leaf) -ieq 'Local' -and
-            (Split-Path -LiteralPath (Split-Path -LiteralPath $localAppData -Parent) -Leaf) -ieq 'AppData') {
-            $thumbnailPaths += Join-Path $localAppData 'Microsoft\Windows\Explorer'
+        $localAppData = [System.IO.Directory]::GetParent($tempPath)
+        $appData = if ($localAppData) { [System.IO.Directory]::GetParent($localAppData.FullName) }
+        if ($localAppData -and $appData -and $localAppData.Name -ieq 'Local' -and $appData.Name -ieq 'AppData') {
+            $thumbnailPaths += Join-Path $localAppData.FullName 'Microsoft\Windows\Explorer'
         }
     }
     $thumbnailPaths = @($thumbnailPaths | Select-Object -Unique)
@@ -279,12 +279,13 @@ try {
     if ($ComputerName -eq '.' -or $ComputerName -eq 'localhost' -or $ComputerName -eq $env:COMPUTERNAME) {
         $result = & $work $Mode $categoryArgument $PublishedName
     } else {
-        $result = Invoke-Command -ComputerName $ComputerName -ScriptBlock $work -ArgumentList $Mode, $categoryArgument, $PublishedName -ErrorAction Stop
+        # Jawna tablica przekazuje trzy argumenty parametrom skryptbloku w stałej kolejności.
+        $result = Invoke-Command -ComputerName $ComputerName -ScriptBlock $work -ArgumentList @($Mode, $categoryArgument, $PublishedName)
     }
     $result | ConvertTo-Json -Depth 7 -Compress
 } catch {
     $location = if ($_.InvocationInfo -and $_.InvocationInfo.PositionMessage) { $_.InvocationInfo.PositionMessage.Trim() } else { '' }
-    $message = $_.Exception.Message
+    $message = "$($_.FullyQualifiedErrorId): $($_.Exception.Message)"
     if ($location) { $message += " | Miejsce: $location" }
     [pscustomobject]@{ Success=$false; ComputerName=$ComputerName; Mode=$Mode; Message=$message } | ConvertTo-Json -Compress
     exit 1
