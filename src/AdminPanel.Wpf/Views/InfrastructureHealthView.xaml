@@ -11,18 +11,36 @@
     <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding DnsName}" Foreground="#64748B" FontSize="10"/></DataTemplate></ItemsControl.ItemTemplate>
    </ItemsControl>
   </StackPanel>
-  <DataGrid ItemsSource="{Binding Controllers}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" EnableRowVirtualization="True">
-   <DataGrid.Columns>
-    <DataGridTextColumn Header="Kontroler" Binding="{Binding HostName}" Width="1.2*"/>
-    <DataGridTextColumn Header="Lokalizacja AD" Binding="{Binding Site}" Width="*"/>
-    <DataGridCheckBoxColumn Header="Global Catalog" Binding="{Binding IsGlobalCatalog}" Width="100"/>
-    <DataGridTextColumn Header="Replikacja" Binding="{Binding ReplicationStatus}" Width="*"/>
-    <DataGridTextColumn Header="DNS" Binding="{Binding DnsStatus}" Width="85"/>
-    <DataGridTextColumn Header="WinRM" Binding="{Binding WinRmStatus}" Width="90"/>
-    <DataGridTextColumn Header="Synchronizacja czasu" Binding="{Binding TimeStatus}" Width="*"/>
-    <DataGridTextColumn Header="Usługi krytyczne" Binding="{Binding CoreServicesStatus}" Width="1.5*"/>
-    <DataGridTextColumn Header="Szczegóły" Binding="{Binding Details}" Width="2*"/>
-   </DataGrid.Columns>
-  </DataGrid>
+  <Grid>
+   <DataGrid ItemsSource="{Binding Controllers}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" EnableRowVirtualization="True">
+    <DataGrid.Columns>
+     <DataGridTextColumn Header="Kontroler" Binding="{Binding HostName}" Width="1.2*"/>
+     <DataGridTextColumn Header="Lokalizacja AD" Binding="{Binding Site}" Width="*"/>
+     <DataGridCheckBoxColumn Header="Global Catalog" Binding="{Binding IsGlobalCatalog}" Width="100"/>
+     <DataGridTextColumn Header="Replikacja" Binding="{Binding ReplicationStatus}" Width="*"/>
+     <DataGridTextColumn Header="DNS" Binding="{Binding DnsStatus}" Width="85"/>
+     <DataGridTextColumn Header="WinRM" Binding="{Binding WinRmStatus}" Width="90"/>
+     <DataGridTextColumn Header="Synchronizacja czasu" Binding="{Binding TimeStatus}" Width="*"/>
+     <DataGridTextColumn Header="Usługi krytyczne" Binding="{Binding CoreServicesStatus}" Width="1.5*"/>
+     <DataGridTextColumn Header="Szczegóły" Binding="{Binding Details}" Width="2*"/>
+    </DataGrid.Columns>
+   </DataGrid>
+   <TextBlock Text="Brak danych kontrolerów domeny. Sprawdź komunikat statusu powyżej." Foreground="#64748B" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+    <TextBlock.Style>
+     <Style TargetType="TextBlock">
+      <Setter Property="Visibility" Value="Collapsed"/>
+      <Style.Triggers>
+       <MultiDataTrigger>
+        <MultiDataTrigger.Conditions>
+         <Condition Binding="{Binding Controllers.Count}" Value="0"/>
+         <Condition Binding="{Binding IsBusy}" Value="False"/>
+        </MultiDataTrigger.Conditions>
+        <Setter Property="Visibility" Value="Visible"/>
+       </MultiDataTrigger>
+      </Style.Triggers>
+     </Style>
+    </TextBlock.Style>
+   </TextBlock>
+  </Grid>
  </DockPanel>
 </UserControl>
