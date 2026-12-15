@@ -5,7 +5,6 @@ using AdminPanel.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
-
 namespace AdminPanel.ViewModels;
 
 public sealed class DhcpServerHealthItem
@@ -27,8 +26,11 @@ public sealed class DomainControllerHealthItem
     public string DnsStatus { get; set; } = string.Empty;
     public string WinRmStatus { get; set; } = string.Empty;
     public string Details { get; set; } = string.Empty;
-    public bool HasWarning => ReplicationStatus != "OK" || TimeStatus.Contains("Brak", StringComparison.OrdinalIgnoreCase) ||
-        TimeStatus.Contains("Błąd", StringComparison.OrdinalIgnoreCase) || CoreServicesStatus != "Wszystkie działają" || DnsStatus != "OK" || WinRmStatus != "Dostępny";
+
+    public bool HasWarning => ReplicationStatus != "OK" ||
+        TimeStatus.Contains("Brak", StringComparison.OrdinalIgnoreCase) ||
+        TimeStatus.Contains("Błąd", StringComparison.OrdinalIgnoreCase) ||
+        CoreServicesStatus != "Wszystkie działają" || DnsStatus != "OK" || WinRmStatus != "Dostępny";
 }
 
 public partial class InfrastructureHealthViewModel : ObservableObject
@@ -52,21 +54,55 @@ public partial class InfrastructureHealthViewModel : ObservableObject
         try
         {
             var path = Path.Combine(AppContext.BaseDirectory, "Scripts", "Get-DomainControllersHealth.ps1");
+            if (!File.Exists(path))
+                throw new FileNotFoundException("Nie znaleziono skryptu kontroli kontrolerów domeny.", path);
+
             var result = await _powerShell.RunScriptFileAsync(path, Array.Empty<string>());
-            if (!result.Success) throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.StandardError) ? $"PowerShell zakończył działanie kodem {result.ExitCode}." : result.StandardError.Trim());
+            if (!result.Success)
+                throw new InvalidOperationException(string.IsNullOrWhiteSpace(result.StandardError)
+                    ? $"PowerShell zakończył działanie kodem {result.ExitCode}."
+                    : result.StandardError.Trim());
+
             using var doc = JsonDocument.Parse(result.StandardOutput);
-            var list = doc.RootElement.TryGetProperty("DomainControllers", out var dcs)
-                ? JsonSerializer.Deserialize<List<DomainControllerHealthItem>>(dcs.GetRawText(), AdminPanelJson.Options) ?? []
-                : [];
+            var root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("DomainControllers", out var dcs))
+                throw new InvalidDataException("Skrypt nie zwrócił wymaganej sekcji DomainControllers.");
+
+            var list = DeserializeArrayOrSingle<DomainControllerHealthItem>(dcs);
             Controllers.ReplaceAll(list);
-            DhcpStatus = doc.RootElement.TryGetProperty("DhcpStatus", out var dhcp) ? "DHCP: " + dhcp.GetString() : "DHCP: brak danych";
-            DhcpServers.ReplaceAll(doc.RootElement.TryGetProperty("DhcpServers", out var servers)
-                ? JsonSerializer.Deserialize<List<DhcpServerHealthItem>>(servers.GetRawText(), AdminPanelJson.Options) ?? []
+            DhcpStatus = root.TryGetProperty("DhcpStatus", out var dhcp) && dhcp.ValueKind == JsonValueKind.String
+                ? "DHCP: " + dhcp.GetString()
+                : "DHCP: brak danych";
+            DhcpServers.ReplaceAll(root.TryGetProperty("DhcpServers", out var servers)
+                ? DeserializeArrayOrSingle<DhcpServerHealthItem>(servers)
                 : []);
             WarningCount = list.Count(x => x.HasWarning);
-            StatusText = $"Kontrola zakończona: {list.Count} kontrolerów domeny; {WarningCount} wymaga uwagi. Jest to odczyt na żądanie.";
+
+            StatusText = list.Count == 0
+                ? "Skrypt wykonał się poprawnie, ale nie zwrócił żadnego kontrolera domeny. Sprawdź moduł RSAT Active Directory i dostęp do domeny."
+                : $"Kontrola zakończona: {list.Count} kontrolerów domeny; {WarningCount} wymaga uwagi. Jest to odczyt na żądanie.";
         }
-        catch (Exception ex) { StatusText = "Kontrola kondycji domeny nie powiodła się: " + ex.Message; }
+        catch (Exception ex)
+        {
+            Controllers.Clear();
+            DhcpServers.Clear();
+            WarningCount = 0;
+            StatusText = "Kontrola kondycji domeny nie powiodła się: " + ex.Message;
+        }
         finally { IsBusy = false; }
+    }
+
+    private static List<T> DeserializeArrayOrSingle<T>(JsonElement element)
+    {
+        if (element.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined)
+            return [];
+        if (element.ValueKind == JsonValueKind.Array)
+            return JsonSerializer.Deserialize<List<T>>(element.GetRawText(), AdminPanelJson.Options) ?? [];
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var item = JsonSerializer.Deserialize<T>(element.GetRawText(), AdminPanelJson.Options);
+            return item is null ? [] : [item];
+        }
+        throw new InvalidDataException($"Nieoczekiwany format danych JSON: {element.ValueKind}.");
     }
 }
