@@ -17,6 +17,7 @@ public partial class SoftwareInventoryViewModel : ObservableObject
     [ObservableProperty] private int computerCount;
     [ObservableProperty] private int softwareCount;
     [ObservableProperty] private int distinctSoftwareCount;
+    [ObservableProperty] private int failedComputerCount;
 
     public SoftwareInventoryViewModel(ActiveDirectoryService directory, SoftwareInventoryService inventory)
     { _directory = directory; _inventory = inventory; }
@@ -36,16 +37,47 @@ public partial class SoftwareInventoryViewModel : ObservableObject
             var ad = await _directory.GetComputersAsync();
             var targets = ad.Computers.Where(x => x.Enabled && !x.IsServer && !string.IsNullOrWhiteSpace(x.DnsHostName))
                 .Select(x => x.DnsHostName).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            if (targets.Length == 0) { StatusText = "Brak aktywnych stacji roboczych z nazwą DNS."; return; }
+
+            if (targets.Length == 0)
+            {
+                _allItems = [];
+                Items.Clear();
+                ComputerCount = SoftwareCount = DistinctSoftwareCount = FailedComputerCount = 0;
+                StatusText = $"AD zwróciło {ad.Computers.Count} kont komputerów, ale żadne nie spełnia kryteriów aktywnej stacji roboczej z nazwą DNS.";
+                return;
+            }
+
             StatusText = $"Odczyt listy programów z {targets.Length} stacji przez WinRM…";
-            _allItems = await _inventory.ScanAsync(targets);
-            ComputerCount = _allItems.Select(x => x.ComputerName).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            var scan = await _inventory.ScanAsync(targets);
+            _allItems = scan.Items;
+            ComputerCount = scan.RespondingComputers.Count;
+            FailedComputerCount = scan.FailedComputers.Count;
             SoftwareCount = _allItems.Count;
-            DistinctSoftwareCount = _allItems.Select(x => x.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            DistinctSoftwareCount = _allItems.Select(x => x.Name).Where(x => !string.IsNullOrWhiteSpace(x))
+                .Distinct(StringComparer.OrdinalIgnoreCase).Count();
             ApplyFilter();
-            StatusText = $"Zakończono: {SoftwareCount} wpisów oprogramowania na {ComputerCount} komputerach; {DistinctSoftwareCount} unikalnych nazw programów. Wyniki są migawką odczytu.";
+
+            var summary = $"Skanowanie zakończone: {SoftwareCount} wpisów oprogramowania na {ComputerCount} z {targets.Length} stacji; " +
+                $"{DistinctSoftwareCount} unikalnych programów.";
+            if (FailedComputerCount > 0)
+            {
+                var failedSample = string.Join(", ", scan.FailedComputers.Take(5));
+                summary += $" Brak połączenia z {FailedComputerCount} komputerami: {failedSample}" +
+                    (FailedComputerCount > 5 ? "…" : "") + ".";
+            }
+            if (SoftwareCount == 0)
+                summary += " Nie znaleziono wpisów — sprawdź dostępność WinRM i uprawnienia do zdalnego odczytu rejestru.";
+            if (scan.ConnectionErrors.Count > 0)
+                summary += $" Przykładowy błąd WinRM: {scan.ConnectionErrors[0]}";
+            StatusText = summary + " Wyniki są migawką odczytu.";
         }
-        catch (Exception ex) { StatusText = "Inwentaryzacja nie powiodła się: " + ex.Message; }
+        catch (Exception ex)
+        {
+            _allItems = [];
+            Items.Clear();
+            ComputerCount = SoftwareCount = DistinctSoftwareCount = FailedComputerCount = 0;
+            StatusText = "Inwentaryzacja nie powiodła się: " + ex.Message;
+        }
         finally { IsBusy = false; }
     }
 
