@@ -2,15 +2,31 @@
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
  <DockPanel>
-  <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-   <DockPanel><Button Content="Sprawdź kondycję domeny" Command="{Binding RefreshCommand}" DockPanel.Dock="Right" Padding="14,8"/><TextBlock Text="Centrum kondycji infrastruktury" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel>
-   <TextBlock Text="{Binding StatusText}" Foreground="#64748B" TextWrapping="Wrap" Margin="0,5,0,0"/>
-   <TextBlock Text="{Binding WarningCount, StringFormat='Kontrolery wymagające uwagi: {0}'}" Foreground="#B45309" FontWeight="SemiBold" Margin="0,5,0,0"/>
-   <TextBlock Text="{Binding DhcpStatus}" Foreground="#334155" Margin="0,4,0,0"/>
-   <ItemsControl ItemsSource="{Binding DhcpServers}" Margin="0,2,0,6">
-    <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding DnsName}" Foreground="#64748B" FontSize="10"/></DataTemplate></ItemsControl.ItemTemplate>
-   </ItemsControl>
-  </StackPanel>
+  <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+   <Grid.ColumnDefinitions>
+    <ColumnDefinition Width="*"/>
+    <ColumnDefinition Width="Auto"/>
+   </Grid.ColumnDefinitions>
+   <StackPanel Grid.Column="0" Margin="0,0,12,0">
+    <TextBlock Text="Centrum kondycji infrastruktury" FontSize="20" FontWeight="SemiBold"/>
+    <TextBlock Text="{Binding StatusText}" Foreground="#64748B" TextWrapping="Wrap" Margin="0,5,0,0"/>
+    <TextBlock Text="{Binding WarningCount, StringFormat='Kontrolery wymagające uwagi: {0}'}" Foreground="#B45309" FontWeight="SemiBold" Margin="0,5,0,0"/>
+    <TextBlock Text="{Binding DhcpStatus}" Foreground="#334155" Margin="0,4,0,0"/>
+    <ItemsControl ItemsSource="{Binding DhcpServers}" Margin="0,2,0,6">
+     <ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding DnsName}" Foreground="#64748B" FontSize="10"/></DataTemplate></ItemsControl.ItemTemplate>
+    </ItemsControl>
+   </StackPanel>
+   <Button Grid.Column="1"
+           Content="Sprawdź kondycję domeny"
+           Command="{Binding RefreshCommand}"
+           Visibility="Visible"
+           MinWidth="190"
+           Height="36"
+           Padding="14,8"
+           HorizontalAlignment="Right"
+           VerticalAlignment="Top"
+           ToolTip="Uruchom ponowną kontrolę kontrolerów domeny, replikacji, DNS i usług."/>
+  </Grid>
   <Grid>
    <DataGrid ItemsSource="{Binding Controllers}" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" EnableRowVirtualization="True">
     <DataGrid.Columns>
