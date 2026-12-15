@@ -12,16 +12,6 @@
     <TextBlock Text="Inwentaryzacja oprogramowania" FontSize="20" FontWeight="SemiBold"/>
     <TextBlock Text="{Binding StatusText}" Foreground="#64748B" TextWrapping="Wrap" Margin="0,4,0,0"/>
    </StackPanel>
-   <Button Grid.Column="1"
-           Content="Skanuj oprogramowanie"
-           Command="{Binding RefreshCommand}"
-           Visibility="Visible"
-           MinWidth="190"
-           Height="36"
-           Padding="14,8"
-           HorizontalAlignment="Right"
-           VerticalAlignment="Top"
-           ToolTip="Pobierz aktualną listę zainstalowanych programów ze stacji domenowych."/>
   </Grid>
   <UniformGrid Grid.Row="1" Columns="3" Margin="0,0,0,10">
    <Border Background="White" Padding="10" Margin="0,0,6,0"><StackPanel><TextBlock Text="KOMPUTERY" FontSize="10" Foreground="#64748B"/><TextBlock Text="{Binding ComputerCount}" FontSize="22" FontWeight="Bold"/></StackPanel></Border>
